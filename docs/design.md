@@ -1,0 +1,268 @@
+# youtube-upload-net design
+
+`youtube-upload-net` is a .NET 11 command-line tool that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
+
+- **Interactive**: run it in a terminal and answer prompts (title, description in your editor, tags, thumbnail, captions, privacy or schedule).
+- **Options**: pass everything on the command line (`--title`, `--tags`, `--caption ko=ko.srt`, and so on).
+- **JSON metadata**: describe the upload in a JSON file (`--meta video.json`) that VS Code completes and validates through a JSON Schema.
+
+This document records the approved MVP design and the decisions made while building it.
+
+## Goals and non-goals
+
+Goals for the MVP:
+
+- Upload, set the thumbnail, add captions, add to a playlist, then publish now or schedule, in one command.
+- The video never becomes public or unlisted before every earlier step has succeeded.
+- Re-running the same command after a failure resumes from the failed step, including an interrupted upload.
+- Validate everything YouTube would reject before spending upload quota.
+- Avoid the security problems found in comparable tools (see [Security design](#security-design)).
+
+Out of scope for the MVP: an `update` command for existing videos, localizations (per-language titles and descriptions), and an MCP server.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `auth login [--force-ssl] [--force] [--timeout <seconds>]` | Sign in with Google in the browser. Requests only `youtube.upload` unless `--force-ssl` is given. |
+| `auth status` | Show the client secret location, whether you're signed in, and the granted scopes. Never prints token values. |
+| `auth logout [--no-revoke]` | Revoke the grant at Google (best effort) and delete the local token. |
+| `upload [<video>] [options]` | Validate, confirm, upload, and publish. |
+| `validate <meta.json>` | Check a metadata file against the schema and YouTube's limits. Exit code 0 means no errors. |
+| `schema [--output <file>]` | Print (or write) the JSON Schema for metadata files. |
+
+`auth login`, `auth status`, `auth logout`, and `upload` accept `--client-secret <path>`. Every command accepts `--verbose`.
+
+### `upload` options
+
+| Option | JSON field | Notes |
+|---|---|---|
+| `<video>` (argument) | `video` | Optional on the command line; can come from JSON or a prompt. |
+| `--meta, -m <file>` | | JSON metadata file. |
+| `--title, -t` | `title` | |
+| `--description, -d` | `description` | |
+| `--description-file` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description. |
+| `--tags` | `tags` | Comma-separated; repeatable. |
+| `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
+| `--language` | `language` | BCP-47 code. Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
+| `--thumbnail` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 2 MB. |
+| `--caption <lang>=<file>` | `captions[]` | Repeatable. Overrides JSON captions with the same language. |
+| `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
+| `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. |
+| `--publish-at` | `publish.at` | ISO 8601 date and time, for example `2026-12-01T09:00:00+09:00`. Schedules a public release. |
+| `--made-for-kids <bool>` | `selfDeclaredMadeForKids` | Not sent unless set. |
+| `--synthetic-media <bool>` | `containsSyntheticMedia` | AI disclosure. Not sent unless set. |
+| `--embeddable <bool>` | `embeddable` | Not sent unless set. |
+| `--public-stats-viewable <bool>` | `publicStatsViewable` | Not sent unless set. |
+| `--license` | `license` | `youtube` or `creativeCommon`. Not sent unless set. |
+| `--no-input` | | Never prompt. Missing required values are errors. |
+| `--yes, -y` | | Skip the confirmation prompt. |
+| `--dry-run` | | Validate and print the plan without signing in or uploading. |
+| `--restart` | | Ignore saved progress for this video file and start a new upload. |
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success (including `--dry-run` and "nothing left to do"). |
+| 1 | The upload or an API call failed, or you declined the confirmation. |
+| 2 | Invalid input: bad metadata, a missing required value without prompts, or a missing `--yes` without prompts. |
+| 3 | Authentication is required or failed. |
+| 130 | Cancelled with Ctrl+C. Saved progress lets you resume. |
+
+## Metadata
+
+Example:
+
+```json
+{
+  "$schema": "./youtube-upload-net.schema.json",
+  "title": ".NET Conf 2026 Seoul 키노트",
+  "tags": ["dotnet", "ai"],
+  "thumbnail": "thumb.png",
+  "captions": [{ "lang": "ko", "file": "ko.srt" }],
+  "selfDeclaredMadeForKids": false,
+  "publish": { "privacy": "public", "at": "2026-12-01T09:00:00+09:00" }
+}
+```
+
+Other fields: `video`, `description`, `descriptionFile`, `category`, `language`, `playlist`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable`, `license`, and `captions[].name`.
+
+- Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
+- Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
+- The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/youtube-upload-net.schema.json`](../schemas/youtube-upload-net.schema.json). A test fails if the committed file drifts from the model.
+
+## Value precedence and prompts
+
+Values are merged field by field: **CLI options > JSON metadata > interactive prompts > defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others.
+
+The tool prompts only when standard input and output are an interactive terminal and `--no-input` isn't set.
+
+- **Guided mode**: if you pass no metadata at all (no `--meta` and no metadata options), the tool walks you through the file, title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer.
+- Otherwise it prompts only for required values that are still missing (the video file and the title).
+- Without prompts, a missing required value is an error (exit code 2).
+
+The description editor is `$VISUAL`, then `$EDITOR`, then Notepad on Windows (`nano`, then `vi`, elsewhere). The temporary file lives in the user's temp folder and is deleted afterwards.
+
+Defaults: privacy `private`. Every other optional field is left unset, so YouTube applies its own defaults.
+
+## Validation
+
+`validate`, `upload`, and `upload --dry-run` run the same checks before anything is uploaded:
+
+| Field | Rule |
+|---|---|
+| `video` | Required. Exists, video extension allowlist, at most 256 GB. |
+| `title` | Required. 1 to 100 characters, no `<` or `>`. |
+| `description` | At most 5,000 UTF-8 bytes, no `<` or `>`. `description` and `descriptionFile` are mutually exclusive in one source. |
+| `tags` | Combined length at most 500 characters, counted the way YouTube does: commas between tags count, and a tag containing a space counts two extra characters for the quotes. No `<`, `>`, or commas inside a tag. |
+| `thumbnail` | `.jpg`, `.jpeg`, or `.png` that also has a JPEG or PNG signature, at most 2 MB. |
+| `captions` | Valid language code, caption extension allowlist (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), at most 100 MB, no duplicate language and name pair. |
+| `category` | Numeric ID or a well-known category name. |
+| `language` | BCP-47 shaped code, such as `ko` or `en-US`. |
+| `playlist` | Playlist ID shape, or a URL with a `list` parameter. |
+| `publish.at` | In the future. Scheduling always ends in a public video, so `publish.privacy` must be `public` or unset when `publish.at` is set. |
+
+Every file input also goes through the input file guard described below.
+
+## Upload flow
+
+```mermaid
+flowchart LR
+    A[Validate] --> B[Summary + confirm]
+    B --> C[Authorize scopes]
+    C --> D[Upload as private<br/>resumable]
+    D --> E[Thumbnail]
+    E --> F[Captions]
+    F --> G[Playlist]
+    G --> H{Publish}
+    H -->|public/unlisted| I[videos.update privacy]
+    H -->|scheduled| J[videos.update private + publishAt]
+    H -->|private| K[No change]
+```
+
+1. **Validate** the merged metadata.
+2. **Plan**: list the remaining steps, the OAuth scopes they need, and the quota they cost. Show the summary table and ask for confirmation (`--yes` skips it; without prompts and without `--yes` the tool refuses to upload).
+3. **Upload** with `videos.insert` as a resumable upload, always with `privacyStatus: private`, with a progress bar.
+4. **Thumbnail** with `thumbnails.set`.
+5. **Captions** with `captions.insert`, one per track.
+6. **Playlist** with `playlistItems.insert`.
+7. **Publish**: for `public` or `unlisted`, read the current status with `videos.list` and send `videos.update` with the new privacy. For a schedule, send `private` plus `publishAt` (re-checking that the time is still in the future). For `private`, nothing is sent.
+8. Print the watch URL and the YouTube Studio URL.
+
+Any failure stops the run before the publish step, so the video stays private.
+
+### Status fields
+
+`videos.update` replaces the whole `status` part, and unspecified mutable fields would reset. The publish step therefore copies every mutable status field (`embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`) from the current status returned by `videos.list`, overriding only what you specified. On `videos.insert`, only fields you specified are sent; unset booleans stay absent instead of becoming `false`. `madeForKids` is read-only and never sent.
+
+### Resume
+
+Progress is saved after every step in a state file under the per-user app folder (`state/`), not next to the video, because it can hold the resumable upload session URI, which works like a capability. The file is protected the same way as tokens. The state key is a SHA-256 hash of the video's canonical path, size, and last-write time, so editing the video starts a new upload.
+
+- If the upload session URI is saved but the upload didn't finish, the next run resumes that session. If the session has expired, it starts a new upload.
+- Completed steps are skipped. The thumbnail step reruns if the thumbnail file changed; caption tracks are tracked by language and name; the publish step reruns if the requested privacy or schedule changed.
+- When everything is done, the tool reports the existing video instead of uploading a duplicate. `--restart` discards the saved progress.
+- Title, description, and tags are applied only by the upload step. Changing them after the video exists has no effect until an `update` command exists.
+
+## Security design
+
+The design avoids problems found in security reviews of porjo/youtubeuploader and eat-pray-ai/yutu.
+
+### OAuth
+
+- Google.Apis.Auth `PkceGoogleAuthorizationCodeFlow`: PKCE with S256, `access_type=offline`, `prompt=consent` (so a refresh token is always issued), and `include_granted_scopes=true` for incremental authorization.
+- The redirect URI is the literal `http://127.0.0.1:<port>/authorize/` (`LocalServerCodeReceiver` with `CallbackUriChooserStrategy.ForceLoopbackIp`). We verified on Windows that `HttpListener` (http.sys) then listens on `127.0.0.1` only and refuses connections to the LAN address; on other platforms the managed listener binds the literal address.
+- `state`: Google.Apis.Auth's installed-app flow doesn't set or check `state`. The tool wraps the receiver, sets a 256-bit value from `RandomNumberGenerator`, and rejects a callback whose `state` doesn't match (constant-time comparison).
+- The login wait has a timeout (5 minutes by default, `--timeout`) and honors Ctrl+C.
+- The OAuth client is a **Desktop app** client whose `client_secret.json` you download. A Web application client is rejected.
+- The browser URL is also printed, so you can open it yourself if no browser starts (it holds no secret).
+
+### Least privilege
+
+- By default only `https://www.googleapis.com/auth/youtube.upload` is requested. It covers `videos.insert` and `thumbnails.set`.
+- `https://www.googleapis.com/auth/youtube.force-ssl` is requested only when a run still needs captions, a playlist, or the publish/schedule update (or `auth login --force-ssl`). The summary shows which steps need it, and the tool says so before opening the browser.
+- The tool never requests the `youtube` or `youtubepartner` scopes.
+- Google's consent screen lets you untick scopes, so after sign-in the tool checks the granted scopes and fails clearly if a needed one is missing.
+- In `--no-input` mode the tool never opens a browser; it fails with exit code 3 and tells you to run `auth login`.
+
+### Token and state storage
+
+- Everything lives in a per-user app folder: `%APPDATA%\youtube-upload-net` on Windows, `$XDG_CONFIG_HOME/youtube-upload-net` or `~/.config/youtube-upload-net` elsewhere. `YOUTUBE_UPLOAD_NET_HOME` (an absolute path) overrides it, mainly for testing.
+- Tokens are stored through a custom `IDataStore` in `tokens/`, encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used.
+- The default `client_secret.json` location is the same app folder. `--client-secret` or `YOUTUBE_UPLOAD_NET_CLIENT_SECRET` overrides it.
+
+### No secrets in output
+
+- Tokens, authorization codes, and client secrets are never printed or logged, including with `--verbose`.
+- The Google client library's logger stays at its default `NullLogger`, because the library logs the authorization code at debug level. There is no HTTP request or response dumping.
+- Parse failures of `client_secret.json` or the token store report a generic message and never include the parser's message, which could echo the value.
+- All error output goes through a redactor that masks anything shaped like an access token, refresh token, authorization code, or client secret, as a last line of defense.
+
+### Input files
+
+Every file input (video, thumbnail, captions, description file, metadata file) is opened through an input file guard:
+
+- A per-type **extension allowlist**, checked on the path you gave and on the resolved final path. There is no denylist.
+- The guard opens the file, then identifies the **actually opened file**: on Windows with `GetFinalPathNameByHandleW` and the volume serial number plus file ID (`GetFileInformationByHandle`); on Linux through `/proc/self/fd`; elsewhere by resolving symbolic links. It refuses the file if it is the client secret file or any file in the app folder (tokens and state). Comparing the opened file defeats trailing dots or spaces, 8.3 short names (`YOUTUB~1.JSO`), symbolic links, junctions, and hard links.
+- The same open handle is used for the upload (read sharing only), so the checked file is the uploaded file.
+
+### Supply chain
+
+- Central Package Management (`Directory.Packages.props`) with NuGet lock files; CI restores in locked mode.
+- `nuget.config` uses only nuget.org, with package source mapping.
+- NuGet Audit covers direct and transitive packages; CI treats warnings, including vulnerable-package warnings, as errors.
+- Dependabot updates NuGet packages, the .NET SDK, and GitHub Actions.
+- Every GitHub Action is pinned to a full commit SHA, and workflows declare least-privilege `permissions`.
+- CI packs the tool, smoke-tests the package, and uploads it as a workflow artifact. A separate job attests build provenance with `actions/attest-build-provenance` on pushes to `main`; it runs only while the repository is public, because GitHub supports attestations in private repositories only on GitHub Enterprise Cloud. Nothing is published to nuget.org and no GitHub release is created.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Cli[YouTubeUpload.Cli - dotnet tool]
+        Cmd[System.CommandLine commands]
+        Ui[Spectre.Console prompts, tables, progress]
+    end
+    subgraph Core[YouTubeUpload.Core]
+        Meta[Metadata: model, JSON context, schema, merge, validation]
+        Up[Upload: planner, orchestrator, state store, IYouTubeClient]
+        Sec[Security: app paths, protected files, input file guard, redactor]
+        Auth[Auth: Google OAuth, token data store, client secrets]
+        Api[Api: GoogleYouTubeClient]
+    end
+    Cmd --> Meta
+    Cmd --> Up
+    Cmd --> Auth
+    Up --> Sec
+    Auth --> Sec
+    Api --> Up
+```
+
+- `src/YouTubeUpload.Core`: the metadata model and its JSON context and schema, merging and validation, the upload planner and orchestrator, the `IYouTubeClient` abstraction and its Google implementation, OAuth, and the security primitives.
+- `src/YouTubeUpload.Cli`: commands, prompts, rendering, and packaging as the dotnet tool.
+- `tests/YouTubeUpload.Tests`: xUnit v3 tests on Microsoft.Testing.Platform. The orchestrator is tested against a fake `IYouTubeClient`; no test signs in or calls YouTube.
+
+The tool name `youtube-upload-net` is defined once, as `AppName` in `Directory.Build.props`. It becomes the package ID, `ToolCommandName`, and an assembly metadata value that the code reads for the app folder name, environment variable prefix, and schema file name.
+
+## YouTube API notes
+
+| Call | Scope used | Quota |
+|---|---|---|
+| `videos.insert` | `youtube.upload` | Own bucket since June 2026: 100 calls a day by default |
+| `thumbnails.set` | `youtube.upload` | 50 units |
+| `captions.insert` | `youtube.force-ssl` | 400 units |
+| `playlistItems.insert` | `youtube.force-ssl` | 50 units |
+| `videos.list` | `youtube.force-ssl` | 1 unit |
+| `videos.update` | `youtube.force-ssl` | 50 units |
+
+Other methods share 10,000 units a day. The summary shows the estimate for the steps that will run.
+
+- `status.publishAt` is valid only with `privacyStatus: private` and must be in the future.
+- Custom thumbnails require a verified channel; the tool reports YouTube's error with that hint.
+- End screens and cards can't be set through the API.
+- With the OAuth consent screen in **Testing** status, refresh tokens expire after 7 days. The tool detects `invalid_grant` and asks you to sign in again.
+
+## Testing
+
+`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names and junctions where the file system supports them), the OAuth `state` check and PKCE request shape, the redactor, and CLI parsing and exit codes. Live sign-in and real uploads are left to a manual end-to-end test.
