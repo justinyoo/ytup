@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>YouTubeUpload.Cli</RootNamespace>
+    <!-- Run on newer major runtimes too when .NET 11 (STS) isn't installed. -->
+    <RollForward>Major</RollForward>
+    <!-- Keep System.CommandLine's built-in help text in English, like the rest of the tool. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>$(AppName)</ToolCommandName>
+    <PackageId>$(AppName)</PackageId>
+    <Title>$(AppName)</Title>
+    <Description>Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.</Description>
+    <PackageTags>youtube;upload;cli;dotnet-tool</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\artifacts\packages</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+    <InternalsVisibleTo Include="YouTubeUpload.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YouTubeUpload.Core\YouTubeUpload.Core.csproj" />
+  </ItemGroup>
+
+</Project>
