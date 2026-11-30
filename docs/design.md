@@ -31,7 +31,7 @@ Out of scope for the MVP: an `update` command for existing videos, localizations
 | `validate <meta.json>` | Check a metadata file against the schema and YouTube's limits. Exit code 0 means no errors. |
 | `schema [--output <file>]` | Print (or write) the JSON Schema for metadata files. |
 
-`auth login`, `auth status`, `auth logout`, and `upload` accept `--client-secret <path>`. Every command accepts `--verbose`.
+`auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). Every command accepts `--verbose`.
 
 ### `upload` options
 
@@ -91,10 +91,11 @@ Other fields: `video`, `description`, `descriptionFile`, `category`, `language`,
 - Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
 - Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
 - The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/youtube-upload-net.schema.json`](../schemas/youtube-upload-net.schema.json). A test fails if the committed file drifts from the model.
+- [`samples/video.json`](../samples/video.json) is a complete example with a description file, a 1280×720 thumbnail, and Korean captions. It leaves out `video` (pass it as the argument) and a schedule (a fixed date would expire).
 
 ## Value precedence and prompts
 
-Values are merged field by field: **CLI options > JSON metadata > interactive prompts > defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others.
+Values are merged field by field: **CLI options > JSON metadata > interactive prompts > defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others. The publish decision is taken as a whole from one source, so `--privacy` or `--publish-at` replaces the JSON `publish` object instead of mixing, for example, `--privacy private` with a JSON schedule.
 
 The tool prompts only when standard input and output are an interactive terminal and `--no-input` isn't set.
 
@@ -102,7 +103,7 @@ The tool prompts only when standard input and output are an interactive terminal
 - Otherwise it prompts only for required values that are still missing (the video file and the title).
 - Without prompts, a missing required value is an error (exit code 2).
 
-The description editor is `$VISUAL`, then `$EDITOR`, then Notepad on Windows (`nano`, then `vi`, elsewhere). The temporary file lives in the user's temp folder and is deleted afterwards.
+The description editor is `$VISUAL`, then `$EDITOR`, then Notepad on Windows (`nano`, then `vi`, elsewhere). The temporary file lives in the user's temp folder and is deleted afterwards. Editors start by absolute path from the temp folder: Notepad and `cmd.exe` (which runs a `$VISUAL` or `$EDITOR` command line) come from the system folder, `cmd.exe` runs with `NoDefaultCurrentDirectoryInExePath` so it doesn't look in the current folder, and `nano` or `vi` are found only in absolute `PATH` entries, so a planted `cmd.exe` or `notepad.exe` in a project folder never runs. If the editor returns within 2 seconds (it handed the file to an already open window, such as tabbed Notepad or VS Code without `--wait`), the tool waits for you to press Enter.
 
 Defaults: privacy `private`. Every other optional field is left unset, so YouTube applies its own defaults.
 
@@ -143,7 +144,7 @@ flowchart LR
 
 1. **Validate** the merged metadata.
 2. **Plan**: list the remaining steps, the OAuth scopes they need, and the quota they cost. Show the summary table and ask for confirmation (`--yes` skips it; without prompts and without `--yes` the tool refuses to upload).
-3. **Upload** with `videos.insert` as a resumable upload, always with `privacyStatus: private`, with a progress bar.
+3. **Upload** with `videos.insert` as a resumable upload in 8 MB chunks, always with `privacyStatus: private`, with a progress bar (plain progress lines when output isn't a terminal). Each chunk request may take up to 10 minutes, for slow connections.
 4. **Thumbnail** with `thumbnails.set`.
 5. **Captions** with `captions.insert`, one per track.
 6. **Playlist** with `playlistItems.insert`.
@@ -154,7 +155,7 @@ Any failure stops the run before the publish step, so the video stays private.
 
 ### Status fields
 
-`videos.update` replaces the whole `status` part, and unspecified mutable fields would reset. The publish step therefore copies every mutable status field (`embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`) from the current status returned by `videos.list`, overriding only what you specified. On `videos.insert`, only fields you specified are sent; unset booleans stay absent instead of becoming `false`. `madeForKids` is read-only and never sent.
+`videos.update` replaces the whole `status` part, and unspecified mutable fields would reset. The publish step therefore copies every mutable status field (`embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`) from the current status returned by `videos.list`, overriding only what you specified. On `videos.insert`, only fields you specified are sent; unset booleans stay absent instead of becoming `false`. `madeForKids` is read-only and never sent. `publishAt` is sent as RFC 3339 in UTC (`2026-12-01T00:00:00Z`), because the client library would otherwise format the offset as `+09`.
 
 ### Resume
 
@@ -162,7 +163,7 @@ Progress is saved after every step in a state file under the per-user app folder
 
 - If the upload session URI is saved but the upload didn't finish, the next run resumes that session. If the session has expired, it starts a new upload.
 - Completed steps are skipped. The thumbnail step reruns if the thumbnail file changed; caption tracks are tracked by language and name; the publish step reruns if the requested privacy or schedule changed.
-- When everything is done, the tool reports the existing video instead of uploading a duplicate. `--restart` discards the saved progress.
+- When everything is done, the tool reports the existing video instead of uploading a duplicate. `--restart` ignores the saved progress and uploads the file as a new video; the saved progress is discarded only right before the upload starts, so `--restart --dry-run` or a declined confirmation keeps it. The earlier video stays on YouTube.
 - Title, description, and tags are applied only by the upload step. Changing them after the video exists has no effect until an `update` command exists.
 
 ## Security design
@@ -195,7 +196,7 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 ### No secrets in output
 
 - Tokens, authorization codes, and client secrets are never printed or logged, including with `--verbose`.
-- The Google client library's logger stays at its default `NullLogger`, because the library logs the authorization code at debug level. There is no HTTP request or response dumping.
+- The Google client library's logger stays at its default `NullLogger`, because the library logs the authorization code at debug level and the resumable upload session URI at error level. There is no HTTP request or response dumping.
 - Parse failures of `client_secret.json` or the token store report a generic message and never include the parser's message, which could echo the value.
 - All error output goes through a redactor that masks anything shaped like an access token, refresh token, authorization code, or client secret, as a last line of defense.
 
@@ -204,8 +205,8 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 Every file input (video, thumbnail, captions, description file, metadata file) is opened through an input file guard:
 
 - A per-type **extension allowlist**, checked on the path you gave and on the resolved final path. There is no denylist.
-- The guard opens the file, then identifies the **actually opened file**: on Windows with `GetFinalPathNameByHandleW` and the volume serial number plus file ID (`GetFileInformationByHandle`); on Linux through `/proc/self/fd`; elsewhere by resolving symbolic links. It refuses the file if it is the client secret file or any file in the app folder (tokens and state). Comparing the opened file defeats trailing dots or spaces, 8.3 short names (`YOUTUB~1.JSO`), symbolic links, junctions, and hard links.
-- The same open handle is used for the upload (read sharing only), so the checked file is the uploaded file.
+- The guard opens the file, then identifies the **actually opened file**: on Windows with `GetFinalPathNameByHandleW` and the volume serial number plus 128-bit file ID (`GetFileInformationByHandleEx` with `FileIdInfo`, which also works on ReFS and Dev Drive); on Linux through `/proc/self/fd`; elsewhere by resolving symbolic links. It refuses the file if it is the client secret file or any file in the app folder (tokens and state). Comparing the opened file defeats trailing dots or spaces, 8.3 short names (`YOUTUB~1.JSO`), symbolic links, and junctions, and on Windows also hard links (the file ID matches).
+- The same open handle is used for the upload (read sharing only), so the checked file is the uploaded file. Thumbnails must also carry a JPEG or PNG signature, and the upload step refuses a video whose size or last-write time changed since validation.
 
 ### Supply chain
 
@@ -214,7 +215,7 @@ Every file input (video, thumbnail, captions, description file, metadata file) i
 - NuGet Audit covers direct and transitive packages; CI treats warnings, including vulnerable-package warnings, as errors.
 - Dependabot updates NuGet packages, the .NET SDK, and GitHub Actions.
 - Every GitHub Action is pinned to a full commit SHA, and workflows declare least-privilege `permissions`.
-- CI packs the tool, smoke-tests the package, and uploads it as a workflow artifact. A separate job attests build provenance with `actions/attest-build-provenance` on pushes to `main`; it runs only while the repository is public, because GitHub supports attestations in private repositories only on GitHub Enterprise Cloud. Nothing is published to nuget.org and no GitHub release is created.
+- CI packs the tool, installs the package with `--source` (which replaces every package source with the local folder) and a pinned version, smoke-tests it, and uploads it as a workflow artifact. The README's install instructions also use `--source`, because the `youtube-upload-net` ID isn't reserved on nuget.org and `--add-source` would let a higher version there win. A separate job attests build provenance with `actions/attest-build-provenance` on pushes to `main`; it runs only while the repository is public, because GitHub supports attestations in private repositories only on GitHub Enterprise Cloud. Nothing is published to nuget.org and no GitHub release is created.
 
 ## Architecture
 
@@ -265,4 +266,4 @@ Other methods share 10,000 units a day. The summary shows the estimate for the s
 
 ## Testing
 
-`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names and junctions where the file system supports them), the OAuth `state` check and PKCE request shape, the redactor, and CLI parsing and exit codes. Live sign-in and real uploads are left to a manual end-to-end test.
+`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names, junctions, symbolic links, and hard links; tests skip what the platform or file system doesn't support), the OAuth `state` check and PKCE request shape, the redactor, and the CLI end to end with a fake YouTube connection, including guided prompts, options over JSON, exit codes, and `--dry-run`. CI runs the tests on Windows and Linux. Live sign-in and real uploads are left to a manual end-to-end test.
