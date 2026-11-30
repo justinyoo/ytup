@@ -1,0 +1,187 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "youtube-upload-net metadata",
+  "description": "Metadata for uploading and publishing a YouTube video with youtube-upload-net.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Optional JSON Schema reference, for editor completion and validation.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "video": {
+      "description": "Path to the video file. Relative paths resolve against the folder of this JSON file.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "description": "Video title: 1 to 100 characters, without < or >.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[^<>]*$"
+    },
+    "description": {
+      "description": "Video description: at most 5,000 UTF-8 bytes, without < or >. Don't combine with descriptionFile.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 5000,
+      "pattern": "^[^<>]*$"
+    },
+    "descriptionFile": {
+      "description": "Path to a .txt or .md file that holds the description. Don't combine with description.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tags": {
+      "description": "Tags. The combined length can't exceed 500 characters (commas between tags count, and a tag with a space counts 2 extra characters).",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "^[^<>,]+$"
+      }
+    },
+    "category": {
+      "description": "Category ID (for example \"28\") or a well-known category name (for example \"Science & Technology\").",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "language": {
+      "description": "BCP-47 language code of the title, description, and audio, for example \"ko\" or \"en-US\".",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+    },
+    "thumbnail": {
+      "description": "Path to a custom thumbnail: .jpg, .jpeg, or .png, at most 2 MB. Requires a verified channel.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "captions": {
+      "description": "Caption tracks to add after the upload.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "A caption track.",
+        "type": "object",
+        "properties": {
+          "lang": {
+            "description": "BCP-47 language code of the captions, for example \"ko\".",
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+          },
+          "file": {
+            "description": "Path to the caption file (.srt, .vtt, .sbv, .sub, .ttml, .dfxp, .scc, .smi, .sami, .stl, .cap). Relative paths resolve against the folder of this JSON file.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Optional track name shown to viewers.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          }
+        },
+        "required": [
+          "lang",
+          "file"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "playlist": {
+      "description": "Playlist ID, or a playlist URL containing list=, to add the video to.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selfDeclaredMadeForKids": {
+      "description": "Whether the video is made for kids (status.selfDeclaredMadeForKids). Not sent unless set.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "containsSyntheticMedia": {
+      "description": "Whether the video contains realistic altered or synthetic (AI-generated) content (status.containsSyntheticMedia). Not sent unless set.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "embeddable": {
+      "description": "Whether the video can be embedded on other websites. Not sent unless set.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "publicStatsViewable": {
+      "description": "Whether the extended video statistics are publicly viewable. Not sent unless set.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "license": {
+      "description": "Video license. Not sent unless set.",
+      "enum": [
+        "youtube",
+        "creativeCommon",
+        null
+      ]
+    },
+    "publish": {
+      "description": "When and how to publish. Without it, the video stays private.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "privacy": {
+          "description": "Final privacy: private (default, keeps the video private), unlisted, or public.",
+          "enum": [
+            "private",
+            "unlisted",
+            "public",
+            null
+          ]
+        },
+        "at": {
+          "description": "Schedule the video to become public at this future date and time (ISO 8601 with an offset, for example 2026-12-01T09:00:00+09:00). Privacy must be public or unset.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
