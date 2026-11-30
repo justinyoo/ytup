@@ -424,3 +424,12 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# youtube-upload-net: never commit OAuth client secrets, tokens, or local upload state.
+client_secret*.json
+*.token
+*.token.json
+token-*.bin
+*.state
+Google.Apis.Auth/
+.youtube-upload-net/
