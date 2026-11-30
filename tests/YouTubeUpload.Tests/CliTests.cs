@@ -1,0 +1,342 @@
+using Spectre.Console;
+using Spectre.Console.Testing;
+using YouTubeUpload.Core;
+using YouTubeUpload.Core.Auth;
+using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Security;
+using YouTubeUpload.Core.Upload;
+using YouTubeUpload.Cli;
+using YouTubeUpload.Cli.Interactive;
+
+namespace YouTubeUpload.Tests;
+
+public sealed class CliTests : IDisposable
+{
+    private readonly TestWorkspace workspace = new();
+    private readonly TestConsole console = CreateConsole();
+    private readonly TestConsole errorConsole = CreateConsole();
+    private readonly StringWriter output = new();
+    private readonly StringWriter error = new();
+    private readonly FakeConnector connector = new();
+
+    public void Dispose()
+    {
+        workspace.Dispose();
+        console.Dispose();
+        errorConsole.Dispose();
+    }
+
+    [Fact]
+    public async Task Schema_PrintsTheGeneratedSchemaToStandardOutput()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync("schema"));
+        Assert.Equal(MetadataSchema.CreateJson(), output.ToString());
+    }
+
+    [Fact]
+    public async Task Schema_WritesAFile()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync("schema", "--output", AppInfo.SchemaFileName));
+        Assert.Equal(MetadataSchema.CreateJson(), File.ReadAllText(workspace.PathOf(AppInfo.SchemaFileName)));
+    }
+
+    [Fact]
+    public async Task Validate_AcceptsTheRepositorySample()
+    {
+        var exitCode = await RunAsync("validate", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Valid:", console.Output);
+        Assert.Contains("No video file is set", console.Output);
+    }
+
+    [Fact]
+    public async Task Validate_ReportsErrorsWithExitCode2()
+    {
+        workspace.WriteText("bad.json", $$"""{ "title": "{{new string('x', 101)}}", "tags": ["a<b"] }""");
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("validate", "bad.json"));
+        Assert.Contains("title", errorConsole.Output);
+        Assert.Contains("tags[0]", errorConsole.Output);
+    }
+
+    [Fact]
+    public async Task Upload_WithoutPromptsFailsOnAMissingTitle()
+    {
+        workspace.CreateVideo();
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--no-input"));
+        Assert.Contains("No title is set", errorConsole.Output);
+        Assert.False(connector.Connected);
+    }
+
+    [Fact]
+    public async Task Upload_WithoutPromptsRefusesToRunWithoutYes()
+    {
+        workspace.CreateVideo();
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--no-input"));
+        Assert.Contains("--yes", errorConsole.Output);
+        Assert.Contains("Upload summary", console.Output);
+        Assert.False(connector.Connected);
+    }
+
+    [Fact]
+    public async Task Upload_DryRunShowsThePlanWithoutSigningIn()
+    {
+        workspace.CreateVideo();
+
+        var exitCode = await RunAsync("upload", "talk.mp4", "--meta", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"), "--dry-run", "--no-input");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Upload the video as private", console.Output);
+        Assert.Contains("Add the 'ko' captions", console.Output);
+        Assert.Contains("Publish as unlisted", console.Output);
+        Assert.Contains("youtube.force-ssl is needed for captions, publishing", console.Output);
+        Assert.Contains("Dry run", console.Output);
+        Assert.False(connector.Connected);
+    }
+
+    [Fact]
+    public async Task Upload_OptionsOverrideTheMetadataFileAndEverythingRuns()
+    {
+        workspace.CreateVideo();
+        workspace.CreateCaption("en.srt");
+        workspace.WriteText("video.json", """
+            { "title": "From JSON", "tags": ["json"], "captions": [{ "lang": "ko", "file": "ko.srt" }], "publish": { "privacy": "unlisted" } }
+            """);
+        workspace.CreateCaption("ko.srt");
+
+        var exitCode = await RunAsync(
+            "upload", "talk.mp4", "--meta", "video.json",
+            "--title", "From options", "--tags", "a,b", "--tags", "c", "--caption", "en=en.srt",
+            "--made-for-kids", "false", "--privacy", "public", "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Null(connector.Interaction);
+        Assert.Equal([YouTubeScopes.ForceSsl, YouTubeScopes.Upload], connector.Scopes!.Order());
+        Assert.Equal("From options", connector.Client.Inserted!.Title);
+        Assert.Equal(["a", "b", "c"], connector.Client.Inserted.Tags);
+        Assert.False(connector.Client.Inserted.Status.SelfDeclaredMadeForKids);
+        Assert.Equal(["videos.insert", "captions.insert(ko)", "captions.insert(en)", "videos.list", "videos.update"], connector.Client.Calls);
+        Assert.Equal("public", connector.Client.StatusUpdates.Single().PrivacyStatus);
+        Assert.Contains("https://youtu.be/video-123", console.Output);
+        Assert.Contains("https://studio.youtube.com/video/video-123/edit", console.Output);
+    }
+
+    [Fact]
+    public async Task Upload_ReportsNothingToDoForAnAlreadyCompletedFile()
+    {
+        workspace.CreateVideo();
+        string[] args = ["upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"];
+        Assert.Equal(ExitCodes.Success, await RunAsync(args));
+        connector.Client.Calls.Clear();
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(args));
+        Assert.Contains("Nothing to do", console.Output);
+        Assert.Empty(connector.Client.Calls);
+    }
+
+    [Fact]
+    public async Task Upload_FailureKeepsProgressAndExplainsHowToResume()
+    {
+        workspace.CreateVideo();
+        workspace.CreateCaption();
+        connector.Client.FailOn = call => call.StartsWith("captions.insert", StringComparison.Ordinal)
+            ? new YouTubeApiException("captions.insert failed (403 forbidden): denied", "forbidden", 403)
+            : null;
+
+        var exitCode = await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--privacy", "public", "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        Assert.Contains("still private", errorConsole.Output);
+        Assert.Empty(connector.Client.StatusUpdates);
+        Assert.Single(Directory.GetFiles(workspace.Paths.StateDirectory));
+    }
+
+    [Fact]
+    public async Task Upload_AuthenticationProblemsUseExitCode3()
+    {
+        workspace.CreateVideo();
+        connector.ConnectException = new AuthenticationRequiredException("Not signed in. Run 'auth login' first.");
+
+        Assert.Equal(ExitCodes.AuthenticationError, await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"));
+        Assert.Contains("auth login", errorConsole.Output);
+    }
+
+    [Theory]
+    [InlineData("--publish-at", "next tuesday")]
+    [InlineData("--caption", "ko.srt")]
+    public async Task Upload_RejectsMalformedOptionValues(string option, string value)
+    {
+        workspace.CreateVideo();
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--title", "Keynote", option, value, "--no-input"));
+        Assert.Contains(option, errorConsole.Output);
+    }
+
+    [Fact]
+    public async Task UnknownOptions_AreUsageErrors()
+    {
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--privacy", "secret"));
+        Assert.Contains("--help", error.ToString());
+    }
+
+    [Fact]
+    public async Task Upload_GuidedPromptsAskForEverythingThatIsMissing()
+    {
+        workspace.CreateVideo();
+        workspace.CreatePng();
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("talk.mp4");
+        console.Input.PushTextWithEnter("Prompted title");
+        console.Input.PushTextWithEnter("y");
+        console.Input.PushTextWithEnter("dotnet, ai");
+        console.Input.PushTextWithEnter("\"thumb.png\"");
+        console.Input.PushTextWithEnter("");
+        console.Input.PushKey(ConsoleKey.DownArrow);
+        console.Input.PushKey(ConsoleKey.DownArrow);
+        console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushTextWithEnter("y");
+
+        var exitCode = await RunAsync(interactive: true, "upload");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.NotNull(connector.Interaction);
+        var inserted = connector.Client.Inserted!;
+        Assert.Equal("Prompted title", inserted.Title);
+        Assert.Equal("Edited description", inserted.Description);
+        Assert.Equal(["dotnet", "ai"], inserted.Tags);
+        Assert.Equal(["videos.insert", "thumbnails.set(image/png)", "videos.list", "videos.update"], connector.Client.Calls);
+        Assert.Equal("public", connector.Client.StatusUpdates.Single().PrivacyStatus);
+    }
+
+    [Fact]
+    public async Task Upload_RestartKeepsSavedProgressUntilTheNewUploadStarts()
+    {
+        workspace.CreateVideo();
+        workspace.CreateCaption();
+        string[] args = ["upload", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--no-input"];
+        connector.Client.FailOn = call => call.StartsWith("captions.insert", StringComparison.Ordinal)
+            ? new YouTubeApiException("captions.insert failed", "forbidden", 403)
+            : null;
+        Assert.Equal(ExitCodes.Error, await RunAsync([.. args, "--yes"]));
+        var stateFile = Assert.Single(Directory.GetFiles(workspace.Paths.StateDirectory));
+        var savedState = File.ReadAllBytes(stateFile);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync([.. args, "--restart", "--dry-run"]));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync([.. args, "--restart"]));
+        Assert.Equal(savedState, File.ReadAllBytes(stateFile));
+        Assert.Contains("The earlier video (video-123) stays on YouTube", console.Output);
+
+        connector.Client.FailOn = _ => null;
+        connector.Client.Calls.Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync([.. args, "--restart", "--yes"]));
+        Assert.Equal(["videos.insert", "captions.insert(ko)"], connector.Client.Calls);
+    }
+
+    [Fact]
+    public void ExternalEditor_RunsTheConfiguredCommandOnATemporaryFileAndDeletesIt()
+    {
+        var command = OperatingSystem.IsWindows() ? "echo Edited description>" : "printf 'Edited description\\n' >";
+        var waited = false;
+        var editor = new ExternalDescriptionEditor(
+            name => name switch
+            {
+                "EDITOR" => command,
+                "VISUAL" => null,
+                _ => Environment.GetEnvironmentVariable(name),
+            },
+            () => waited = true);
+
+        var text = editor.Edit("initial text");
+
+        Assert.Equal("Edited description", text);
+        Assert.True(waited);
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), $"{AppInfo.Name}-description-*.txt"));
+    }
+
+    [Fact]
+    public async Task AuthStatus_ShowsTheSignInWithoutTokenValues()
+    {
+        workspace.CreateClientSecret();
+        await new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(GoogleAuthenticator.UserId, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
+        {
+            AccessToken = "ya29.secret-access",
+            RefreshToken = "1//secret-refresh-token",
+            Scope = YouTubeScopes.Upload,
+            ExpiresInSeconds = 3600,
+            IssuedUtc = DateTime.UtcNow,
+        });
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status"));
+        Assert.Contains("youtube.upload", console.Output);
+        Assert.DoesNotContain("secret-access", console.Output);
+        Assert.DoesNotContain("secret-refresh", console.Output);
+        Assert.DoesNotContain("GOCSPX", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthLogout_WithoutASignInHasNothingToDo()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--no-revoke"));
+        Assert.Contains("Not signed in", console.Output);
+    }
+
+    private Task<int> RunAsync(params string[] args) => RunAsync(interactive: false, args);
+
+    private Task<int> RunAsync(bool interactive, params string[] args)
+    {
+        var environment = new CliEnvironment
+        {
+            Console = console,
+            ErrorConsole = errorConsole,
+            Output = output,
+            Error = error,
+            IsInteractive = interactive,
+            CurrentDirectory = workspace.Root,
+            TimeProvider = TestData.Clock(),
+            GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
+            ConnectorFactory = (_, _) => connector,
+            DescriptionEditor = new FakeEditor("Edited description"),
+        };
+
+        return CliApplication.RunAsync(args, environment);
+    }
+
+    private static TestConsole CreateConsole()
+    {
+        var testConsole = new TestConsole();
+        testConsole.Profile.Width = 240;
+        return testConsole;
+    }
+
+    private sealed class FakeConnector : IYouTubeConnector
+    {
+        public FakeYouTubeClient Client { get; } = new();
+
+        public bool Connected { get; private set; }
+
+        public IReadOnlySet<string>? Scopes { get; private set; }
+
+        public LoginInteraction? Interaction { get; private set; }
+
+        public Exception? ConnectException { get; set; }
+
+        public Task<AuthStatus> GetStatusAsync() => Task.FromResult(new AuthStatus(
+            "client_secret.json", true, "123-abc.apps.googleusercontent.com", null, "tokens", false, new HashSet<string>(), false, null, null));
+
+        public Task<IYouTubeClient> ConnectAsync(IReadOnlySet<string> scopes, LoginInteraction? interaction, CancellationToken cancellationToken)
+        {
+            Connected = true;
+            Scopes = scopes;
+            Interaction = interaction;
+            return ConnectException is null ? Task.FromResult<IYouTubeClient>(Client) : Task.FromException<IYouTubeClient>(ConnectException);
+        }
+    }
+
+    private sealed class FakeEditor(string text) : IDescriptionEditor
+    {
+        public string? Edit(string initialText) => text;
+    }
+}

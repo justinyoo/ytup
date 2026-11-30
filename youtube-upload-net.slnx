@@ -3,6 +3,9 @@
     <Project Path="src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj" />
     <Project Path="src/YouTubeUpload.Core/YouTubeUpload.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YouTubeUpload.Tests/YouTubeUpload.Tests.csproj" />
+  </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
