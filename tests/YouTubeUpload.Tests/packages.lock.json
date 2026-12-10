@@ -192,7 +192,7 @@
         "dependencies": {
           "Spectre.Console": "[0.57.2, )",
           "System.CommandLine": "[3.0.0, )",
-          "YouTubeUpload.Core": "[0.1.0, )"
+          "YouTubeUpload.Core": "[0.2.0, )"
         }
       },
       "youtubeupload.core": {

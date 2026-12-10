@@ -196,7 +196,7 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
                 " The YouTube Data API quota is used up for now (videos.insert has its own daily limit). Try again after the quota resets; saved progress lets you resume.",
             ("uploadLimitExceeded", _) => " The channel has reached its upload limit for now.",
             ("insufficientPermissions" or "ACCESS_TOKEN_SCOPE_INSUFFICIENT", _) =>
-                $" The sign-in lacks a needed permission. Run '{AppInfo.Name} auth login --force-ssl'.",
+                $" The sign-in lacks a needed permission. Run '{AppInfo.CommandName} auth login --force-ssl'.",
             (_, "thumbnails.set") when status == 403 =>
                 " Custom thumbnails need a verified channel (https://www.youtube.com/verify). Verify the channel, or remove the thumbnail and run the command again.",
             ("playlistNotFound", _) => " Check the playlist ID and that the playlist belongs to the signed-in channel.",

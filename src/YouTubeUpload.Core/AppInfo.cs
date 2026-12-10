@@ -3,14 +3,15 @@ using System.Reflection;
 namespace YouTubeUpload.Core;
 
 /// <summary>
-/// Names derived from the single <c>AppName</c> MSBuild property (see Directory.Build.props).
+/// Names derived from the <c>AppName</c> and <c>CommandName</c> MSBuild properties (see Directory.Build.props).
 /// </summary>
 public static class AppInfo
 {
-    public static string Name { get; } =
-        typeof(AppInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "AppName")?.Value
-        ?? throw new InvalidOperationException("The AppName assembly metadata is missing.");
+    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, app folder, environment variables, and schema file.</summary>
+    public static string Name { get; } = GetMetadata("AppName");
+
+    /// <summary>The command users type, such as <c>ytup</c>. Use it in hints like "Run 'ytup auth login'".</summary>
+    public static string CommandName { get; } = GetMetadata("CommandName");
 
     public static string Version { get; } = GetVersion();
 
@@ -25,6 +26,11 @@ public static class AppInfo
     public static string ClientSecretEnvironmentVariable => EnvironmentVariablePrefix + "_CLIENT_SECRET";
 
     public static string SchemaFileName => Name + ".schema.json";
+
+    private static string GetMetadata(string key) =>
+        typeof(AppInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == key)?.Value
+        ?? throw new InvalidOperationException($"The {key} assembly metadata is missing.");
 
     private static string GetVersion()
     {

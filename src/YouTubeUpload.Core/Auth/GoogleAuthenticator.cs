@@ -134,7 +134,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
                 if (interaction is null)
                 {
                     throw new AuthenticationRequiredException(
-                        $"Your sign-in has expired or was revoked. Run '{AppInfo.Name} auth login'. " +
+                        $"Your sign-in has expired or was revoked. Run '{AppInfo.CommandName} auth login'. " +
                         "(While the OAuth consent screen is in Testing status, Google expires refresh tokens after 7 days.)");
                 }
 
@@ -151,8 +151,8 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
         {
             var missing = requiredScopes.Where(scope => !granted.Contains(scope)).Select(YouTubeScopes.ShortName).ToList();
             throw new AuthenticationRequiredException(token is null
-                ? $"Not signed in. Run '{AppInfo.Name} auth login' first."
-                : $"This run needs the {string.Join(", ", missing)} permission. Run '{AppInfo.Name} auth login --force-ssl' first.");
+                ? $"Not signed in. Run '{AppInfo.CommandName} auth login' first."
+                : $"This run needs the {string.Join(", ", missing)} permission. Run '{AppInfo.CommandName} auth login --force-ssl' first.");
         }
 
         var requested = granted.Union(requiredScopes).Order(StringComparer.Ordinal).ToList();

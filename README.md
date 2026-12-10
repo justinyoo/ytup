@@ -1,8 +1,8 @@
 # youtube-upload-net
 
-Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata (.NET 11).
+Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata (.NET 11). The command is `ytup`.
 
-- **Interactive**: run `youtube-upload-net upload` and answer the prompts. The description opens in your editor.
+- **Interactive**: run `ytup upload` and answer the prompts. The description opens in your editor.
 - **Options**: pass the title, tags, thumbnail, captions, playlist, and privacy or schedule on the command line.
 - **JSON metadata**: keep the metadata in a JSON file with schema-backed completion and validation in VS Code.
 
@@ -17,16 +17,19 @@ See [docs/design.md](docs/design.md) for the full design.
 
 ## Install
 
-The tool isn't published to nuget.org. Build the package and install it from the local folder:
+The tool isn't published to nuget.org. Build the package and install it from the local folder. The package is `youtube-upload-net`, and the command it installs is `ytup`:
 
 ```bash
 dotnet pack src/YouTubeUpload.Cli -c Release
 dotnet tool install --global youtube-upload-net --source ./artifacts/packages
+ytup --help
 ```
 
 Use `--source`, not `--add-source`: it replaces every package source with your local build, so the tool can't come from nuget.org, where the `youtube-upload-net` ID isn't reserved.
 
 To update, run `dotnet tool update --global youtube-upload-net --source ./artifacts/packages` after packing a new version. To remove it, run `dotnet tool uninstall --global youtube-upload-net`.
+
+You can also skip installing. From the repository root, run `dotnet run --project src/YouTubeUpload.Cli -- <command>` (for example `-- auth status`), or run the built executable at `src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup` (`ytup.exe` on Windows) after `dotnet build`. Every way of running it shares the same app folder, so you stay signed in.
 
 ## Google Cloud setup
 
@@ -39,7 +42,7 @@ You need your own OAuth client. It takes a few minutes, once.
    - **Test users**: add the Google account that owns your channel. Only test users can sign in while the app is in Testing.
 
    > [!NOTE]
-   > While the consent screen is in **Testing**, Google expires refresh tokens after **7 days**. When that happens, the tool tells you to run `youtube-upload-net auth login` again.
+   > While the consent screen is in **Testing**, Google expires refresh tokens after **7 days**. When that happens, the tool tells you to run `ytup auth login` again.
 4. Go to **Clients** (**Credentials** in older consoles), select **Create client**, choose **Desktop app** as the application type, and create it. Download the JSON file.
 5. Save the file as `client_secret.json` in the app folder:
 
@@ -52,19 +55,19 @@ You need your own OAuth client. It takes a few minutes, once.
 6. Sign in:
 
    ```bash
-   youtube-upload-net auth login
+   ytup auth login
    ```
 
    Your browser opens Google's sign-in. By default the tool asks only for **youtube.upload** (upload videos and set thumbnails). Captions, playlists, and publishing or scheduling need **youtube.force-ssl**; the tool asks for it the first time an upload needs it, or you can grant it now with `auth login --force-ssl`.
 
-Check the result with `youtube-upload-net auth status`.
+Check the result with `ytup auth status`.
 
 ## Usage
 
 ### Interactive
 
 ```bash
-youtube-upload-net upload
+ytup upload
 ```
 
 With no metadata at all, the tool asks for the video file, title, description (in `$VISUAL`, `$EDITOR`, or Notepad), tags, thumbnail, captions, and privacy or schedule. It then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), the tool waits until you press Enter.
@@ -72,7 +75,7 @@ With no metadata at all, the tool asks for the video file, title, description (i
 ### Options
 
 ```bash
-youtube-upload-net upload keynote.mp4 \
+ytup upload keynote.mp4 \
   --title ".NET Conf 2026 Seoul 키노트" \
   --description-file description.md \
   --tags dotnet,ai \
@@ -83,7 +86,7 @@ youtube-upload-net upload keynote.mp4 \
   --publish-at 2026-12-01T09:00:00+09:00
 ```
 
-When you pass metadata, the tool prompts only for required values that are still missing (the video file and title). Run `youtube-upload-net upload --help` for every option.
+When you pass metadata, the tool prompts only for required values that are still missing (the video file and title). Run `ytup upload --help` for every option.
 
 ### JSON metadata
 
@@ -105,9 +108,9 @@ When you pass metadata, the tool prompts only for required values that are still
 ```
 
 ```bash
-youtube-upload-net schema --output youtube-upload-net.schema.json   # once, next to your metadata files
-youtube-upload-net validate video.json                              # optional: check without uploading
-youtube-upload-net upload keynote.mp4 --meta video.json
+ytup schema --output youtube-upload-net.schema.json   # once, next to your metadata files
+ytup validate video.json                              # optional: check without uploading
+ytup upload keynote.mp4 --meta video.json
 ```
 
 - Relative paths in the JSON file resolve against the JSON file's folder. The video can also go in the file as `"video"`.
@@ -115,12 +118,12 @@ youtube-upload-net upload keynote.mp4 --meta video.json
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
 - Options override the file field by field. `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
 
-A complete example is in [samples/video.json](samples/video.json): `youtube-upload-net upload <your-video> --meta samples/video.json --dry-run`.
+A complete example is in [samples/video.json](samples/video.json): `ytup upload <your-video> --meta samples/video.json --dry-run`.
 
 ### Scripts and automation
 
 ```bash
-youtube-upload-net upload keynote.mp4 --meta video.json --no-input --yes
+ytup upload keynote.mp4 --meta video.json --no-input --yes
 ```
 
 `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, the tool also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.
@@ -149,7 +152,7 @@ The title, description, and tags are set by the upload step. Changing them after
 
 ### Revoking access
 
-- `youtube-upload-net auth logout` revokes the grant at Google and deletes the local token (`--no-revoke` only deletes the local token).
+- `ytup auth logout` revokes the grant at Google and deletes the local token (`--no-revoke` only deletes the local token).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
 - To remove everything, delete the app folder (`%APPDATA%\youtube-upload-net` or `~/.config/youtube-upload-net`).
 
@@ -174,7 +177,9 @@ dotnet pack src/YouTubeUpload.Cli -c Release
   dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/youtube-upload-net.schema.json
   ```
 
-- The tool name is defined once, as `AppName` in `Directory.Build.props`.
+- Two names are defined once, in `Directory.Build.props`:
+  - `AppName` (`youtube-upload-net`): the package ID, the app folder, the `YOUTUBE_UPLOAD_NET_*` environment variables, and the schema file name. Changing it moves the app folder, so existing sign-ins and saved progress are left behind.
+  - `CommandName` (`ytup`): the command, the executable's name, and the command shown in help and error hints.
 
 ## License
 

@@ -1,6 +1,6 @@
 # youtube-upload-net design
 
-`youtube-upload-net` is a .NET 11 command-line tool that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
+`youtube-upload-net` is a .NET 11 command-line tool, run as `ytup`, that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
 
 - **Interactive**: run it in a terminal and answer prompts (title, description in your editor, tags, thumbnail, captions, privacy or schedule).
 - **Options**: pass everything on the command line (`--title`, `--tags`, `--caption ko=ko.srt`, and so on).
@@ -21,6 +21,8 @@ Goals for the MVP:
 Out of scope for the MVP: an `update` command for existing videos, localizations (per-language titles and descriptions), and an MCP server.
 
 ## Commands
+
+Each command runs as `ytup <command>`, for example `ytup auth login`.
 
 | Command | Purpose |
 |---|---|
@@ -244,7 +246,10 @@ flowchart TB
 - `src/YouTubeUpload.Cli`: commands, prompts, rendering, and packaging as the dotnet tool.
 - `tests/YouTubeUpload.Tests`: xUnit v3 tests on Microsoft.Testing.Platform. The orchestrator is tested against a fake `IYouTubeClient`; no test signs in or calls YouTube.
 
-The tool name `youtube-upload-net` is defined once, as `AppName` in `Directory.Build.props`. It becomes the package ID, `ToolCommandName`, and an assembly metadata value that the code reads for the app folder name, environment variable prefix, and schema file name.
+Two names are each defined once, in `Directory.Build.props`, and reach the code as assembly metadata that `AppInfo` reads:
+
+- `AppName` (`youtube-upload-net`), the product name: the package ID, the per-user app folder, the environment variable prefix, the schema file name, the DPAPI entropy, and the API client's application name. It stays fixed because changing it moves the app folder and changes the DPAPI entropy, so existing sign-ins and saved progress would be left behind.
+- `CommandName` (`ytup`), the command you type: `ToolCommandName`, the CLI's assembly name (so `dotnet build` produces `ytup.exe` and `ytup.dll`), the name in the help's usage line, and the command in hints such as "Run 'ytup auth login'". The package ID stays descriptive while the command stays short; `ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Renaming the command changed the package contents, so the version went from 0.1.0 to 0.2.0: NuGet treats a package version as immutable, and a cached 0.1.0 would otherwise install the old command name.
 
 ## YouTube API notes
 

@@ -1,9 +1,14 @@
 <Project>
 
   <PropertyGroup>
-    <!-- The tool's name: package ID, command name, app folder, environment variable prefix, and schema file name. -->
+    <!--
+      The product name: package ID, per-user app folder, environment variable prefix, schema file name, and token encryption
+      entropy. Changing it moves the app folder, so existing sign-ins and saved upload progress are left behind.
+    -->
     <AppName>youtube-upload-net</AppName>
-    <Version>0.1.0</Version>
+    <!-- The command you type: the dotnet tool command, the executable's name, and the command shown in help and hints. -->
+    <CommandName>ytup</CommandName>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>

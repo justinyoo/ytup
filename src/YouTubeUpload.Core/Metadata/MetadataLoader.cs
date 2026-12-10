@@ -75,7 +75,7 @@ public static partial class MetadataLoader
 
         if (UnmappedProperty().Match(message) is { Success: true } unmapped)
         {
-            message = $"Unknown property '{unmapped.Groups["name"].Value}'. Run '{AppInfo.Name} schema' to see the supported fields.";
+            message = $"Unknown property '{unmapped.Groups["name"].Value}'. Run '{AppInfo.CommandName} schema' to see the supported fields.";
         }
         else if (MissingRequired().Match(message) is { Success: true } missing)
         {

@@ -69,19 +69,25 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj --no-restore --configuration Release --output "$GITHUB_WORKSPACE/artifacts/packages"
-          echo "TOOL_VERSION=$(dotnet msbuild src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj -getProperty:Version)" >> "$GITHUB_ENV"
+          project=src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj
+          dotnet pack "$project" --no-restore --configuration Release --output "$GITHUB_WORKSPACE/artifacts/packages"
+          {
+            echo "TOOL_PACKAGE=$(dotnet msbuild "$project" -getProperty:PackageId)"
+            echo "TOOL_VERSION=$(dotnet msbuild "$project" -getProperty:Version)"
+            echo "TOOL_COMMAND=$(dotnet msbuild "$project" -getProperty:ToolCommandName)"
+            echo "SCHEMA_FILE=$(dotnet msbuild "$project" -getProperty:AppName).schema.json"
+          } >> "$GITHUB_ENV"
 
       # --source replaces every package source with the local folder, and the version is pinned, so the tool under test can't
       # come from nuget.org (where the package ID isn't reserved).
       - name: Install and run the packed tool
         working-directory: ${{ runner.temp }}
         run: |
-          dotnet tool install youtube-upload-net --tool-path tool --source "$GITHUB_WORKSPACE/artifacts/packages" --version "$TOOL_VERSION"
-          ./tool/youtube-upload-net --help
-          ./tool/youtube-upload-net schema > schema.json
-          diff schema.json "$GITHUB_WORKSPACE/schemas/youtube-upload-net.schema.json"
-          ./tool/youtube-upload-net validate "$GITHUB_WORKSPACE/samples/video.json"
+          dotnet tool install "$TOOL_PACKAGE" --tool-path tool --source "$GITHUB_WORKSPACE/artifacts/packages" --version "$TOOL_VERSION"
+          "./tool/$TOOL_COMMAND" --help
+          "./tool/$TOOL_COMMAND" schema > schema.json
+          diff schema.json "$GITHUB_WORKSPACE/schemas/$SCHEMA_FILE"
+          "./tool/$TOOL_COMMAND" validate "$GITHUB_WORKSPACE/samples/video.json"
 
       - name: Upload the package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
