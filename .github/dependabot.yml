@@ -4,13 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request for every NuGet update. Dependabot doesn't regenerate the lock files of projects that reference the
+    # updated project (dependabot/dependabot-core#13950), so run `dotnet restore --force-evaluate` on the branch and push
+    # the lock files before CI can pass.
     groups:
-      google-apis:
-        patterns: ["Google.Apis*"]
-      spectre-console:
-        patterns: ["Spectre.Console*"]
-      xunit:
-        patterns: ["xunit*"]
+      nuget:
+        patterns: ["*"]
 
   - package-ecosystem: dotnet-sdk
     directory: /

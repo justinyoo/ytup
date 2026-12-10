@@ -234,7 +234,7 @@ dotnet test
 dotnet pack src/YouTubeUpload.Cli -c Release
 ```
 
-- Packages are managed centrally in `Directory.Packages.props` with lock files. After changing a package version, run `dotnet restore` and commit the updated `packages.lock.json` files.
+- Packages are managed centrally in `Directory.Packages.props` with lock files. After changing a package version, run `dotnet restore --force-evaluate` and commit the updated `packages.lock.json` files. Dependabot's weekly NuGet pull request needs the same step before CI passes.
 - The JSON Schema is generated from the C# model. After changing the model, regenerate the committed file:
 
   ```bash
