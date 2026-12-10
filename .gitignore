@@ -432,4 +432,4 @@ client_secret*.json
 token-*.bin
 *.state
 Google.Apis.Auth/
-.youtube-upload-net/
+.ytup/

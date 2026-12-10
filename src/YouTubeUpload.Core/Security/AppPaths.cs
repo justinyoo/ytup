@@ -20,8 +20,8 @@ public sealed class AppPaths
     public string DefaultClientSecretPath => Path.Combine(Root, "client_secret.json");
 
     /// <summary>
-    /// Resolves the app folder: <c>YOUTUBE_UPLOAD_NET_HOME</c> if set, otherwise <c>%APPDATA%\youtube-upload-net</c> on Windows
-    /// and <c>$XDG_CONFIG_HOME/youtube-upload-net</c> or <c>~/.config/youtube-upload-net</c> elsewhere.
+    /// Resolves the app folder: <c>YOUTUBE_UPLOAD_NET_HOME</c> if set, otherwise <c>.ytup</c> in the user's home directory on every
+    /// platform (<c>%USERPROFILE%\.ytup</c> on Windows, <c>$HOME/.ytup</c> on macOS and Linux).
     /// </summary>
     public static AppPaths FromEnvironment(Func<string, string?>? getEnvironmentVariable = null)
     {
@@ -38,25 +38,14 @@ public sealed class AppPaths
             return new AppPaths(overridePath);
         }
 
-        string baseDirectory;
-        if (OperatingSystem.IsWindows())
+        // The user profile on Windows and $HOME elsewhere, so the folder and the instructions are the same on every platform.
+        var homeDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
+        if (string.IsNullOrWhiteSpace(homeDirectory) || !Path.IsPathFullyQualified(homeDirectory))
         {
-            baseDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-        }
-        else
-        {
-            var xdg = getEnvironmentVariable("XDG_CONFIG_HOME");
-            baseDirectory = !string.IsNullOrWhiteSpace(xdg) && Path.IsPathFullyQualified(xdg)
-                ? xdg
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), ".config");
+            throw new InvalidOperationException($"Can't determine your home directory. Set {AppInfo.HomeEnvironmentVariable} to an absolute path.");
         }
 
-        if (string.IsNullOrWhiteSpace(baseDirectory) || !Path.IsPathFullyQualified(baseDirectory))
-        {
-            throw new InvalidOperationException($"Can't determine the per-user app folder. Set {AppInfo.HomeEnvironmentVariable} to an absolute path.");
-        }
-
-        return new AppPaths(Path.Combine(baseDirectory, AppInfo.Name));
+        return new AppPaths(Path.Combine(homeDirectory, AppInfo.AppFolderName));
     }
 
     /// <summary>

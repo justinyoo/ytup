@@ -121,6 +121,17 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void AppPaths_DefaultToDotYtupInTheHomeDirectoryOnEveryPlatform()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        var paths = AppPaths.FromEnvironment(name => name == "XDG_CONFIG_HOME" ? workspace.PathOf("xdg") : null);
+
+        Assert.Equal(Path.Combine(home, ".ytup"), paths.Root);
+        Assert.Equal(Path.Combine(home, ".ytup", "client_secret.json"), paths.DefaultClientSecretPath);
+    }
+
+    [Fact]
     public void AppPaths_HonorAbsoluteOverridesOnly()
     {
         var home = workspace.PathOf("custom-home");

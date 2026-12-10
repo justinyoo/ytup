@@ -11,7 +11,7 @@ internal static class AuthCommands
 {
     public static Option<string?> CreateClientSecretOption() => new("--client-secret")
     {
-        Description = $"Path to the OAuth client file (client_secret.json) of a Desktop app client. Defaults to {AppInfo.ClientSecretEnvironmentVariable}, then the app folder.",
+        Description = $"Path to the OAuth client file (client_secret.json) of a Desktop app client. Defaults to {AppInfo.ClientSecretEnvironmentVariable}, then ~/{AppInfo.AppFolderName}/client_secret.json.",
         HelpName = "path",
     };
 

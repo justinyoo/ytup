@@ -191,9 +191,10 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 
 ### Token and state storage
 
-- Everything lives in a per-user app folder: `%APPDATA%\youtube-upload-net` on Windows, `$XDG_CONFIG_HOME/youtube-upload-net` or `~/.config/youtube-upload-net` elsewhere. `YOUTUBE_UPLOAD_NET_HOME` (an absolute path) overrides it, mainly for testing.
+- Everything lives in one per-user app folder, `.ytup` in the home directory, on every platform: `%USERPROFILE%\.ytup` on Windows and `$HOME/.ytup` on macOS and Linux. One location means the same setup instructions and scripts everywhere, so the tool deliberately doesn't use `%APPDATA%` or `XDG_CONFIG_HOME`. On Windows the folder inherits the profile's ACL (the user, SYSTEM, and Administrators). `YOUTUBE_UPLOAD_NET_HOME` (an absolute path) overrides the location.
 - Tokens are stored through a custom `IDataStore` in `tokens/`, encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used.
-- The default `client_secret.json` location is the same app folder. `--client-secret` or `YOUTUBE_UPLOAD_NET_CLIENT_SECRET` overrides it.
+- The default `client_secret.json` location is the same app folder, `~/.ytup/client_secret.json`. `--client-secret` or `YOUTUBE_UPLOAD_NET_CLIENT_SECRET` overrides it.
+- The folder's location doesn't affect decryption (the DPAPI entropy comes from `AppName`, and file names don't depend on the folder), so moving the folder keeps sign-ins and saved progress. Earlier builds used `%APPDATA%\youtube-upload-net` or `~/.config/youtube-upload-net`; moving that folder to `~/.ytup` carries everything over.
 
 ### No secrets in output
 
@@ -248,8 +249,8 @@ flowchart TB
 
 Two names are each defined once, in `Directory.Build.props`, and reach the code as assembly metadata that `AppInfo` reads:
 
-- `AppName` (`youtube-upload-net`), the product name: the package ID, the per-user app folder, the environment variable prefix, the schema file name, the DPAPI entropy, and the API client's application name. It stays fixed because changing it moves the app folder and changes the DPAPI entropy, so existing sign-ins and saved progress would be left behind.
-- `CommandName` (`ytup`), the command you type: `ToolCommandName`, the CLI's assembly name (so `dotnet build` produces `ytup.exe` and `ytup.dll`), the name in the help's usage line, and the command in hints such as "Run 'ytup auth login'". The package ID stays descriptive while the command stays short; `ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Renaming the command changed the package contents, so the version went from 0.1.0 to 0.2.0: NuGet treats a package version as immutable, and a cached 0.1.0 would otherwise install the old command name.
+- `AppName` (`youtube-upload-net`), the product name: the package ID, the environment variable prefix, the schema file name, the DPAPI entropy, and the API client's application name. It stays fixed because changing the DPAPI entropy would make existing sign-ins and saved progress unreadable.
+- `CommandName` (`ytup`), the command you type: `ToolCommandName`, the CLI's assembly name (so `dotnet build` produces `ytup.exe` and `ytup.dll`), the name in the help's usage line, the command in hints such as "Run 'ytup auth login'", and the app folder `~/.ytup`. The package ID stays descriptive while the command stays short; `ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Renaming the command changed the package contents, so the version went from 0.1.0 to 0.2.0: NuGet treats a package version as immutable, and a cached 0.1.0 would otherwise install the old command name.
 
 ## YouTube API notes
 

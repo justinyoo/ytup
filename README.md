@@ -29,7 +29,7 @@ Use `--source`, not `--add-source`: it replaces every package source with your l
 
 To update, run `dotnet tool update --global youtube-upload-net --source ./artifacts/packages` after packing a new version. To remove it, run `dotnet tool uninstall --global youtube-upload-net`.
 
-You can also skip installing. From the repository root, run `dotnet run --project src/YouTubeUpload.Cli -- <command>` (for example `-- auth status`), or run the built executable at `src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup` (`ytup.exe` on Windows) after `dotnet build`. Every way of running it shares the same app folder, so you stay signed in.
+You can also skip installing. From the repository root, run `dotnet run --project src/YouTubeUpload.Cli -- <command>` (for example `-- auth status`), or run the built executable at `src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup` (`ytup.exe` on Windows) after `dotnet build`. Every way of running it shares the same app folder (`~/.ytup`), so you stay signed in.
 
 ## Google Cloud setup
 
@@ -44,14 +44,21 @@ You need your own OAuth client. It takes a few minutes, once.
    > [!NOTE]
    > While the consent screen is in **Testing**, Google expires refresh tokens after **7 days**. When that happens, the tool tells you to run `ytup auth login` again.
 4. Go to **Clients** (**Credentials** in older consoles), select **Create client**, choose **Desktop app** as the application type, and create it. Download the JSON file.
-5. Save the file as `client_secret.json` in the app folder:
+5. Save the file as `client_secret.json` in the app folder, `.ytup` in your home directory. It's the same on every platform: `$HOME/.ytup` on macOS and Linux, and `%USERPROFILE%\.ytup` (`$HOME\.ytup` in PowerShell) on Windows.
 
-   | OS | Location |
-   |---|---|
-   | Windows | `%APPDATA%\youtube-upload-net\client_secret.json` |
-   | macOS and Linux | `~/.config/youtube-upload-net/client_secret.json` (or under `$XDG_CONFIG_HOME`) |
+   ```powershell
+   # Windows (PowerShell)
+   New-Item -ItemType Directory -Force "$HOME\.ytup" | Out-Null
+   Move-Item "$HOME\Downloads\client_secret_*.json" "$HOME\.ytup\client_secret.json"
+   ```
 
-   You can keep it elsewhere and pass `--client-secret <path>` or set `YOUTUBE_UPLOAD_NET_CLIENT_SECRET`.
+   ```bash
+   # macOS and Linux
+   mkdir -p -m 700 ~/.ytup
+   mv ~/Downloads/client_secret_*.json ~/.ytup/client_secret.json
+   ```
+
+   You can keep it elsewhere and pass `--client-secret <path>` or set `YOUTUBE_UPLOAD_NET_CLIENT_SECRET`. To move the whole app folder, set `YOUTUBE_UPLOAD_NET_HOME` to an absolute path.
 6. Sign in:
 
    ```bash
@@ -146,7 +153,7 @@ The title, description, and tags are set by the upload step. Changing them after
 
 - **OAuth**: Desktop app client, PKCE (S256), redirect to `http://127.0.0.1:<random port>/authorize/` only, a random `state` that is checked on the callback, and a 5-minute sign-in timeout (`auth login --timeout`).
 - **Least privilege**: only `youtube.upload` by default; `youtube.force-ssl` only when a run needs captions, a playlist, or publishing, and the tool tells you before the browser opens. It never asks for the broader `youtube` or `youtubepartner` scopes.
-- **Token storage**: tokens and upload progress live in the app folder, encrypted with DPAPI for your Windows user, or readable only by you (`0600`) elsewhere. Nothing is written to the current directory.
+- **Token storage**: tokens and upload progress live in the app folder (`~/.ytup`), encrypted with DPAPI for your Windows user, or readable only by you (`0600`) elsewhere. Nothing is written to the current directory.
 - **No secrets in output**: tokens, authorization codes, and client secrets are never printed, even with `--verbose`.
 - **Input files**: each input type has an extension allowlist, and the tool refuses its own client secret, token, and state files no matter how the path is spelled (trailing dots or spaces, 8.3 short names, symbolic links, junctions, or hard links on Windows).
 
@@ -154,7 +161,7 @@ The title, description, and tags are set by the upload step. Changing them after
 
 - `ytup auth logout` revokes the grant at Google and deletes the local token (`--no-revoke` only deletes the local token).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
-- To remove everything, delete the app folder (`%APPDATA%\youtube-upload-net` or `~/.config/youtube-upload-net`).
+- To remove everything, delete the app folder, `~/.ytup`.
 
 ## Limits worth knowing
 
@@ -178,8 +185,8 @@ dotnet pack src/YouTubeUpload.Cli -c Release
   ```
 
 - Two names are defined once, in `Directory.Build.props`:
-  - `AppName` (`youtube-upload-net`): the package ID, the app folder, the `YOUTUBE_UPLOAD_NET_*` environment variables, and the schema file name. Changing it moves the app folder, so existing sign-ins and saved progress are left behind.
-  - `CommandName` (`ytup`): the command, the executable's name, and the command shown in help and error hints.
+  - `AppName` (`youtube-upload-net`): the package ID, the `YOUTUBE_UPLOAD_NET_*` environment variables, the schema file name, and the entropy that encrypts tokens. Changing it makes existing sign-ins and saved progress unreadable.
+  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, and the app folder `~/.ytup`. Changing it moves the app folder.
 
 ## License
 

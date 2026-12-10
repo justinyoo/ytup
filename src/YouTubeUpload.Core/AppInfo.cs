@@ -7,11 +7,14 @@ namespace YouTubeUpload.Core;
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, app folder, environment variables, and schema file.</summary>
+    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, environment variables, schema file, and DPAPI entropy.</summary>
     public static string Name { get; } = GetMetadata("AppName");
 
     /// <summary>The command users type, such as <c>ytup</c>. Use it in hints like "Run 'ytup auth login'".</summary>
     public static string CommandName { get; } = GetMetadata("CommandName");
+
+    /// <summary>The app folder's name in the user's home directory, such as <c>.ytup</c>.</summary>
+    public static string AppFolderName => "." + CommandName;
 
     public static string Version { get; } = GetVersion();
 
