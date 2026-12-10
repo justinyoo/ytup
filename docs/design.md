@@ -29,7 +29,7 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 | `auth login [--force-ssl] [--force] [--timeout <seconds>]` | Sign in with Google in the browser. Requests only `youtube.upload` unless `--force-ssl` is given. |
 | `auth status` | Show the client secret location, whether you're signed in, and the granted scopes. Never prints token values. |
 | `auth logout [--no-revoke]` | Revoke the grant at Google (best effort) and delete the local token. |
-| `upload [<video>] [options]` | Validate, confirm, upload, and publish. |
+| `upload [options]` | Validate, confirm, upload, and publish. |
 | `validate <meta.json>` | Check a metadata file against the schema and YouTube's limits. Exit code 0 means no errors. |
 | `schema [--output <file>]` | Print (or write) the JSON Schema for metadata files. |
 
@@ -39,16 +39,16 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 
 | Option | JSON field | Notes |
 |---|---|---|
-| `<video>` (argument) | `video` | Optional on the command line; can come from JSON or a prompt. |
+| `--video, -v <file>` | `video` | Optional on the command line; can come from JSON or a prompt. It's an option rather than a positional argument, so every value has a name that matches its JSON field, and a value given to `--tags` or `--caption` is never taken for the video. |
 | `--meta, -m <file>` | | JSON metadata file. |
 | `--title, -t` | `title` | |
 | `--description, -d` | `description` | |
 | `--description-file` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description. |
-| `--tags` | `tags` | Comma-separated; repeatable. |
+| `--tags` | `tags` | Separated by commas or spaces; repeatable. |
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | `language` | BCP-47 code. Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
 | `--thumbnail` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). |
-| `--caption <lang>=<file>` | `captions[]` | Repeatable. Overrides JSON captions with the same language. |
+| `--caption <lang>=<file>` | `captions[]` | Several at once (`ko=ko.srt en=en.vtt`) or repeated. Overrides JSON captions with the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. |
 | `--publish-at` | `publish.at` | ISO 8601 date and time, for example `2026-12-01T09:00:00+09:00`. Schedules a public release. |
@@ -109,7 +109,7 @@ Values are merged field by field: **CLI options > JSON metadata > interactive pr
 
 The tool prompts only when standard input and output are an interactive terminal and `--no-input` isn't set.
 
-- **Guided mode**: if you pass no metadata at all (no `--meta` and no metadata options), the tool walks you through the file, title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer.
+- **Guided mode**: if you pass no metadata (no `--meta` and no metadata options other than `--video`), the tool walks you through the file (unless `--video` gave it), title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer.
 - Otherwise it prompts only for required values that are still missing (the video file and the title).
 - Without prompts, a missing required value is an error (exit code 2).
 

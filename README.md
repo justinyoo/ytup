@@ -62,7 +62,7 @@ Where this README shows `ytup`, use the form you chose. All of them share the se
 | `ytup auth login` | Signs in with Google in your browser. Asks only for `youtube.upload` unless you add `--force-ssl`. `--force` signs in again, and `--timeout <seconds>` changes the 5-minute wait. |
 | `ytup auth status` | Shows the client secret file, whether you're signed in, and the granted permissions. Token values are never shown. |
 | `ytup auth logout` | Revokes access at Google and deletes the local token. `--no-revoke` only deletes the local token. |
-| `ytup upload [<video>]` | Validates, shows a summary, uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [Usage](#usage). |
+| `ytup upload [--video <file>] [options]` | Validates, shows a summary, uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [Usage](#usage). |
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file. |
 
@@ -123,26 +123,28 @@ To use `ytup` on another computer, copy only `client_secret.json` into `~/.ytup`
 ytup upload
 ```
 
-With no metadata at all, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
+With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video keynote.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
 
 ### Options
 
 ```bash
-ytup upload keynote.mp4 \
+ytup upload --video keynote.mp4 \
   --title ".NET Conf 2026 Seoul 키노트" \
   --description-file description.md \
-  --tags dotnet,ai \
+  --tags dotnet ai \
   --thumbnail thumb.png \
-  --caption ko=ko.srt --caption en=en.vtt \
+  --caption ko=ko.srt en=en.vtt \
   --playlist "https://www.youtube.com/playlist?list=PL..." \
   --made-for-kids false \
   --publish-at 2027-01-15T09:00:00+09:00
 ```
 
 - In PowerShell, end each line with a backtick (`` ` ``) instead of `\`, or put the command on one line.
+- `-v` is short for `--video`.
+- `--tags` and `--caption` take several values separated by spaces, or you can repeat them. Tags can also be separated by commas; quote a tag that contains a space.
 - Replace `PL...` with your playlist's ID or URL.
 - `--publish-at` must be in the future. Without an offset, it's your local time.
-- When you pass any metadata, `ytup` prompts only for required values that are still missing: the video file and the title.
+- When you pass any metadata besides the video, `ytup` prompts only for required values that are still missing: the video file and the title.
 - Run `ytup upload --help` for every option.
 
 ### JSON metadata
@@ -167,7 +169,7 @@ ytup upload keynote.mp4 \
 ```bash
 ytup schema --output ytup.schema.json   # once, next to your metadata files
 ytup validate video.json                # optional: check without uploading
-ytup upload keynote.mp4 --meta video.json
+ytup upload --video keynote.mp4 --meta video.json
 ```
 
 - Replace placeholders such as `PL...` with your own values.
@@ -176,12 +178,12 @@ ytup upload keynote.mp4 --meta video.json
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
 - Options override the file field by field. `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
 
-A complete example is in [samples/video.json](samples/video.json): `ytup upload <your-video> --meta samples/video.json --dry-run`.
+A complete example is in [samples/video.json](samples/video.json): `ytup upload --video <your-video> --meta samples/video.json --dry-run`.
 
 ### Scripts and automation
 
 ```bash
-ytup upload keynote.mp4 --meta video.json --no-input --yes
+ytup upload --video keynote.mp4 --meta video.json --no-input --yes
 ```
 
 `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.

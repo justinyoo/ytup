@@ -32,6 +32,12 @@ public static class CliApplication
                 await environment.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
             }
 
+            // A bare path after 'upload' is most likely the video file.
+            if (parseResult.CommandResult.Command.Name == "upload" && parseResult.UnmatchedTokens.Any(token => !token.StartsWith('-')))
+            {
+                await environment.Error.WriteLineAsync("Give the video file with --video <file> or -v <file>.").ConfigureAwait(false);
+            }
+
             await environment.Error.WriteLineAsync($"Run '{AppInfo.Name} --help' for usage.").ConfigureAwait(false);
             return ExitCodes.InvalidInput;
         }

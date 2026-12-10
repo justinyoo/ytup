@@ -66,7 +66,7 @@ public sealed class CliTests : IDisposable
     {
         workspace.CreateVideo();
 
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--no-input"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--video", "talk.mp4", "--no-input"));
         Assert.Contains("No title is set", errorConsole.Output);
         Assert.False(connector.Connected);
     }
@@ -76,7 +76,7 @@ public sealed class CliTests : IDisposable
     {
         workspace.CreateVideo();
 
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--no-input"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--no-input"));
         Assert.Contains("--yes", errorConsole.Output);
         Assert.Contains("Upload summary", console.Output);
         Assert.False(connector.Connected);
@@ -87,7 +87,7 @@ public sealed class CliTests : IDisposable
     {
         workspace.CreateVideo();
 
-        var exitCode = await RunAsync("upload", "talk.mp4", "--meta", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"), "--dry-run", "--no-input");
+        var exitCode = await RunAsync("upload", "--video", "talk.mp4", "--meta", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"), "--dry-run", "--no-input");
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Upload the video as private", console.Output);
@@ -109,7 +109,7 @@ public sealed class CliTests : IDisposable
         workspace.CreateCaption("ko.srt");
 
         var exitCode = await RunAsync(
-            "upload", "talk.mp4", "--meta", "video.json",
+            "upload", "--video", "talk.mp4", "--meta", "video.json",
             "--title", "From options", "--tags", "a,b", "--tags", "c", "--caption", "en=en.srt",
             "--made-for-kids", "false", "--privacy", "public", "--yes", "--no-input");
 
@@ -126,10 +126,43 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Upload_TakesSpaceSeparatedTagsAndCaptionsWithoutMistakingThemForTheVideo()
+    {
+        workspace.CreateVideo();
+        workspace.CreateCaption("ko.srt");
+        workspace.CreateCaption("en.vtt");
+
+        var exitCode = await RunAsync(
+            "upload", "--title", "Keynote", "--tags", "dotnet", "ai", "-v", "talk.mp4",
+            "--caption", "ko=ko.srt", "en=en.vtt", "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(["dotnet", "ai"], connector.Client.Inserted!.Tags);
+        Assert.Equal(["videos.insert", "captions.insert(ko)", "captions.insert(en)"], connector.Client.Calls);
+    }
+
+    [Fact]
+    public async Task Upload_PointsABarePathToTheVideoOption()
+    {
+        workspace.CreateVideo();
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--no-input"));
+        Assert.Contains("--video <file>", error.ToString());
+        Assert.False(connector.Connected);
+    }
+
+    [Fact]
+    public async Task Version_PrintsTheVersion()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync("--version"));
+        Assert.StartsWith(AppInfo.Version, output.ToString());
+    }
+
+    [Fact]
     public async Task Upload_ReportsNothingToDoForAnAlreadyCompletedFile()
     {
         workspace.CreateVideo();
-        string[] args = ["upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"];
+        string[] args = ["upload", "--video", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"];
         Assert.Equal(ExitCodes.Success, await RunAsync(args));
         connector.Client.Calls.Clear();
 
@@ -147,7 +180,7 @@ public sealed class CliTests : IDisposable
             ? new YouTubeApiException("captions.insert failed (403 forbidden): denied", "forbidden", 403)
             : null;
 
-        var exitCode = await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--privacy", "public", "--yes", "--no-input");
+        var exitCode = await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--privacy", "public", "--yes", "--no-input");
 
         Assert.Equal(ExitCodes.Error, exitCode);
         Assert.Contains("still private", errorConsole.Output);
@@ -161,7 +194,7 @@ public sealed class CliTests : IDisposable
         workspace.CreateVideo();
         connector.ConnectException = new AuthenticationRequiredException("Not signed in. Run 'auth login' first.");
 
-        Assert.Equal(ExitCodes.AuthenticationError, await RunAsync("upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"));
+        Assert.Equal(ExitCodes.AuthenticationError, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"));
         Assert.Contains("auth login", errorConsole.Output);
     }
 
@@ -172,7 +205,7 @@ public sealed class CliTests : IDisposable
     {
         workspace.CreateVideo();
 
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "talk.mp4", "--title", "Keynote", option, value, "--no-input"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", option, value, "--no-input"));
         Assert.Contains(option, errorConsole.Output);
     }
 
@@ -217,7 +250,7 @@ public sealed class CliTests : IDisposable
     {
         workspace.CreateVideo();
         workspace.CreateCaption();
-        string[] args = ["upload", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--no-input"];
+        string[] args = ["upload", "--video", "talk.mp4", "--title", "Keynote", "--caption", "ko=ko.srt", "--no-input"];
         connector.Client.FailOn = call => call.StartsWith("captions.insert", StringComparison.Ordinal)
             ? new YouTubeApiException("captions.insert failed", "forbidden", 403)
             : null;
@@ -294,7 +327,7 @@ public sealed class CliTests : IDisposable
             return new OperationCanceledException(cancellation.Token);
         };
 
-        var exitCode = await RunAsync(interactive: false, cancellation.Token, "upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input");
+        var exitCode = await RunAsync(interactive: false, cancellation.Token, "upload", "--video", "talk.mp4", "--title", "Keynote", "--yes", "--no-input");
 
         Assert.Equal(ExitCodes.Cancelled, exitCode);
         Assert.Contains("Progress is saved; run the same command again to resume.", console.Output);

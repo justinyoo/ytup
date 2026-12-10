@@ -191,10 +191,10 @@ internal static class UploadCommand
     /// <summary>The upload command's options and how they map to metadata.</summary>
     internal sealed class UploadOptions
     {
-        public Argument<string?> Video { get; } = new("video")
+        public Option<string?> Video { get; } = new("--video", "-v")
         {
             Description = "The video file. Optional when the metadata file names it or a prompt asks for it.",
-            Arity = ArgumentArity.ZeroOrOne,
+            HelpName = "file",
         };
 
         public Option<string?> Meta { get; } = new("--meta", "-m")
@@ -215,8 +215,9 @@ internal static class UploadCommand
 
         public Option<string[]> Tags { get; } = new("--tags")
         {
-            Description = "Comma-separated tags; repeatable. Replaces the metadata file's tags.",
+            Description = "Tags, separated by commas or spaces (quote a tag that contains a space); repeatable. Replaces the metadata file's tags.",
             Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true,
             HelpName = "tags",
         };
 
@@ -238,8 +239,9 @@ internal static class UploadCommand
 
         public Option<string[]> Captions { get; } = new("--caption")
         {
-            Description = "Caption track as lang=file, such as ko=ko.srt; repeatable. Replaces the metadata file's track for that language.",
+            Description = "Caption tracks as lang=file, such as ko=ko.srt en=en.vtt; repeatable. Replaces the metadata file's track for that language.",
             Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true,
             HelpName = "lang=file",
         };
 
@@ -302,10 +304,9 @@ internal static class UploadCommand
 
         public void AddTo(Command command)
         {
-            command.Add(Video);
             foreach (var option in new Option[]
             {
-                Meta, Title, Description, DescriptionFile, Tags, Category, Language, Thumbnail, Captions, Playlist, Privacy, PublishAt,
+                Video, Meta, Title, Description, DescriptionFile, Tags, Category, Language, Thumbnail, Captions, Playlist, Privacy, PublishAt,
                 MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, ClientSecret,
             })
             {
