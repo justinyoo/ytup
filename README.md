@@ -123,13 +123,13 @@ To use `ytup` on another computer, copy only `client_secret.json` into `~/.ytup`
 ytup upload
 ```
 
-With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video keynote.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
+With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video demo.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
 
 ### Options
 
 ```bash
-ytup upload --video keynote.mp4 \
-  --title ".NET Conf 2026 Seoul 키노트" \
+ytup upload --video demo.mp4 \
+  --title ".NET으로 AI 앱 만들기" \
   --description-file description.md \
   --tags dotnet ai \
   --thumbnail thumb.png \
@@ -152,7 +152,7 @@ ytup upload --video keynote.mp4 \
 ```json
 {
   "$schema": "./ytup.schema.json",
-  "title": ".NET Conf 2026 Seoul 키노트",
+  "title": ".NET으로 AI 앱 만들기",
   "descriptionFile": "description.md",
   "tags": ["dotnet", "ai"],
   "category": "Science & Technology",
@@ -169,7 +169,7 @@ ytup upload --video keynote.mp4 \
 ```bash
 ytup schema --output ytup.schema.json   # once, next to your metadata files
 ytup validate video.json                # optional: check without uploading
-ytup upload --video keynote.mp4 --meta video.json
+ytup upload --video demo.mp4 --meta video.json
 ```
 
 - Replace placeholders such as `PL...` with your own values.
@@ -183,7 +183,7 @@ A complete example, including a 10-second test video, is in [samples/](samples/)
 ### Scripts and automation
 
 ```bash
-ytup upload --video keynote.mp4 --meta video.json --no-input --yes
+ytup upload --video demo.mp4 --meta video.json --no-input --yes
 ```
 
 `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.

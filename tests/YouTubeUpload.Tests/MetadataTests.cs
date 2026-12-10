@@ -11,7 +11,7 @@ public sealed class MetadataTests
             {
               "$schema": "./ytup.schema.json",
               // A comment
-              "title": ".NET Conf 2026 Seoul 키노트",
+              "title": ".NET으로 AI 앱 만들기",
               "tags": ["dotnet", "ai"],
               "thumbnail": "thumb.png",
               "captions": [{ "lang": "ko", "file": "ko.srt" }],
@@ -23,7 +23,7 @@ public sealed class MetadataTests
 
         var metadata = MetadataLoader.Parse(json, baseDirectory);
 
-        Assert.Equal(".NET Conf 2026 Seoul 키노트", metadata.Title);
+        Assert.Equal(".NET으로 AI 앱 만들기", metadata.Title);
         Assert.Equal(["dotnet", "ai"], metadata.Tags);
         Assert.Equal(Path.Combine(baseDirectory, "thumb.png"), metadata.Thumbnail);
         Assert.Equal(Path.Combine(baseDirectory, "ko.srt"), Assert.Single(metadata.Captions!).File);
