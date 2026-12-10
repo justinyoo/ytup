@@ -1,14 +1,14 @@
-# youtube-upload-net
+# youtube-upload-net (ytup)
 
-Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata (.NET 11). The command is `ytup`.
+`ytup` is a .NET 11 command-line tool that uploads and publishes YouTube videos from the terminal, without clicking through YouTube Studio. You can drive it three ways:
 
 - **Interactive**: run `ytup upload` and answer the prompts. The description opens in your editor.
 - **Options**: pass the title, tags, thumbnail, captions, playlist, and privacy or schedule on the command line.
 - **JSON metadata**: keep the metadata in a JSON file with schema-backed completion and validation in VS Code.
 
-Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private and running the same command again resumes where it stopped, including an interrupted upload.
+Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload.
 
-See [docs/design.md](docs/design.md) for the full design.
+The repository and the NuGet package are named `youtube-upload-net`. The command, the settings folder (`~/.ytup`), and the environment variables (`YTUP_HOME`, `YTUP_CLIENT_SECRET`) use `ytup`. See [docs/design.md](docs/design.md) for the full design.
 
 ## Requirements
 
@@ -17,7 +17,9 @@ See [docs/design.md](docs/design.md) for the full design.
 
 ## Install
 
-The tool isn't published to nuget.org. Build the package and install it from the local folder. The package is `youtube-upload-net`, and the command it installs is `ytup`:
+`ytup` isn't published to nuget.org. Build it from this repository, then either install it as a .NET tool or run it without installing.
+
+### Install as a .NET tool
 
 ```bash
 dotnet pack src/YouTubeUpload.Cli -c Release
@@ -25,49 +27,93 @@ dotnet tool install --global youtube-upload-net --source ./artifacts/packages
 ytup --help
 ```
 
-Use `--source`, not `--add-source`: it replaces every package source with your local build, so the tool can't come from nuget.org, where the `youtube-upload-net` ID isn't reserved.
+- Use `--source`, not `--add-source`. It replaces every package source with your local build, so the tool can't come from nuget.org, where the `youtube-upload-net` ID isn't reserved.
+- If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
+- To update, pack a new version and run `dotnet tool update --global youtube-upload-net --source ./artifacts/packages`. To remove the tool, run `dotnet tool uninstall --global youtube-upload-net`.
 
-To update, run `dotnet tool update --global youtube-upload-net --source ./artifacts/packages` after packing a new version. To remove it, run `dotnet tool uninstall --global youtube-upload-net`.
+### Run without installing
 
-You can also skip installing. From the repository root, run `dotnet run --project src/YouTubeUpload.Cli -- <command>` (for example `-- auth status`), or run the built executable at `src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup` (`ytup.exe` on Windows) after `dotnet build`. Every way of running it shares the same app folder (`~/.ytup`), so you stay signed in.
+From the repository root, run it through the SDK. Everything after `--` goes to `ytup`:
+
+```bash
+dotnet run --project src/YouTubeUpload.Cli -- auth status
+```
+
+Or build once and run the executable:
+
+```bash
+# macOS and Linux
+dotnet build
+./src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup auth status
+```
+
+```powershell
+# Windows (PowerShell)
+dotnet build
+.\src\YouTubeUpload.Cli\bin\Debug\net11.0\ytup.exe auth status
+```
+
+Where this README shows `ytup`, use the form you chose. All of them share the settings folder `~/.ytup`, so you stay signed in.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `ytup auth login` | Signs in with Google in your browser. Asks only for `youtube.upload` unless you add `--force-ssl`. `--force` signs in again, and `--timeout <seconds>` changes the 5-minute wait. |
+| `ytup auth status` | Shows the client secret file, whether you're signed in, and the granted permissions. Token values are never shown. |
+| `ytup auth logout` | Revokes access at Google and deletes the local token. `--no-revoke` only deletes the local token. |
+| `ytup upload [<video>]` | Validates, shows a summary, uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [Usage](#usage). |
+| `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
+| `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file. |
+
+Every command takes `--help` and `--verbose`, and `ytup --version` prints the version. The `auth` commands, `upload`, and `validate` also take `--client-secret <path>`.
 
 ## Google Cloud setup
 
 You need your own OAuth client. It takes a few minutes, once.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or pick one).
-2. Go to **APIs & Services** > **Library**, search for **YouTube Data API v3**, and select **Enable**.
-3. Go to **Google Auth Platform** (the OAuth consent screen) and configure it:
-   - **Audience**: choose **External** and keep the publishing status at **Testing**.
-   - **Test users**: add the Google account that owns your channel. Only test users can sign in while the app is in Testing.
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project or pick one. You don't need billing.
+2. Open the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) page, check that your project is selected at the top, and select **Enable**.
+3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview), the OAuth consent screen, select **Get started**, and create the app:
+   - **App information**: an app name such as `ytup`, and your email as the user support email.
+   - **Audience**: **External**.
+   - **Contact information**: your email.
+   - Agree to the Google API Services User Data Policy, then select **Create**.
 
-   > [!NOTE]
-   > While the consent screen is in **Testing**, Google expires refresh tokens after **7 days**. When that happens, the tool tells you to run `ytup auth login` again.
-4. Go to **Clients** (**Credentials** in older consoles), select **Create client**, choose **Desktop app** as the application type, and create it. Download the JSON file.
-5. Save the file as `client_secret.json` in the app folder, `.ytup` in your home directory. It's the same on every platform: `$HOME/.ytup` on macOS and Linux, and `%USERPROFILE%\.ytup` (`$HOME\.ytup` in PowerShell) on Windows.
+   You don't need to add scopes on the **Data access** page. `ytup` requests only what it needs when you sign in.
+4. On the [Audience](https://console.cloud.google.com/auth/audience) page, keep the publishing status at **Testing**, and don't select **Publish app**. Under **Test users**, select **Add users** and add the Google account that owns your channel. Only test users can sign in while the app is in Testing.
+
+   While the app is in Testing, Google expires refresh tokens after **7 days**. When that happens, `ytup` tells you to run `ytup auth login` again.
+5. On the [Clients](https://console.cloud.google.com/auth/clients) page, select **Create client**, choose **Desktop app** as the application type, enter a name, and select **Create**.
+
+   **Select Download JSON in the dialog that opens.** Google shows a client secret only when it's created, so you can't download the file later. If you close the dialog first, delete the client and create a new one.
+6. Save the file as `client_secret.json` in `.ytup` in your home directory. The path is `~/.ytup/client_secret.json` on every platform, which is `%USERPROFILE%\.ytup\client_secret.json` on Windows. These commands move the most recent `client_secret_*.json` from your Downloads folder:
 
    ```powershell
    # Windows (PowerShell)
    New-Item -ItemType Directory -Force "$HOME\.ytup" | Out-Null
-   Move-Item "$HOME\Downloads\client_secret_*.json" "$HOME\.ytup\client_secret.json"
+   Get-ChildItem "$HOME\Downloads\client_secret_*.json" | Sort-Object LastWriteTime | Select-Object -Last 1 |
+       Move-Item -Destination "$HOME\.ytup\client_secret.json"
    ```
 
    ```bash
    # macOS and Linux
-   mkdir -p -m 700 ~/.ytup
-   mv ~/Downloads/client_secret_*.json ~/.ytup/client_secret.json
+   mkdir -p ~/.ytup && chmod 700 ~/.ytup
+   mv "$(ls -t ~/Downloads/client_secret_*.json | head -n 1)" ~/.ytup/client_secret.json
    ```
 
-   You can keep it elsewhere and pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole app folder, set `YTUP_HOME` to an absolute path.
-6. Sign in:
+   To keep the file somewhere else, pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole settings folder, set `YTUP_HOME` to an absolute path.
+7. Sign in:
 
    ```bash
    ytup auth login
    ```
 
-   Your browser opens Google's sign-in. By default the tool asks only for **youtube.upload** (upload videos and set thumbnails). Captions, playlists, and publishing or scheduling need **youtube.force-ssl**; the tool asks for it the first time an upload needs it, or you can grant it now with `auth login --force-ssl`.
+   - Your browser opens Google's sign-in. Google warns that it hasn't verified the app. That's expected for your own app in Testing, so select **Continue**.
+   - By default, `ytup` asks for one permission, **Manage your YouTube videos** (`youtube.upload`), which covers uploading videos and setting thumbnails. Captions, playlists, and publishing or scheduling also need **See, edit, and permanently delete your YouTube videos, ratings, comments and captions** (`youtube.force-ssl`). `ytup` asks for it the first time an upload needs it, or you can grant it now with `ytup auth login --force-ssl`. If the consent screen shows checkboxes, leave them selected.
+   - Check the result with `ytup auth status`: **OAuth client** shows `Desktop app client`, and **Signed in** shows `yes`.
 
-Check the result with `ytup auth status`.
+To use `ytup` on another computer, copy only `client_secret.json` into `~/.ytup` there and run `ytup auth login`. Don't copy the `tokens` folder: each computer should have its own sign-in, and on Windows the tokens can only be decrypted by your account on the computer that created them.
 
 ## Usage
 
@@ -77,7 +123,7 @@ Check the result with `ytup auth status`.
 ytup upload
 ```
 
-With no metadata at all, the tool asks for the video file, title, description (in `$VISUAL`, `$EDITOR`, or Notepad), tags, thumbnail, captions, and privacy or schedule. It then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), the tool waits until you press Enter.
+With no metadata at all, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
 
 ### Options
 
@@ -90,10 +136,14 @@ ytup upload keynote.mp4 \
   --caption ko=ko.srt --caption en=en.vtt \
   --playlist "https://www.youtube.com/playlist?list=PL..." \
   --made-for-kids false \
-  --publish-at 2026-12-01T09:00:00+09:00
+  --publish-at 2027-01-15T09:00:00+09:00
 ```
 
-When you pass metadata, the tool prompts only for required values that are still missing (the video file and title). Run `ytup upload --help` for every option.
+- In PowerShell, end each line with a backtick (`` ` ``) instead of `\`, or put the command on one line.
+- Replace `PL...` with your playlist's ID or URL.
+- `--publish-at` must be in the future. Without an offset, it's your local time.
+- When you pass any metadata, `ytup` prompts only for required values that are still missing: the video file and the title.
+- Run `ytup upload --help` for every option.
 
 ### JSON metadata
 
@@ -110,7 +160,7 @@ When you pass metadata, the tool prompts only for required values that are still
   "playlist": "PL...",
   "selfDeclaredMadeForKids": false,
   "containsSyntheticMedia": false,
-  "publish": { "privacy": "public", "at": "2026-12-01T09:00:00+09:00" }
+  "publish": { "privacy": "public", "at": "2027-01-15T09:00:00+09:00" }
 }
 ```
 
@@ -120,6 +170,7 @@ ytup validate video.json                              # optional: check without 
 ytup upload keynote.mp4 --meta video.json
 ```
 
+- Replace placeholders such as `PL...` with your own values.
 - Relative paths in the JSON file resolve against the JSON file's folder. The video can also go in the file as `"video"`.
 - Unknown properties are errors, so typos don't go unnoticed. Comments and trailing commas are allowed.
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
@@ -133,7 +184,7 @@ A complete example is in [samples/video.json](samples/video.json): `ytup upload 
 ytup upload keynote.mp4 --meta video.json --no-input --yes
 ```
 
-`--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, the tool also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.
+`--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.
 
 | Exit code | Meaning |
 |---|---|
@@ -145,23 +196,23 @@ ytup upload keynote.mp4 --meta video.json --no-input --yes
 
 ### Resuming
 
-Progress is saved after every step. If a run fails or you press Ctrl+C, fix the problem and run the same command again: finished steps are skipped and an interrupted upload continues from where it stopped. If everything is already done, the tool says so instead of uploading a duplicate. `--restart` uploads the file as a new video (the earlier one stays on YouTube); the saved progress is discarded only when the new upload starts, so `--restart --dry-run` is safe to try.
+Progress is saved after every step. If a run fails or you press Ctrl+C, fix the problem and run the same command again: finished steps are skipped and an interrupted upload continues from where it stopped. If everything is already done, `ytup` says so instead of uploading a duplicate. `--restart` uploads the file as a new video (the earlier one stays on YouTube); the saved progress is discarded only when the new upload starts, so `--restart --dry-run` is safe to try.
 
 The title, description, and tags are set by the upload step. Changing them after the video exists has no effect yet (there is no `update` command in this version).
 
 ## Security
 
-- **OAuth**: Desktop app client, PKCE (S256), redirect to `http://127.0.0.1:<random port>/authorize/` only, a random `state` that is checked on the callback, and a 5-minute sign-in timeout (`auth login --timeout`).
-- **Least privilege**: only `youtube.upload` by default; `youtube.force-ssl` only when a run needs captions, a playlist, or publishing, and the tool tells you before the browser opens. It never asks for the broader `youtube` or `youtubepartner` scopes.
-- **Token storage**: tokens and upload progress live in the app folder (`~/.ytup`), encrypted with DPAPI for your Windows user, or readable only by you (`0600`) elsewhere. Nothing is written to the current directory.
+- **OAuth**: Desktop app client, PKCE (S256), redirect to `http://127.0.0.1:<random port>/authorize/` only, a random `state` that is checked on the callback, and a 5-minute sign-in timeout (`ytup auth login --timeout`).
+- **Least privilege**: only `youtube.upload` by default; `youtube.force-ssl` only when a run needs captions, a playlist, or publishing, and `ytup` tells you before the browser opens. It never asks for the broader `youtube` or `youtubepartner` scopes.
+- **Token storage**: tokens and upload progress live in the settings folder (`~/.ytup`), encrypted with DPAPI for your Windows user, or readable only by you (`0600`) elsewhere. Nothing is written to the current directory.
 - **No secrets in output**: tokens, authorization codes, and client secrets are never printed, even with `--verbose`.
-- **Input files**: each input type has an extension allowlist, and the tool refuses its own client secret, token, and state files no matter how the path is spelled (trailing dots or spaces, 8.3 short names, symbolic links, junctions, or hard links on Windows).
+- **Input files**: each input type has an extension allowlist, and `ytup` refuses its own client secret, token, and state files no matter how the path is spelled (trailing dots or spaces, 8.3 short names, symbolic links, junctions, or hard links on Windows).
 
 ### Revoking access
 
 - `ytup auth logout` revokes the grant at Google and deletes the local token (`--no-revoke` only deletes the local token).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
-- To remove everything, delete the app folder, `~/.ytup`.
+- To remove everything, delete the settings folder, `~/.ytup`.
 
 ## Limits worth knowing
 
@@ -186,7 +237,7 @@ dotnet pack src/YouTubeUpload.Cli -c Release
 
 - Two names are defined once, in `Directory.Build.props`:
   - `AppName` (`youtube-upload-net`): the package ID, the schema file name, and the entropy that encrypts tokens. Changing it makes existing sign-ins and saved progress unreadable.
-  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, the app folder `~/.ytup`, and the `YTUP_*` environment variables. Changing it moves the app folder.
+  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, the settings folder `~/.ytup`, and the `YTUP_*` environment variables. Changing it moves the settings folder.
 
 ## License
 
