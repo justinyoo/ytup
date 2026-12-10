@@ -5,6 +5,7 @@ using Google.Apis.Services;
 using Google.Apis.Upload;
 using Google.Apis.YouTube.v3;
 using Google.Apis.YouTube.v3.Data;
+using YouTubeUpload.Core.Metadata;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 
@@ -202,6 +203,9 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             ("playlistNotFound", _) => " Check the playlist ID and that the playlist belongs to the signed-in channel.",
             ("captionExists", _) => " A caption track with this language and name already exists on the video.",
             ("invalidPublishAt", _) => " The scheduled time must be in the future.",
+            ("invalidDescription", _) => string.Create(CultureInfo.InvariantCulture,
+                $" YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes. " +
+                $"If the description has many non-ASCII characters, shorten it to {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes in UTF-8."),
             ("videoNotFound", _) => " The video may have been deleted. Run the command again with --restart to upload it again.",
             _ => string.Empty,
         };

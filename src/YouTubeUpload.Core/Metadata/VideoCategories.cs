@@ -6,6 +6,9 @@ namespace YouTubeUpload.Core.Metadata;
 /// <summary>Well-known, assignable YouTube video categories.</summary>
 public static class VideoCategories
 {
+    /// <summary>The Movies category, whose videos take a smaller custom thumbnail. It isn't in <see cref="Names"/>; pass it as a numeric ID.</summary>
+    public const string MoviesId = "30";
+
     public static IReadOnlyDictionary<string, string> Names { get; } = new Dictionary<string, string>
     {
         ["1"] = "Film & Animation",

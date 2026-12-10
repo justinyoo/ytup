@@ -60,14 +60,33 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Theory]
+    [InlineData(5000, false)]
+    [InlineData(5001, true)]
+    public void Description_IsLimitedTo5000Characters(int hangulCharacters, bool expectError)
+    {
+        var result = Validate(TestData.ValidMetadata(workspace) with { Description = new string('한', hangulCharacters) });
+
+        Assert.Equal(expectError, result.Issues.Any(i => i.Field == "description" && i.Severity == IssueSeverity.Error));
+    }
+
+    [Fact]
+    public void Description_CountsCharactersNotUtf16Units()
+    {
+        var result = Validate(TestData.ValidMetadata(workspace) with { Description = string.Concat(Enumerable.Repeat("🎬", 5000)) });
+
+        Assert.False(result.HasErrors);
+    }
+
+    [Theory]
     [InlineData(1666, false)]
     [InlineData(1667, true)]
-    public void Description_IsLimitedTo5000Utf8Bytes(int hangulCharacters, bool expectError)
+    public void Description_Over5000Utf8BytesIsOnlyAWarning(int hangulCharacters, bool expectWarning)
     {
         // Each Hangul syllable is 3 bytes in UTF-8: 1,666 * 3 = 4,998 bytes, 1,667 * 3 = 5,001 bytes.
         var result = Validate(TestData.ValidMetadata(workspace) with { Description = new string('한', hangulCharacters) });
 
-        Assert.Equal(expectError, result.Issues.Any(i => i.Field == "description"));
+        Assert.Equal(expectWarning, result.Issues.Any(i => i.Field == "description" && i.Severity == IssueSeverity.Warning));
+        Assert.NotNull(result.Request);
     }
 
     [Fact]
@@ -121,14 +140,55 @@ public sealed class ValidationTests : IDisposable
         Assert.Contains(result.Issues, i => i.Field == "tags[1]");
     }
 
+    [Theory]
+    [InlineData("a", "single ASCII or Latin-1 character")]
+    [InlineData("é", "single ASCII or Latin-1 character")]
+    [InlineData("dotnet", "is a duplicate")]
+    [InlineData("DotNet", "only in case")]
+    public void Tags_ThatYouTubeSilentlyDropsAreWarnings(string tag, string expected)
+    {
+        var result = Validate(TestData.ValidMetadata(workspace) with { Tags = ["dotnet", tag] });
+
+        var issue = Assert.Single(result.Issues);
+        Assert.Equal(("tags[1]", IssueSeverity.Warning), (issue.Field, issue.Severity));
+        Assert.Contains(expected, issue.Message);
+        Assert.NotNull(result.Request);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(101, true)]
+    public void Tags_LongerThan100CharactersAreWarnings(int length, bool expectWarning)
+    {
+        var result = Validate(TestData.ValidMetadata(workspace) with { Tags = [new string('가', length)] });
+
+        Assert.Equal(expectWarning, result.Issues.Any(i => i.Field == "tags[0]" && i.Severity == IssueSeverity.Warning));
+        Assert.False(result.HasErrors);
+    }
+
     [Fact]
-    public void Thumbnail_MustBeAJpegOrPngNoLargerThan2MB()
+    public void Tags_ASingleCharacterOutsideLatin1IsKept()
+    {
+        Assert.Empty(Validate(TestData.ValidMetadata(workspace) with { Tags = ["닷"] }).Issues);
+    }
+
+    [Fact]
+    public void Tags_AnExactDuplicateIsReportedAsOneEvenAfterACaseVariant()
+    {
+        var result = Validate(TestData.ValidMetadata(workspace) with { Tags = ["DotNet", "dotnet", "dotnet"] });
+
+        Assert.Contains("only in case", result.Issues.Single(i => i.Field == "tags[1]").Message);
+        Assert.Contains("is a duplicate", result.Issues.Single(i => i.Field == "tags[2]").Message);
+    }
+
+    [Fact]
+    public void Thumbnail_MustBeAJpegOrPngNoLargerThan50MB()
     {
         var tooLarge = workspace.CreatePng("large.png", (int)MetadataLimits.ThumbnailMaxBytes + 1);
         var fake = workspace.WriteText("fake.png", "not an image");
         var gif = workspace.WriteBytes("image.gif", [0x47, 0x49, 0x46, 0x38]);
 
-        Assert.Contains("limit is 2 MB", Validate(TestData.ValidMetadata(workspace) with { Thumbnail = tooLarge }).Issues.Single().Message);
+        Assert.Contains("limit is 50 MB", Validate(TestData.ValidMetadata(workspace) with { Thumbnail = tooLarge }).Issues.Single().Message);
         Assert.Contains("isn't a JPEG or PNG", Validate(TestData.ValidMetadata(workspace) with { Thumbnail = fake }).Issues.Single().Message);
         Assert.Contains("must have one of these extensions", Validate(TestData.ValidMetadata(workspace) with { Thumbnail = gif }).Issues.Single().Message);
     }
@@ -139,6 +199,19 @@ public sealed class ValidationTests : IDisposable
         var thumbnail = workspace.CreatePng("ok.png", (int)MetadataLimits.ThumbnailMaxBytes);
 
         Assert.Empty(Validate(TestData.ValidMetadata(workspace) with { Thumbnail = thumbnail }).Issues);
+    }
+
+    [Theory]
+    [InlineData(VideoCategories.MoviesId, MetadataLimits.MoviesThumbnailMaxBytes, false)]
+    [InlineData(VideoCategories.MoviesId, MetadataLimits.MoviesThumbnailMaxBytes + 1, true)]
+    [InlineData("28", MetadataLimits.MoviesThumbnailMaxBytes + 1, false)]
+    public void Thumbnail_ForTheMoviesCategoryIsLimitedTo2MB(string category, long length, bool expectError)
+    {
+        var thumbnail = workspace.CreatePng("movie.png", (int)length);
+
+        var result = Validate(TestData.ValidMetadata(workspace) with { Category = category, Thumbnail = thumbnail });
+
+        Assert.Equal(expectError, result.Issues.Any(i => i.Field == "thumbnail" && i.Message.Contains("Movies")));
     }
 
     [Fact]

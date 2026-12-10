@@ -131,8 +131,8 @@ internal static class SummaryRenderer
 
         var lines = description.Split('\n');
         var firstLine = lines[0].Length > 60 ? lines[0][..60] + "…" : lines[0];
-        var bytes = Encoding.UTF8.GetByteCount(description);
-        return $"{Escape(firstLine)} [grey]({lines.Length} line{(lines.Length == 1 ? string.Empty : "s")}, {bytes.ToString("N0", CultureInfo.InvariantCulture)}/{MetadataLimits.DescriptionMaxBytes.ToString("N0", CultureInfo.InvariantCulture)} bytes)[/]";
+        var characters = description.EnumerateRunes().Count();
+        return $"{Escape(firstLine)} [grey]({lines.Length} line{(lines.Length == 1 ? string.Empty : "s")}, {characters.ToString("N0", CultureInfo.InvariantCulture)}/{MetadataLimits.DescriptionMaxCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters)[/]";
     }
 
     private static string DescribeFlag(bool? value, string unset) => value switch

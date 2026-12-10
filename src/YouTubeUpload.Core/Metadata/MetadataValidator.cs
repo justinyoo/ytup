@@ -74,10 +74,18 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         if (description is not null)
         {
             description = NormalizeText(description);
+            var characters = description.EnumerateRunes().Count();
             var bytes = Encoding.UTF8.GetByteCount(description);
-            if (bytes > MetadataLimits.DescriptionMaxBytes)
+            if (characters > MetadataLimits.DescriptionMaxCharacters)
             {
-                issues.Add(ValidationIssue.Error("description", string.Create(CultureInfo.InvariantCulture, $"The description is {bytes:N0} bytes in UTF-8; the limit is {MetadataLimits.DescriptionMaxBytes:N0}.")));
+                issues.Add(ValidationIssue.Error("description", string.Create(CultureInfo.InvariantCulture, $"The description is {characters:N0} characters; the limit is {MetadataLimits.DescriptionMaxCharacters:N0}.")));
+            }
+            else if (bytes > MetadataLimits.DescriptionMaxUtf8Bytes)
+            {
+                issues.Add(ValidationIssue.Warning("description", string.Create(CultureInfo.InvariantCulture,
+                    $"The description is {bytes:N0} bytes in UTF-8. YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, " +
+                    $"but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes; if YouTube rejects the description, " +
+                    $"shorten it to {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes (most Korean, Chinese, and Japanese characters take 3).")));
             }
 
             if (ContainsAngleBrackets(description))
@@ -108,10 +116,12 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
                 }
                 else
                 {
+                    WarnIfSilentlyDropped(tag, $"tags[{i}]", tags, issues);
                     tags.Add(tag);
                 }
             }
 
+            // YouTube checks the combined length before it drops any tags.
             var combined = CombinedTagLength(tags);
             if (combined > MetadataLimits.TagsMaxCombinedCharacters)
             {
@@ -138,6 +148,11 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         if (!string.IsNullOrWhiteSpace(metadata.Thumbnail))
         {
             thumbnail = InspectFile(metadata.Thumbnail, InputFileKind.Thumbnail, "thumbnail", issues);
+            if (thumbnail is not null && categoryId == VideoCategories.MoviesId && thumbnail.Length > MetadataLimits.MoviesThumbnailMaxBytes)
+            {
+                issues.Add(ValidationIssue.Error("thumbnail",
+                    $"The thumbnail is larger than {InputFileGuard.FormatBytes(MetadataLimits.MoviesThumbnailMaxBytes)}, the limit for videos in the Movies category."));
+            }
         }
 
         // Captions
@@ -257,6 +272,32 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
 
     /// <summary>Normalizes line endings to LF and trims trailing line breaks.</summary>
     public static string NormalizeText(string text) => text.ReplaceLineEndings("\n").TrimEnd('\n');
+
+    /// <summary>
+    /// Warns about a tag YouTube accepts but silently drops: longer than 100 characters, a single ASCII or Latin-1 character,
+    /// or a duplicate. YouTube doesn't document whether duplicates are case-sensitive, so a tag that differs only in case gets a softer warning.
+    /// </summary>
+    private static void WarnIfSilentlyDropped(string tag, string field, IReadOnlyList<string> earlierTags, List<ValidationIssue> issues)
+    {
+        var length = tag.EnumerateRunes().Count();
+        if (length > MetadataLimits.TagMaxCharacters)
+        {
+            issues.Add(ValidationIssue.Warning(field, $"The tag '{tag}' is {length} characters; YouTube silently drops tags longer than {MetadataLimits.TagMaxCharacters}."));
+        }
+        else if (length == 1 && tag.EnumerateRunes().First().Value <= 0xFF)
+        {
+            issues.Add(ValidationIssue.Warning(field, $"The tag '{tag}' is a single ASCII or Latin-1 character; YouTube silently drops such tags."));
+        }
+
+        if (earlierTags.Contains(tag, StringComparer.Ordinal))
+        {
+            issues.Add(ValidationIssue.Warning(field, $"The tag '{tag}' is a duplicate; YouTube silently drops duplicate tags."));
+        }
+        else if (earlierTags.FirstOrDefault(existing => string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase)) is { } similar)
+        {
+            issues.Add(ValidationIssue.Warning(field, $"The tag '{tag}' differs from '{similar}' only in case; YouTube may drop it as a duplicate."));
+        }
+    }
 
     private static bool ContainsAngleBrackets(string value) => value.AsSpan().IndexOfAny('<', '>') >= 0;
 

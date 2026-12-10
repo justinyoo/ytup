@@ -43,6 +43,7 @@ public sealed class GoogleYouTubeClientTests
     [InlineData("thumbnails.set", "forbidden", HttpStatusCode.Forbidden, "verified channel")]
     [InlineData("videos.insert", "quotaExceeded", HttpStatusCode.Forbidden, "quota")]
     [InlineData("captions.insert", "insufficientPermissions", HttpStatusCode.Forbidden, "auth login --force-ssl")]
+    [InlineData("videos.insert", "invalidDescription", HttpStatusCode.BadRequest, "shorten it to 5,000 bytes")]
     public void Translate_AddsActionableHints(string operation, string reason, HttpStatusCode status, string hint)
     {
         var exception = new GoogleApiException("youtube", "failed")

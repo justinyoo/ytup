@@ -218,7 +218,9 @@ The title, description, and tags are set by the upload step. Changing them after
 
 ## Limits worth knowing
 
-- Custom thumbnails need a [verified channel](https://www.youtube.com/verify).
+- Custom thumbnails need a [verified channel](https://www.youtube.com/verify) and can be up to 50 MB (2 MB for videos in the Movies category).
+- Descriptions can be up to 5,000 characters. YouTube's older API documentation said 5,000 bytes, so `ytup` warns when a description is over 5,000 bytes in UTF-8 (about 1,666 Korean characters). If YouTube rejects it, shorten it.
+- YouTube silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags (such as `a`), and duplicates; `ytup` warns about them before the upload.
 - `videos.insert` has its own quota of 100 calls a day by default. Other calls share 10,000 units a day; the summary shows the estimate (captions cost 400 units each).
 - End screens and cards can't be set through the API.
 

@@ -47,7 +47,7 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 | `--tags` | `tags` | Comma-separated; repeatable. |
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | `language` | BCP-47 code. Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
-| `--thumbnail` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 2 MB. |
+| `--thumbnail` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). |
 | `--caption <lang>=<file>` | `captions[]` | Repeatable. Overrides JSON captions with the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. |
@@ -125,14 +125,16 @@ Defaults: privacy `private`. Every other optional field is left unset, so YouTub
 |---|---|
 | `video` | Required. Exists, video extension allowlist, at most 256 GB. |
 | `title` | Required. 1 to 100 characters, no `<` or `>`. |
-| `description` | At most 5,000 UTF-8 bytes, no `<` or `>`. `description` and `descriptionFile` are mutually exclusive in one source. |
-| `tags` | Combined length at most 500 characters, counted the way YouTube does: commas between tags count, and a tag containing a space counts two extra characters for the quotes. No `<`, `>`, or commas inside a tag. |
-| `thumbnail` | `.jpg`, `.jpeg`, or `.png` that also has a JPEG or PNG signature, at most 2 MB. |
+| `description` | At most 5,000 characters (Unicode code points), no `<` or `>`. More than 5,000 UTF-8 bytes is a warning (see [YouTube API notes](#youtube-api-notes)). `description` and `descriptionFile` are mutually exclusive in one source. |
+| `tags` | Combined length at most 500 characters, counted the way YouTube does: commas between tags count, and a tag containing a space counts two extra characters for the quotes. No `<`, `>`, or commas inside a tag. Warnings for tags YouTube accepts but silently drops: longer than 100 characters, a single ASCII or Latin-1 character, or a duplicate (a tag that differs only in case may be dropped too). |
+| `thumbnail` | `.jpg`, `.jpeg`, or `.png` that also has a JPEG or PNG signature, at most 50 MB, or 2 MB when the category is Movies (`30`). |
 | `captions` | Valid language code, caption extension allowlist (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), at most 100 MB, no duplicate language and name pair. |
 | `category` | Numeric ID or a well-known category name. |
 | `language` | BCP-47 shaped code, such as `ko` or `en-US`. |
 | `playlist` | Playlist ID shape, or a URL with a `list` parameter. |
 | `publish.at` | In the future. Scheduling always ends in a public video, so `publish.privacy` must be `public` or unset when `publish.at` is set. |
+
+Errors stop the command. Warnings are shown before the summary and don't stop an upload.
 
 Every file input also goes through the input file guard described below.
 
@@ -278,7 +280,9 @@ The tool's name, `ytup`, is defined once, as `AppName` in `Directory.Build.props
 Other methods share 10,000 units a day. The summary shows the estimate for the steps that will run.
 
 - `status.publishAt` is valid only with `privacyStatus: private` and must be in the future.
-- Custom thumbnails require a verified channel; the tool reports YouTube's error with that hint.
+- Custom thumbnails require a verified channel; the tool reports YouTube's error with that hint. Since September 14, 2026 they can be up to 50 MB, except 2 MB for videos in the Movies category.
+- The description limit is unsettled. The Data API reference gave it as 5,000 bytes (the revision history entry that introduced the limits, and the reference as of November 2026); the current reference, last updated December 3, 2026, says 5,000 characters, as YouTube Help does, and the revision history records no behavior change. The tool therefore errors above 5,000 characters and only warns above 5,000 UTF-8 bytes, and an `invalidDescription` error suggests shortening the description to 5,000 bytes. A live upload of a long Korean description settles which unit applies.
+- YouTube checks the 500-character tag limit before filtering, then silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags, and duplicates. The tool warns about them.
 - End screens and cards can't be set through the API.
 - With the OAuth consent screen in **Testing** status, refresh tokens expire after 7 days. The tool detects `invalid_grant` and asks you to sign in again.
 

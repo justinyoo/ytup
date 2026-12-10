@@ -21,14 +21,14 @@ public sealed record VideoMetadata
     [SchemaConstraint(MinLength = 1, MaxLength = MetadataLimits.TitleMaxCharacters, Pattern = MetadataLimits.NoAngleBracketsPattern)]
     public string? Title { get; init; }
 
-    [Description("Video description: at most 5,000 UTF-8 bytes, without < or >. Don't combine with descriptionFile.")]
-    [SchemaConstraint(MaxLength = MetadataLimits.DescriptionMaxBytes, Pattern = MetadataLimits.NoAngleBracketsPattern)]
+    [Description("Video description: at most 5,000 characters, without < or >. Don't combine with descriptionFile.")]
+    [SchemaConstraint(MaxLength = MetadataLimits.DescriptionMaxCharacters, Pattern = MetadataLimits.NoAngleBracketsPattern)]
     public string? Description { get; init; }
 
     [Description("Path to a .txt or .md file that holds the description. Don't combine with description.")]
     public string? DescriptionFile { get; init; }
 
-    [Description("Tags. The combined length can't exceed 500 characters (commas between tags count, and a tag with a space counts 2 extra characters).")]
+    [Description("Tags. The combined length can't exceed 500 characters (commas between tags count, and a tag with a space counts 2 extra characters). YouTube silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags, and duplicates.")]
     [SchemaConstraint(ItemPattern = MetadataLimits.TagPattern)]
     public IReadOnlyList<string>? Tags { get; init; }
 
@@ -39,7 +39,7 @@ public sealed record VideoMetadata
     [SchemaConstraint(Pattern = MetadataLimits.LanguagePattern)]
     public string? Language { get; init; }
 
-    [Description("Path to a custom thumbnail: .jpg, .jpeg, or .png, at most 2 MB. Requires a verified channel.")]
+    [Description("Path to a custom thumbnail: .jpg, .jpeg, or .png, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel.")]
     public string? Thumbnail { get; init; }
 
     [Description("Caption tracks to add after the upload.")]

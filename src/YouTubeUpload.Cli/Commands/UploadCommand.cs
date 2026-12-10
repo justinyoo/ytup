@@ -205,7 +205,7 @@ internal static class UploadCommand
 
         public Option<string?> Title { get; } = new("--title", "-t") { Description = "Title: 1 to 100 characters, without < or >." };
 
-        public Option<string?> Description { get; } = new("--description", "-d") { Description = "Description: at most 5,000 UTF-8 bytes, without < or >." };
+        public Option<string?> Description { get; } = new("--description", "-d") { Description = "Description: at most 5,000 characters, without < or >." };
 
         public Option<string?> DescriptionFile { get; } = new("--description-file")
         {
@@ -232,7 +232,7 @@ internal static class UploadCommand
 
         public Option<string?> Thumbnail { get; } = new("--thumbnail")
         {
-            Description = "Custom thumbnail: .jpg, .jpeg, or .png, at most 2 MB. Needs a verified channel.",
+            Description = "Custom thumbnail: .jpg, .jpeg, or .png, at most 50 MB (2 MB for the Movies category). Needs a verified channel.",
             HelpName = "file",
         };
 

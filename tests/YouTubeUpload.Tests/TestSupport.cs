@@ -39,8 +39,14 @@ internal sealed class TestWorkspace : IDisposable
     public string CreateVideo(string relative = "talk.mp4", int length = 4096) =>
         WriteBytes(relative, Enumerable.Range(0, length).Select(i => (byte)(i % 251)).ToArray());
 
-    public string CreatePng(string relative = "thumb.png", int length = 128) =>
-        WriteBytes(relative, [.. PngHeader, .. new byte[Math.Max(0, length - PngHeader.Length)]]);
+    public string CreatePng(string relative = "thumb.png", int length = 128)
+    {
+        // Extending the file instead of writing every byte keeps large thumbnails cheap; the rest reads as zeros.
+        var path = WriteBytes(relative, PngHeader);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write);
+        stream.SetLength(Math.Max(length, PngHeader.Length));
+        return path;
+    }
 
     public string CreateCaption(string relative = "ko.srt") =>
         WriteText(relative, "1\n00:00:01,000 --> 00:00:02,000\n안녕하세요\n");
