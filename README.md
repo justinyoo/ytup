@@ -196,6 +196,8 @@ ytup upload keynote.mp4 --meta video.json --no-input --yes
 
 ### Resuming
 
+Ctrl+C stops `ytup` at any prompt or step without an error message. If it doesn't stop, press Ctrl+C again to end it at once.
+
 Progress is saved after every step. If a run fails or you press Ctrl+C, fix the problem and run the same command again: finished steps are skipped and an interrupted upload continues from where it stopped. If everything is already done, `ytup` says so instead of uploading a duplicate. `--restart` uploads the file as a new video (the earlier one stays on YouTube); the saved progress is discarded only when the new upload starts, so `--restart --dry-run` is safe to try.
 
 The title, description, and tags are set by the upload step. Changing them after the video exists has no effect yet (there is no `update` command in this version).

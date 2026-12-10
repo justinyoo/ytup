@@ -59,7 +59,8 @@ internal static class UploadCommand
         if (interactive)
         {
             var guided = metaPath is null && !MetadataMerger.HasAnyValue(fromOptions with { Video = null });
-            metadata = MetadataMerger.Merge(metadata, new MetadataPrompter(environment).Prompt(metadata, guided));
+            var prompted = await new MetadataPrompter(environment).PromptAsync(metadata, guided, cancellationToken).ConfigureAwait(false);
+            metadata = MetadataMerger.Merge(metadata, prompted);
         }
 
         // 3. Validate everything before anything is uploaded.
@@ -142,7 +143,8 @@ internal static class UploadCommand
                 return ExitCodes.InvalidInput;
             }
 
-            if (!console.Prompt(new ConfirmationPrompt("Upload with these settings?") { DefaultValue = false }))
+            var confirmed = await console.PromptAsync(new ConfirmationPrompt("Upload with these settings?") { DefaultValue = false }, cancellationToken).ConfigureAwait(false);
+            if (!confirmed)
             {
                 console.MarkupLine("Aborted. Nothing was uploaded.");
                 return ExitCodes.Error;
@@ -159,16 +161,25 @@ internal static class UploadCommand
 
         // 7. Run the steps.
         UploadResult result;
-        if (console.Profile.Capabilities.Interactive)
+        try
         {
-            var live = new LiveUploadObserver(console);
-            var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, live);
-            result = await live.RunAsync(() => orchestrator.ExecuteAsync(plan, cancellationToken)).ConfigureAwait(false);
+            if (console.Profile.Capabilities.Interactive)
+            {
+                var live = new LiveUploadObserver(console);
+                var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, live);
+                result = await live.RunAsync(() => orchestrator.ExecuteAsync(plan, cancellationToken)).ConfigureAwait(false);
+            }
+            else
+            {
+                var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, new PlainUploadObserver(console));
+                result = await orchestrator.ExecuteAsync(plan, cancellationToken).ConfigureAwait(false);
+            }
         }
-        else
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
-            var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, new PlainUploadObserver(console));
-            result = await orchestrator.ExecuteAsync(plan, cancellationToken).ConfigureAwait(false);
+            // Not an error: CliApplication ends the run quietly. Say how to continue, since steps may have finished.
+            console.MarkupLine("[grey]Stopped. Progress is saved; run the same command again to resume.[/]");
+            throw;
         }
 
         console.MarkupLine($"[green]Done.[/] Visibility: [bold]{Markup.Escape(UploadPlanner.DescribeVisibility(result.Privacy, result.PublishAt, asAction: false))}[/]");

@@ -8,7 +8,7 @@ namespace YouTubeUpload.Cli.Interactive;
 
 /// <summary>
 /// Asks for metadata that no option or metadata file supplied. In guided mode (no metadata given at all) it walks through every
-/// field; otherwise it asks only for the required video file and title.
+/// field; otherwise it asks only for the required video file and title. Every prompt stops when the cancellation token fires.
 /// </summary>
 internal sealed class MetadataPrompter(CliEnvironment environment)
 {
@@ -20,7 +20,7 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
     private IAnsiConsole Console => environment.Console;
 
     /// <returns>A metadata layer with only the prompted values.</returns>
-    public VideoMetadata Prompt(VideoMetadata current, bool guided)
+    public async Task<VideoMetadata> PromptAsync(VideoMetadata current, bool guided, CancellationToken cancellationToken)
     {
         string? video = null;
         string? title = null;
@@ -37,20 +37,20 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
         if (string.IsNullOrWhiteSpace(current.Video))
         {
-            video = AskPath("Video file:", InputFileRules.VideoExtensions, optional: false);
+            video = await AskPathAsync("Video file:", InputFileRules.VideoExtensions, optional: false, cancellationToken).ConfigureAwait(false);
         }
 
         if (string.IsNullOrWhiteSpace(current.Title))
         {
-            title = Console.Prompt(new TextPrompt<string>("Title:") { Validator = ValidateTitle });
+            title = await Console.PromptAsync(new TextPrompt<string>("Title:") { Validator = ValidateTitle }, cancellationToken).ConfigureAwait(false);
         }
 
         if (guided)
         {
             if (current.Description is null && current.DescriptionFile is null
-                && Console.Prompt(new ConfirmationPrompt("Write a description in your editor?") { DefaultValue = true }))
+                && await Console.PromptAsync(new ConfirmationPrompt("Write a description in your editor?") { DefaultValue = true }, cancellationToken).ConfigureAwait(false))
             {
-                description = environment.DescriptionEditor.Edit(string.Empty);
+                description = await environment.DescriptionEditor.EditAsync(string.Empty, cancellationToken).ConfigureAwait(false);
                 if (description is null)
                 {
                     Console.MarkupLine("[yellow]The editor didn't finish; continuing without a description.[/]");
@@ -59,7 +59,7 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
             if (current.Tags is null)
             {
-                var answer = Console.Prompt(new TextPrompt<string>("Tags (comma-separated, optional):") { AllowEmpty = true });
+                var answer = await Console.PromptAsync(new TextPrompt<string>("Tags (comma-separated, optional):") { AllowEmpty = true }, cancellationToken).ConfigureAwait(false);
                 tags = UploadOptionParser.SplitTags([answer]);
                 if (tags.Count == 0)
                 {
@@ -69,17 +69,17 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
             if (current.Thumbnail is null)
             {
-                thumbnail = AskPath("Thumbnail (.jpg or .png, optional):", InputFileRules.ThumbnailExtensions, optional: true);
+                thumbnail = await AskPathAsync("Thumbnail (.jpg or .png, optional):", InputFileRules.ThumbnailExtensions, optional: true, cancellationToken).ConfigureAwait(false);
             }
 
             if (current.Captions is null)
             {
-                captions = AskCaptions();
+                captions = await AskCaptionsAsync(cancellationToken).ConfigureAwait(false);
             }
 
             if (current.Publish is null)
             {
-                publish = AskPublish();
+                publish = await AskPublishAsync(cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -95,58 +95,62 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         };
     }
 
-    private string? AskPath(string prompt, IReadOnlySet<string> extensions, bool optional)
+    private async Task<string?> AskPathAsync(string prompt, IReadOnlySet<string> extensions, bool optional, CancellationToken cancellationToken)
     {
-        var answer = Console.Prompt(new TextPrompt<string>(prompt)
-        {
-            AllowEmpty = optional,
-            Validator = value =>
+        var answer = await Console.PromptAsync(
+            new TextPrompt<string>(prompt)
             {
-                var trimmed = TrimQuotes(value);
-                if (trimmed.Length == 0)
+                AllowEmpty = optional,
+                Validator = value =>
                 {
-                    return optional ? ValidationResult.Success() : ValidationResult.Error("[red]A file is required.[/]");
-                }
+                    var trimmed = TrimQuotes(value);
+                    if (trimmed.Length == 0)
+                    {
+                        return optional ? ValidationResult.Success() : ValidationResult.Error("[red]A file is required.[/]");
+                    }
 
-                var full = environment.ResolvePath(trimmed);
-                if (!File.Exists(full))
-                {
-                    return ValidationResult.Error($"[red]{Markup.Escape(full)} doesn't exist.[/]");
-                }
+                    var full = environment.ResolvePath(trimmed);
+                    if (!File.Exists(full))
+                    {
+                        return ValidationResult.Error($"[red]{Markup.Escape(full)} doesn't exist.[/]");
+                    }
 
-                return extensions.Contains(Path.GetExtension(full))
-                    ? ValidationResult.Success()
-                    : ValidationResult.Error($"[red]Use one of: {Markup.Escape(string.Join(", ", extensions.Order(StringComparer.Ordinal)))}.[/]");
+                    return extensions.Contains(Path.GetExtension(full))
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error($"[red]Use one of: {Markup.Escape(string.Join(", ", extensions.Order(StringComparer.Ordinal)))}.[/]");
+                },
             },
-        });
+            cancellationToken).ConfigureAwait(false);
 
         var path = TrimQuotes(answer);
         return path.Length == 0 ? null : environment.ResolvePath(path);
     }
 
-    private List<CaptionMetadata> AskCaptions()
+    private async Task<List<CaptionMetadata>> AskCaptionsAsync(CancellationToken cancellationToken)
     {
         var captions = new List<CaptionMetadata>();
         while (true)
         {
-            var answer = Console.Prompt(new TextPrompt<string>("Caption as [blue]lang=file[/], for example ko=ko.srt (optional, empty to finish):")
-            {
-                AllowEmpty = true,
-                Validator = value =>
+            var answer = await Console.PromptAsync(
+                new TextPrompt<string>("Caption as [blue]lang=file[/], for example ko=ko.srt (optional, empty to finish):")
                 {
-                    if (string.IsNullOrWhiteSpace(value))
+                    AllowEmpty = true,
+                    Validator = value =>
                     {
-                        return ValidationResult.Success();
-                    }
+                        if (string.IsNullOrWhiteSpace(value))
+                        {
+                            return ValidationResult.Success();
+                        }
 
-                    if (!UploadOptionParser.TryParseCaption(value, environment.CurrentDirectory, out var caption, out var error))
-                    {
-                        return ValidationResult.Error($"[red]{Markup.Escape(error)}[/]");
-                    }
+                        if (!UploadOptionParser.TryParseCaption(value, environment.CurrentDirectory, out var caption, out var error))
+                        {
+                            return ValidationResult.Error($"[red]{Markup.Escape(error)}[/]");
+                        }
 
-                    return File.Exists(caption.File) ? ValidationResult.Success() : ValidationResult.Error($"[red]{Markup.Escape(caption.File)} doesn't exist.[/]");
+                        return File.Exists(caption.File) ? ValidationResult.Success() : ValidationResult.Error($"[red]{Markup.Escape(caption.File)} doesn't exist.[/]");
+                    },
                 },
-            });
+                cancellationToken).ConfigureAwait(false);
 
             if (string.IsNullOrWhiteSpace(answer))
             {
@@ -158,30 +162,34 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         }
     }
 
-    private PublishMetadata AskPublish()
+    private async Task<PublishMetadata> AskPublishAsync(CancellationToken cancellationToken)
     {
-        var choice = Console.Prompt(new SelectionPrompt<string>()
-            .Title("Visibility after the upload (it's uploaded as private first):")
-            .AddChoices(PrivateChoice, UnlistedChoice, PublicChoice, ScheduledChoice));
+        var choice = await Console.PromptAsync(
+            new SelectionPrompt<string>()
+                .Title("Visibility after the upload (it's uploaded as private first):")
+                .AddChoices(PrivateChoice, UnlistedChoice, PublicChoice, ScheduledChoice),
+            cancellationToken).ConfigureAwait(false);
 
         return choice switch
         {
             UnlistedChoice => new PublishMetadata { Privacy = PrivacyStatus.Unlisted },
             PublicChoice => new PublishMetadata { Privacy = PrivacyStatus.Public },
-            ScheduledChoice => new PublishMetadata { Privacy = PrivacyStatus.Public, At = AskSchedule() },
+            ScheduledChoice => new PublishMetadata { Privacy = PrivacyStatus.Public, At = await AskScheduleAsync(cancellationToken).ConfigureAwait(false) },
             _ => new PublishMetadata { Privacy = PrivacyStatus.Private },
         };
     }
 
-    private DateTimeOffset AskSchedule()
+    private async Task<DateTimeOffset> AskScheduleAsync(CancellationToken cancellationToken)
     {
         var offset = TimeZoneInfo.Local.GetUtcOffset(environment.TimeProvider.GetUtcNow());
-        var answer = Console.Prompt(new TextPrompt<string>($"Publish at (local time is UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}), for example 2026-12-01 09:00:")
-        {
-            Validator = value => UploadOptionParser.TryParseDateTime(value, out var at) && at > environment.TimeProvider.GetUtcNow()
-                ? ValidationResult.Success()
-                : ValidationResult.Error("[red]Enter a future date and time, such as 2026-12-01 09:00 or 2026-12-01T09:00:00+09:00.[/]"),
-        });
+        var answer = await Console.PromptAsync(
+            new TextPrompt<string>($"Publish at (local time is UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}), for example 2026-12-01 09:00:")
+            {
+                Validator = value => UploadOptionParser.TryParseDateTime(value, out var at) && at > environment.TimeProvider.GetUtcNow()
+                    ? ValidationResult.Success()
+                    : ValidationResult.Error("[red]Enter a future date and time, such as 2026-12-01 09:00 or 2026-12-01T09:00:00+09:00.[/]"),
+            },
+            cancellationToken).ConfigureAwait(false);
 
         UploadOptionParser.TryParseDateTime(answer, out var publishAt);
         Console.MarkupLine($"[grey]Scheduled for {publishAt.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture)}.[/]");

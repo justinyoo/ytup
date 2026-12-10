@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Spectre.Console;
 using YouTubeUpload.Core;
 using YouTubeUpload.Cli.Commands;
 
@@ -40,11 +41,26 @@ public static class CliApplication
             Output = environment.Output,
             Error = environment.Error,
             EnableDefaultExceptionHandler = false,
+
+            // Ctrl+C is handled by ConsoleCancellation. System.CommandLine's own handler throws an unhandled exception when a second
+            // signal arrives while the command is still running.
+            ProcessTerminationTimeout = null,
         };
 
         try
         {
             return await parseResult.InvokeAsync(configuration, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Ctrl+C: stop without an error message. Show the cursor a prompt may have hidden, and end the prompt's line.
+            if (environment.IsInteractive)
+            {
+                environment.Console.Cursor.Show(true);
+                environment.Console.WriteLine();
+            }
+
+            return ExitCodes.Cancelled;
         }
         catch (Exception ex)
         {

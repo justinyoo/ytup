@@ -5,7 +5,7 @@ using YouTubeUpload.Core.Upload;
 
 namespace YouTubeUpload.Cli;
 
-/// <summary>Turns exceptions into redacted messages and exit codes.</summary>
+/// <summary>Turns exceptions into redacted messages and exit codes. Ctrl+C is handled by <see cref="CliApplication"/>.</summary>
 internal static class ErrorReporter
 {
     public static int Report(CliEnvironment environment, Exception exception, bool verbose)
@@ -13,7 +13,6 @@ internal static class ErrorReporter
         var console = environment.ErrorConsole;
         var (exitCode, message, hint) = exception switch
         {
-            OperationCanceledException => (ExitCodes.Cancelled, "Cancelled.", "Saved progress lets you resume by running the same command again."),
             AuthenticationRequiredException or AuthenticationFailedException or ClientSecretsException or CredentialStoreException or OAuthStateMismatchException
                 => (ExitCodes.AuthenticationError, exception.Message, null),
             InputFileRejectedException or CliUsageException => (ExitCodes.InvalidInput, exception.Message, null),
@@ -28,7 +27,7 @@ internal static class ErrorReporter
             console.MarkupLine($"[grey]{Markup.Escape(hint)}[/]");
         }
 
-        if (verbose && exitCode != ExitCodes.Cancelled)
+        if (verbose)
         {
             console.WriteLine(SecretRedactor.Redact(exception.ToString()));
         }

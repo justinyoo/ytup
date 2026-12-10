@@ -18,6 +18,7 @@ public sealed class CliTests : IDisposable
     private readonly StringWriter output = new();
     private readonly StringWriter error = new();
     private readonly FakeConnector connector = new();
+    private IDescriptionEditor descriptionEditor = new FakeEditor("Edited description");
 
     public void Dispose()
     {
@@ -236,7 +237,7 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public void ExternalEditor_RunsTheConfiguredCommandOnATemporaryFileAndDeletesIt()
+    public async Task ExternalEditor_RunsTheConfiguredCommandOnATemporaryFileAndDeletesIt()
     {
         var command = OperatingSystem.IsWindows() ? "echo Edited description>" : "printf 'Edited description\\n' >";
         var waited = false;
@@ -247,13 +248,57 @@ public sealed class CliTests : IDisposable
                 "VISUAL" => null,
                 _ => Environment.GetEnvironmentVariable(name),
             },
-            () => waited = true);
+            _ =>
+            {
+                waited = true;
+                return Task.CompletedTask;
+            });
 
-        var text = editor.Edit("initial text");
+        var text = await editor.EditAsync("initial text", TestContext.Current.CancellationToken);
 
         Assert.Equal("Edited description", text);
         Assert.True(waited);
         Assert.Empty(Directory.GetFiles(Path.GetTempPath(), $"{AppInfo.Name}-description-*.txt"));
+    }
+
+    [Fact]
+    public async Task Upload_CtrlCAtAPromptStopsWithoutAnError()
+    {
+        workspace.CreateVideo();
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("talk.mp4");
+        console.Input.PushTextWithEnter("Prompted title");
+        console.Input.PushTextWithEnter("y");
+        using var cancellation = new CancellationTokenSource();
+
+        // Ctrl+C while the description editor is open; the tags prompt comes next and has no input to read.
+        descriptionEditor = new FakeEditor("Edited description", cancellation.Cancel);
+
+        var exitCode = await RunAsync(interactive: true, cancellation.Token, "upload");
+
+        Assert.Equal(ExitCodes.Cancelled, exitCode);
+        Assert.Contains("Tags", console.Output);
+        Assert.DoesNotContain("error", console.Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(errorConsole.Output);
+        Assert.False(connector.Connected);
+    }
+
+    [Fact]
+    public async Task Upload_CtrlCDuringTheUploadSaysHowToResumeWithoutAnError()
+    {
+        workspace.CreateVideo();
+        using var cancellation = new CancellationTokenSource();
+        connector.Client.FailOn = _ =>
+        {
+            cancellation.Cancel();
+            return new OperationCanceledException(cancellation.Token);
+        };
+
+        var exitCode = await RunAsync(interactive: false, cancellation.Token, "upload", "talk.mp4", "--title", "Keynote", "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Cancelled, exitCode);
+        Assert.Contains("Progress is saved; run the same command again to resume.", console.Output);
+        Assert.Empty(errorConsole.Output);
     }
 
     [Fact]
@@ -285,7 +330,9 @@ public sealed class CliTests : IDisposable
 
     private Task<int> RunAsync(params string[] args) => RunAsync(interactive: false, args);
 
-    private Task<int> RunAsync(bool interactive, params string[] args)
+    private Task<int> RunAsync(bool interactive, params string[] args) => RunAsync(interactive, CancellationToken.None, args);
+
+    private Task<int> RunAsync(bool interactive, CancellationToken cancellationToken, params string[] args)
     {
         var environment = new CliEnvironment
         {
@@ -298,10 +345,10 @@ public sealed class CliTests : IDisposable
             TimeProvider = TestData.Clock(),
             GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
             ConnectorFactory = (_, _) => connector,
-            DescriptionEditor = new FakeEditor("Edited description"),
+            DescriptionEditor = descriptionEditor,
         };
 
-        return CliApplication.RunAsync(args, environment);
+        return CliApplication.RunAsync(args, environment, cancellationToken);
     }
 
     private static TestConsole CreateConsole()
@@ -335,8 +382,12 @@ public sealed class CliTests : IDisposable
         }
     }
 
-    private sealed class FakeEditor(string text) : IDescriptionEditor
+    private sealed class FakeEditor(string text, Action? onEdit = null) : IDescriptionEditor
     {
-        public string? Edit(string initialText) => text;
+        public Task<string?> EditAsync(string initialText, CancellationToken cancellationToken)
+        {
+            onEdit?.Invoke();
+            return Task.FromResult<string?>(text);
+        }
     }
 }

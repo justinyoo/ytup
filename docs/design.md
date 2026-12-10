@@ -72,6 +72,14 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 | 3 | Authentication is required or failed. |
 | 130 | Cancelled with Ctrl+C. Saved progress lets you resume. |
 
+### Cancellation
+
+Ctrl+C or SIGTERM cancels the running command: prompts, the wait for the description editor, the browser sign-in wait, and API calls all take the same cancellation token. The command then stops without an error message and exits with code 130. It shows the cursor again (selection prompts hide it) and ends the prompt's line. If the upload has started, it also prints a grey line saying that progress is saved and that running the same command again resumes. A second Ctrl+C within half a second counts as the same press; a later one ends the process at once, in case something doesn't respond to cancellation.
+
+Cancelling the editor wait leaves the editor open. On Windows the editor runs in its own process group, so Ctrl+C doesn't reach it; otherwise, for a batch file editor such as `code.cmd` (`VISUAL=code --wait`), `cmd.exe` would stay behind and ask "Terminate batch job (Y/N)?".
+
+`ConsoleCancellation` handles the signals with `PosixSignalRegistration`, and System.CommandLine's own handling is turned off (`ProcessTerminationTimeout = null`) because it throws an unhandled exception when a second signal arrives while the command is still running. Prompts use Spectre.Console's `PromptAsync`, because a synchronous prompt blocks its thread and can't be cancelled.
+
 ## Metadata
 
 Example:
@@ -276,4 +284,4 @@ Other methods share 10,000 units a day. The summary shows the estimate for the s
 
 ## Testing
 
-`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names, junctions, symbolic links, and hard links; tests skip what the platform or file system doesn't support), the OAuth `state` check and PKCE request shape, the redactor, and the CLI end to end with a fake YouTube connection, including guided prompts, options over JSON, exit codes, and `--dry-run`. CI runs the tests on Windows and Linux. Live sign-in and real uploads are left to a manual end-to-end test.
+`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names, junctions, symbolic links, and hard links; tests skip what the platform or file system doesn't support), the OAuth `state` check and PKCE request shape, the redactor, and the CLI end to end with a fake YouTube connection, including guided prompts, options over JSON, exit codes, cancellation, and `--dry-run`. CI runs the tests on Windows and Linux. Live sign-in and real uploads are left to a manual end-to-end test.

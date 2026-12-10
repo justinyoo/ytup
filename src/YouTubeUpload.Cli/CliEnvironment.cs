@@ -73,7 +73,9 @@ public sealed class CliEnvironment
             ConnectorFactory = (paths, clientSecretPath) => new GoogleYouTubeConnector(new GoogleAuthenticator(paths, clientSecretPath)),
             DescriptionEditor = new ExternalDescriptionEditor(
                 Environment.GetEnvironmentVariable,
-                () => console.Prompt(new TextPrompt<string>("[grey]Save the description in your editor, then press Enter to continue.[/]") { AllowEmpty = true })),
+                cancellationToken => console.PromptAsync(
+                    new TextPrompt<string>("[grey]Save the description in your editor, then press Enter to continue.[/]") { AllowEmpty = true },
+                    cancellationToken)),
         };
     }
 
