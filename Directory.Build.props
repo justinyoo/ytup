@@ -1,0 +1,47 @@
+<Project>
+
+  <PropertyGroup>
+    <!--
+      The tool's name, defined once: the package ID, the command and executable, the settings folder (~/.ytup), the YTUP_*
+      environment variables, the schema file name, and the token encryption entropy. Changing it moves the settings folder and makes
+      existing sign-ins and saved upload progress unreadable.
+    -->
+    <AppName>ytup</AppName>
+    <Version>0.3.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Authors>Justin Yoo</Authors>
+    <Copyright>Copyright (c) 2026 Justin Yoo</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/justinyoo/ytup</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/justinyoo/ytup</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <!-- Supply chain: lock files, NuGet Audit over direct and transitive packages. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
+
+  <!-- GitHub Actions sets CI=true: locked restore, and every warning (including vulnerable packages) fails the build. -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <RestoreLockedMode>true</RestoreLockedMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
