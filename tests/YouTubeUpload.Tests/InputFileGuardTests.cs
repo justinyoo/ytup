@@ -19,7 +19,10 @@ public sealed class InputFileGuardTests : IDisposable
         using var opened = workspace.Guard.Open(video, InputFileKind.Video);
 
         Assert.Equal(4096, opened.Length);
-        Assert.Equal(Path.GetFullPath(video), FileIdentity.ToDisplayPath(opened.FinalPath), ignoreCase: OperatingSystem.IsWindows());
+
+        // The final path has its symbolic links resolved; macOS's temp folder is under /var, a link to /private/var.
+        var expected = OperatingSystem.IsWindows() ? Path.GetFullPath(video) : FileIdentity.ResolveRealPath(video);
+        Assert.Equal(expected, FileIdentity.ToDisplayPath(opened.FinalPath), ignoreCase: OperatingSystem.IsWindows());
         Assert.Equal(0, opened.Stream.Position);
     }
 
