@@ -31,7 +31,7 @@ public static class CliApplication
                 await environment.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
             }
 
-            await environment.Error.WriteLineAsync($"Run '{AppInfo.CommandName} --help' for usage.").ConfigureAwait(false);
+            await environment.Error.WriteLineAsync($"Run '{AppInfo.Name} --help' for usage.").ConfigureAwait(false);
             return ExitCodes.InvalidInput;
         }
 

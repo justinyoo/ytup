@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "youtube-upload-net metadata",
-  "description": "Metadata for uploading and publishing a YouTube video with youtube-upload-net.",
+  "title": "ytup metadata",
+  "description": "Metadata for uploading and publishing a YouTube video with ytup.",
   "type": "object",
   "properties": {
     "$schema": {

@@ -1,4 +1,4 @@
-# youtube-upload-net (ytup)
+# ytup
 
 `ytup` is a .NET 11 command-line tool that uploads and publishes YouTube videos from the terminal, without clicking through YouTube Studio. You can drive it three ways:
 
@@ -8,7 +8,7 @@
 
 Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload.
 
-The repository and the NuGet package are named `youtube-upload-net`. The command, the settings folder (`~/.ytup`), and the environment variables (`YTUP_HOME`, `YTUP_CLIENT_SECRET`) use `ytup`. See [docs/design.md](docs/design.md) for the full design.
+See [docs/design.md](docs/design.md) for the full design.
 
 ## Requirements
 
@@ -23,13 +23,13 @@ The repository and the NuGet package are named `youtube-upload-net`. The command
 
 ```bash
 dotnet pack src/YouTubeUpload.Cli -c Release
-dotnet tool install --global youtube-upload-net --source ./artifacts/packages
+dotnet tool install --global ytup --source ./artifacts/packages
 ytup --help
 ```
 
-- Use `--source`, not `--add-source`. It replaces every package source with your local build, so the tool can't come from nuget.org, where the `youtube-upload-net` ID isn't reserved.
+- Use `--source`, not `--add-source`. It replaces every package source with your local build, so the tool can't come from nuget.org, where the `ytup` ID isn't reserved.
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
-- To update, pack a new version and run `dotnet tool update --global youtube-upload-net --source ./artifacts/packages`. To remove the tool, run `dotnet tool uninstall --global youtube-upload-net`.
+- To update, pack a new version and run `dotnet tool update --global ytup --source ./artifacts/packages`. To remove the tool, run `dotnet tool uninstall --global ytup`.
 
 ### Run without installing
 
@@ -149,7 +149,7 @@ ytup upload keynote.mp4 \
 
 ```json
 {
-  "$schema": "./youtube-upload-net.schema.json",
+  "$schema": "./ytup.schema.json",
   "title": ".NET Conf 2026 Seoul 키노트",
   "descriptionFile": "description.md",
   "tags": ["dotnet", "ai"],
@@ -165,8 +165,8 @@ ytup upload keynote.mp4 \
 ```
 
 ```bash
-ytup schema --output youtube-upload-net.schema.json   # once, next to your metadata files
-ytup validate video.json                              # optional: check without uploading
+ytup schema --output ytup.schema.json   # once, next to your metadata files
+ytup validate video.json                # optional: check without uploading
 ytup upload keynote.mp4 --meta video.json
 ```
 
@@ -232,12 +232,10 @@ dotnet pack src/YouTubeUpload.Cli -c Release
 - The JSON Schema is generated from the C# model. After changing the model, regenerate the committed file:
 
   ```bash
-  dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/youtube-upload-net.schema.json
+  dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/ytup.schema.json
   ```
 
-- Two names are defined once, in `Directory.Build.props`:
-  - `AppName` (`youtube-upload-net`): the package ID, the schema file name, and the entropy that encrypts tokens. Changing it makes existing sign-ins and saved progress unreadable.
-  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, the settings folder `~/.ytup`, and the `YTUP_*` environment variables. Changing it moves the settings folder.
+- The tool's name is defined once, as `AppName` (`ytup`) in `Directory.Build.props`. It sets the package ID, the command and the executable's name, the settings folder `~/.ytup`, the `YTUP_*` environment variables, the schema file name, and the entropy that encrypts tokens. Changing it moves the settings folder and makes existing sign-ins and saved progress unreadable.
 
 ## License
 

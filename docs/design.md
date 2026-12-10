@@ -1,6 +1,6 @@
-# youtube-upload-net design
+# ytup design
 
-`youtube-upload-net` is a .NET 11 command-line tool, run as `ytup`, that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
+`ytup` is a .NET 11 command-line tool that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
 
 - **Interactive**: run it in a terminal and answer prompts (title, description in your editor, tags, thumbnail, captions, privacy or schedule).
 - **Options**: pass everything on the command line (`--title`, `--tags`, `--caption ko=ko.srt`, and so on).
@@ -78,7 +78,7 @@ Example:
 
 ```json
 {
-  "$schema": "./youtube-upload-net.schema.json",
+  "$schema": "./ytup.schema.json",
   "title": ".NET Conf 2026 Seoul 키노트",
   "tags": ["dotnet", "ai"],
   "thumbnail": "thumb.png",
@@ -92,7 +92,7 @@ Other fields: `video`, `description`, `descriptionFile`, `category`, `language`,
 
 - Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
 - Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
-- The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/youtube-upload-net.schema.json`](../schemas/youtube-upload-net.schema.json). A test fails if the committed file drifts from the model.
+- The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/ytup.schema.json`](../schemas/ytup.schema.json). A test fails if the committed file drifts from the model.
 - [`samples/video.json`](../samples/video.json) is a complete example with a description file, a 1280×720 thumbnail, and Korean captions. It leaves out `video` (pass it as the argument) and a schedule (a fixed date would expire).
 
 ## Value precedence and prompts
@@ -194,7 +194,7 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 - Everything lives in one per-user app folder, `.ytup` in the home directory, on every platform: `%USERPROFILE%\.ytup` on Windows and `$HOME/.ytup` on macOS and Linux. One location means the same setup instructions and scripts everywhere, so the tool deliberately doesn't use `%APPDATA%` or `XDG_CONFIG_HOME`. On Windows the folder inherits the profile's ACL (the user, SYSTEM, and Administrators). `YTUP_HOME` (an absolute path) overrides the location.
 - Tokens are stored through a custom `IDataStore` in `tokens/`, encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used.
 - The default `client_secret.json` location is the same app folder, `~/.ytup/client_secret.json`. `--client-secret` or `YTUP_CLIENT_SECRET` overrides it.
-- The folder's location doesn't affect decryption (the DPAPI entropy comes from `AppName`, and file names don't depend on the folder), so moving the folder keeps sign-ins and saved progress. Earlier builds used `%APPDATA%\youtube-upload-net` or `~/.config/youtube-upload-net`; moving that folder to `~/.ytup` carries everything over.
+- The folder's location doesn't affect decryption (the DPAPI entropy comes from `AppName`, and file names don't depend on the folder), so moving the folder keeps sign-ins and saved progress.
 
 ### No secrets in output
 
@@ -218,7 +218,7 @@ Every file input (video, thumbnail, captions, description file, metadata file) i
 - NuGet Audit covers direct and transitive packages; CI treats warnings, including vulnerable-package warnings, as errors.
 - Dependabot updates NuGet packages, the .NET SDK, and GitHub Actions.
 - Every GitHub Action is pinned to a full commit SHA, and workflows declare least-privilege `permissions`.
-- CI packs the tool, installs the package with `--source` (which replaces every package source with the local folder) and a pinned version, smoke-tests it, and uploads it as a workflow artifact. The README's install instructions also use `--source`, because the `youtube-upload-net` ID isn't reserved on nuget.org and `--add-source` would let a higher version there win. A separate job attests build provenance with `actions/attest-build-provenance` on pushes to `main`; it runs only while the repository is public, because GitHub supports attestations in private repositories only on GitHub Enterprise Cloud. Nothing is published to nuget.org and no GitHub release is created.
+- CI packs the tool, installs the package with `--source` (which replaces every package source with the local folder) and a pinned version, smoke-tests it, and uploads it as a workflow artifact. The README's install instructions also use `--source`, because the `ytup` ID isn't reserved on nuget.org and `--add-source` would let a higher version there win. A separate job attests build provenance with `actions/attest-build-provenance` on pushes to `main`; it runs only while the repository is public, because GitHub supports attestations in private repositories only on GitHub Enterprise Cloud. Nothing is published to nuget.org and no GitHub release is created.
 
 ## Architecture
 
@@ -247,10 +247,14 @@ flowchart TB
 - `src/YouTubeUpload.Cli`: commands, prompts, rendering, and packaging as the dotnet tool.
 - `tests/YouTubeUpload.Tests`: xUnit v3 tests on Microsoft.Testing.Platform. The orchestrator is tested against a fake `IYouTubeClient`; no test signs in or calls YouTube.
 
-Two names are each defined once, in `Directory.Build.props`, and reach the code as assembly metadata that `AppInfo` reads:
+The tool's name, `ytup`, is defined once, as `AppName` in `Directory.Build.props`, and reaches the code as assembly metadata that `AppInfo` reads. It sets:
 
-- `AppName` (`youtube-upload-net`), the product name: the package ID, the schema file name, the DPAPI entropy, and the API client's application name. It stays fixed because changing the DPAPI entropy would make existing sign-ins and saved progress unreadable.
-- `CommandName` (`ytup`), the command you type: `ToolCommandName`, the CLI's assembly name (so `dotnet build` produces `ytup.exe` and `ytup.dll`), the name in the help's usage line, the command in hints such as "Run 'ytup auth login'", the app folder `~/.ytup`, and the environment variable prefix (`YTUP_HOME`, `YTUP_CLIENT_SECRET`). The package ID stays descriptive while the command stays short; `ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Renaming the command changed the package contents, so the version went from 0.1.0 to 0.2.0: NuGet treats a package version as immutable, and a cached 0.1.0 would otherwise install the old command name.
+- the package ID, `ToolCommandName`, and the CLI's assembly name, so `dotnet build` produces `ytup.exe` and `ytup.dll`;
+- the name in the help's usage line and the command in hints such as "Run 'ytup auth login'";
+- the settings folder `~/.ytup` and the environment variable prefix (`YTUP_HOME`, `YTUP_CLIENT_SECRET`);
+- the schema file name (`ytup.schema.json`), the DPAPI entropy, and the API client's application name.
+
+`ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Changing `AppName` moves the settings folder and changes the DPAPI entropy, so existing sign-ins and saved progress become unreadable.
 
 ## YouTube API notes
 

@@ -51,7 +51,7 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         }
         catch (ProtectedFileException ex)
         {
-            throw new CredentialStoreException($"{ex.Message} Run '{AppInfo.CommandName} auth logout' and then '{AppInfo.CommandName} auth login'.");
+            throw new CredentialStoreException($"{ex.Message} Run '{AppInfo.Name} auth logout' and then '{AppInfo.Name} auth login'.");
         }
 
         if (bytes is null)
@@ -66,7 +66,7 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         catch (Exception)
         {
             // The parser's message could quote the token, so it is never surfaced.
-            throw new CredentialStoreException($"The stored sign-in is corrupted. Run '{AppInfo.CommandName} auth logout' and then '{AppInfo.CommandName} auth login'.");
+            throw new CredentialStoreException($"The stored sign-in is corrupted. Run '{AppInfo.Name} auth logout' and then '{AppInfo.Name} auth login'.");
         }
         finally
         {

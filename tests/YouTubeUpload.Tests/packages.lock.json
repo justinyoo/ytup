@@ -187,19 +187,19 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
-      "youtube-upload-net": {
-        "type": "Project",
-        "dependencies": {
-          "Spectre.Console": "[0.57.2, )",
-          "System.CommandLine": "[3.0.0, )",
-          "YouTubeUpload.Core": "[0.2.0, )"
-        }
-      },
       "youtubeupload.core": {
         "type": "Project",
         "dependencies": {
           "Google.Apis.YouTube.v3": "[1.78.0.4325, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )"
+        }
+      },
+      "ytup": {
+        "type": "Project",
+        "dependencies": {
+          "Spectre.Console": "[0.57.2, )",
+          "System.CommandLine": "[3.0.0, )",
+          "YouTubeUpload.Core": "[0.3.0, )"
         }
       },
       "Google.Apis.YouTube.v3": {

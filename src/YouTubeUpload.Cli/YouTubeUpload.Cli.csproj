@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>$(CommandName)</AssemblyName>
+    <AssemblyName>$(AppName)</AssemblyName>
     <RootNamespace>YouTubeUpload.Cli</RootNamespace>
     <!-- Run on newer major runtimes too when .NET 11 (STS) isn't installed. -->
     <RollForward>Major</RollForward>
@@ -12,7 +12,7 @@
 
   <PropertyGroup>
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>$(CommandName)</ToolCommandName>
+    <ToolCommandName>$(AppName)</ToolCommandName>
     <PackageId>$(AppName)</PackageId>
     <Title>$(AppName)</Title>
     <Description>Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.</Description>

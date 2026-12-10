@@ -7,7 +7,7 @@ namespace YouTubeUpload.Core.Metadata;
 /// Video metadata as written in a JSON metadata file, given on the command line, or entered at prompts.
 /// Every field is optional here; <see cref="MetadataValidator"/> decides what is required.
 /// </summary>
-[Description("Metadata for uploading and publishing a YouTube video with youtube-upload-net.")]
+[Description("Metadata for uploading and publishing a YouTube video with ytup.")]
 public sealed record VideoMetadata
 {
     [JsonPropertyName("$schema")]

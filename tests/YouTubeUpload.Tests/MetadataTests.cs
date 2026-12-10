@@ -9,7 +9,7 @@ public sealed class MetadataTests
     {
         const string json = """
             {
-              "$schema": "./youtube-upload-net.schema.json",
+              "$schema": "./ytup.schema.json",
               // A comment
               "title": ".NET Conf 2026 Seoul 키노트",
               "tags": ["dotnet", "ai"],

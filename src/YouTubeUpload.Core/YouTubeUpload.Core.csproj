@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="AppName" Value="$(AppName)" />
-    <AssemblyMetadata Include="CommandName" Value="$(CommandName)" />
     <InternalsVisibleTo Include="YouTubeUpload.Tests" />
   </ItemGroup>
 

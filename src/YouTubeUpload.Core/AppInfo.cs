@@ -3,24 +3,24 @@ using System.Reflection;
 namespace YouTubeUpload.Core;
 
 /// <summary>
-/// Names derived from the <c>AppName</c> and <c>CommandName</c> MSBuild properties (see Directory.Build.props).
+/// Names derived from the single <c>AppName</c> MSBuild property (see Directory.Build.props).
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, schema file, and DPAPI entropy.</summary>
+    /// <summary>
+    /// The tool's name, <c>ytup</c>: the package ID, the command in hints like "Run 'ytup auth login'", the schema file name, and
+    /// the DPAPI entropy.
+    /// </summary>
     public static string Name { get; } = GetMetadata("AppName");
 
-    /// <summary>The command users type, such as <c>ytup</c>. Use it in hints like "Run 'ytup auth login'".</summary>
-    public static string CommandName { get; } = GetMetadata("CommandName");
-
-    /// <summary>The app folder's name in the user's home directory, such as <c>.ytup</c>.</summary>
-    public static string AppFolderName => "." + CommandName;
+    /// <summary>The settings folder's name in the user's home directory, such as <c>.ytup</c>.</summary>
+    public static string AppFolderName => "." + Name;
 
     public static string Version { get; } = GetVersion();
 
-    /// <summary>Environment variable prefix, matching the command and app folder: <c>YTUP</c> for <c>ytup</c>.</summary>
+    /// <summary>Environment variable prefix: <c>YTUP</c> for <c>ytup</c>.</summary>
     public static string EnvironmentVariablePrefix { get; } =
-        CommandName.ToUpperInvariant().Replace('-', '_').Replace('.', '_');
+        Name.ToUpperInvariant().Replace('-', '_').Replace('.', '_');
 
     /// <summary>Overrides the per-user app folder. Must be an absolute path.</summary>
     public static string HomeEnvironmentVariable => EnvironmentVariablePrefix + "_HOME";

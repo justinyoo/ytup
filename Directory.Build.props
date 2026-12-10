@@ -2,16 +2,12 @@
 
   <PropertyGroup>
     <!--
-      The product name: package ID, schema file name, and token encryption entropy. Changing it makes existing sign-ins and saved
-      upload progress unreadable.
+      The tool's name, defined once: the package ID, the command and executable, the settings folder (~/.ytup), the YTUP_*
+      environment variables, the schema file name, and the token encryption entropy. Changing it moves the settings folder and makes
+      existing sign-ins and saved upload progress unreadable.
     -->
-    <AppName>youtube-upload-net</AppName>
-    <!--
-      The command you type: the dotnet tool command, the executable's name, the command shown in help and hints, the app folder
-      ~/.ytup on every platform, and the YTUP_* environment variables. Changing it moves the app folder.
-    -->
-    <CommandName>ytup</CommandName>
-    <Version>0.2.0</Version>
+    <AppName>ytup</AppName>
+    <Version>0.3.0</Version>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -27,8 +23,8 @@
     <Authors>Justin Yoo</Authors>
     <Copyright>Copyright (c) 2026 Justin Yoo</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/justinyoo/youtube-upload-net</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/justinyoo/youtube-upload-net</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/justinyoo/ytup</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/justinyoo/ytup</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
