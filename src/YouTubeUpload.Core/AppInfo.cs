@@ -7,7 +7,7 @@ namespace YouTubeUpload.Core;
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, environment variables, schema file, and DPAPI entropy.</summary>
+    /// <summary>The product name, such as <c>youtube-upload-net</c>: package ID, schema file, and DPAPI entropy.</summary>
     public static string Name { get; } = GetMetadata("AppName");
 
     /// <summary>The command users type, such as <c>ytup</c>. Use it in hints like "Run 'ytup auth login'".</summary>
@@ -18,9 +18,9 @@ public static class AppInfo
 
     public static string Version { get; } = GetVersion();
 
-    /// <summary>Environment variable prefix, for example <c>YOUTUBE_UPLOAD_NET</c>.</summary>
+    /// <summary>Environment variable prefix, matching the command and app folder: <c>YTUP</c> for <c>ytup</c>.</summary>
     public static string EnvironmentVariablePrefix { get; } =
-        Name.ToUpperInvariant().Replace('-', '_').Replace('.', '_');
+        CommandName.ToUpperInvariant().Replace('-', '_').Replace('.', '_');
 
     /// <summary>Overrides the per-user app folder. Must be an absolute path.</summary>
     public static string HomeEnvironmentVariable => EnvironmentVariablePrefix + "_HOME";

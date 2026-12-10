@@ -132,21 +132,21 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
-    public void AppPaths_HonorAbsoluteOverridesOnly()
+    public void AppPaths_HonorAbsoluteYtupHomeOverridesOnly()
     {
         var home = workspace.PathOf("custom-home");
 
-        var paths = AppPaths.FromEnvironment(name => name == Core.AppInfo.HomeEnvironmentVariable ? home : null);
+        var paths = AppPaths.FromEnvironment(name => name == "YTUP_HOME" ? home : null);
 
         Assert.Equal(home, paths.Root);
-        Assert.Throws<InvalidOperationException>(() => AppPaths.FromEnvironment(name => name == Core.AppInfo.HomeEnvironmentVariable ? "relative" : null));
+        Assert.Throws<InvalidOperationException>(() => AppPaths.FromEnvironment(name => name == "YTUP_HOME" ? "relative" : null));
     }
 
     [Fact]
-    public void AppPaths_ResolveTheClientSecretFromOptionThenEnvironmentThenAppFolder()
+    public void AppPaths_ResolveTheClientSecretFromOptionThenYtupClientSecretThenAppFolder()
     {
         var fromEnvironment = workspace.PathOf("env-secret.json");
-        string? GetVariable(string name) => name == Core.AppInfo.ClientSecretEnvironmentVariable ? fromEnvironment : null;
+        string? GetVariable(string name) => name == "YTUP_CLIENT_SECRET" ? fromEnvironment : null;
 
         Assert.Equal(workspace.PathOf("option.json"), workspace.Paths.ResolveClientSecretPath(workspace.PathOf("option.json"), GetVariable));
         Assert.Equal(fromEnvironment, workspace.Paths.ResolveClientSecretPath(null, GetVariable));

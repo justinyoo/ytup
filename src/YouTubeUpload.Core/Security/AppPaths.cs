@@ -20,7 +20,7 @@ public sealed class AppPaths
     public string DefaultClientSecretPath => Path.Combine(Root, "client_secret.json");
 
     /// <summary>
-    /// Resolves the app folder: <c>YOUTUBE_UPLOAD_NET_HOME</c> if set, otherwise <c>.ytup</c> in the user's home directory on every
+    /// Resolves the app folder: <c>YTUP_HOME</c> if set, otherwise <c>.ytup</c> in the user's home directory on every
     /// platform (<c>%USERPROFILE%\.ytup</c> on Windows, <c>$HOME/.ytup</c> on macOS and Linux).
     /// </summary>
     public static AppPaths FromEnvironment(Func<string, string?>? getEnvironmentVariable = null)
@@ -49,7 +49,7 @@ public sealed class AppPaths
     }
 
     /// <summary>
-    /// Resolves the client secret file: the explicit path, then <c>YOUTUBE_UPLOAD_NET_CLIENT_SECRET</c>, then the app folder.
+    /// Resolves the client secret file: the explicit path, then <c>YTUP_CLIENT_SECRET</c>, then the app folder.
     /// </summary>
     public string ResolveClientSecretPath(string? explicitPath, Func<string, string?>? getEnvironmentVariable = null)
     {

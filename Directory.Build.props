@@ -2,13 +2,13 @@
 
   <PropertyGroup>
     <!--
-      The product name: package ID, environment variable prefix, schema file name, and token encryption entropy. Changing it makes
-      existing sign-ins and saved upload progress unreadable.
+      The product name: package ID, schema file name, and token encryption entropy. Changing it makes existing sign-ins and saved
+      upload progress unreadable.
     -->
     <AppName>youtube-upload-net</AppName>
     <!--
-      The command you type: the dotnet tool command, the executable's name, the command shown in help and hints, and the app
-      folder ~/.ytup on every platform. Changing it moves the app folder.
+      The command you type: the dotnet tool command, the executable's name, the command shown in help and hints, the app folder
+      ~/.ytup on every platform, and the YTUP_* environment variables. Changing it moves the app folder.
     -->
     <CommandName>ytup</CommandName>
     <Version>0.2.0</Version>

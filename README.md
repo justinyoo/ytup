@@ -58,7 +58,7 @@ You need your own OAuth client. It takes a few minutes, once.
    mv ~/Downloads/client_secret_*.json ~/.ytup/client_secret.json
    ```
 
-   You can keep it elsewhere and pass `--client-secret <path>` or set `YOUTUBE_UPLOAD_NET_CLIENT_SECRET`. To move the whole app folder, set `YOUTUBE_UPLOAD_NET_HOME` to an absolute path.
+   You can keep it elsewhere and pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole app folder, set `YTUP_HOME` to an absolute path.
 6. Sign in:
 
    ```bash
@@ -185,8 +185,8 @@ dotnet pack src/YouTubeUpload.Cli -c Release
   ```
 
 - Two names are defined once, in `Directory.Build.props`:
-  - `AppName` (`youtube-upload-net`): the package ID, the `YOUTUBE_UPLOAD_NET_*` environment variables, the schema file name, and the entropy that encrypts tokens. Changing it makes existing sign-ins and saved progress unreadable.
-  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, and the app folder `~/.ytup`. Changing it moves the app folder.
+  - `AppName` (`youtube-upload-net`): the package ID, the schema file name, and the entropy that encrypts tokens. Changing it makes existing sign-ins and saved progress unreadable.
+  - `CommandName` (`ytup`): the command, the executable's name, the command shown in help and error hints, the app folder `~/.ytup`, and the `YTUP_*` environment variables. Changing it moves the app folder.
 
 ## License
 
