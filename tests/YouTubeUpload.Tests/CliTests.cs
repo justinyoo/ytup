@@ -48,7 +48,7 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Valid:", console.Output);
-        Assert.Contains("No video file is set", console.Output);
+        Assert.DoesNotContain("No video file is set", console.Output);
     }
 
     [Fact]
@@ -91,6 +91,7 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Upload the video as private", console.Output);
+        Assert.Contains("Add the 'en' captions", console.Output);
         Assert.Contains("Add the 'ko' captions", console.Output);
         Assert.Contains("Publish as unlisted", console.Output);
         Assert.Contains("youtube.force-ssl is needed for captions, publishing", console.Output);

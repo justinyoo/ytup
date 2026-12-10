@@ -101,7 +101,7 @@ Other fields: `video`, `description`, `descriptionFile`, `category`, `language`,
 - Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
 - Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
 - The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/ytup.schema.json`](../schemas/ytup.schema.json). A test fails if the committed file drifts from the model.
-- [`samples/video.json`](../samples/video.json) is a complete example with a description file, a 1280×720 thumbnail, and Korean captions. It leaves out `video` (pass it as the argument) and a schedule (a fixed date would expire).
+- [`samples/video.json`](../samples/video.json) is a complete example with a 10-second test video, a description file, a 1280×720 thumbnail, and English and Korean captions. It leaves out a schedule (a fixed date would expire). The video is ffmpeg's `testsrc2` pattern with a 440 Hz tone: `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 10 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart video.mp4`.
 
 ## Value precedence and prompts
 

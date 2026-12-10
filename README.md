@@ -178,7 +178,7 @@ ytup upload --video keynote.mp4 --meta video.json
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
 - Options override the file field by field. `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
 
-A complete example is in [samples/video.json](samples/video.json): `ytup upload --video <your-video> --meta samples/video.json --dry-run`.
+A complete example, including a 10-second test video, is in [samples/](samples/): `ytup upload --meta samples/video.json --dry-run`. Add `--video <your-video>` to try the same metadata with your own video.
 
 ### Scripts and automation
 

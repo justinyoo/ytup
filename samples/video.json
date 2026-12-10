@@ -1,12 +1,16 @@
 {
   "$schema": "../schemas/ytup.schema.json",
-  "title": ".NET Conf 2026 Seoul 키노트",
+  "video": "video.mp4",
+  "title": "ytup sample video",
   "descriptionFile": "description.md",
-  "tags": ["dotnet", "ai", ".NET Conf"],
+  "tags": ["ytup", "sample", "upload test"],
   "category": "Science & Technology",
-  "language": "ko",
+  "language": "en",
   "thumbnail": "thumbnail.png",
-  "captions": [{ "lang": "ko", "file": "ko.srt" }],
+  "captions": [
+    { "lang": "en", "file": "en.srt" },
+    { "lang": "ko", "file": "ko.srt" }
+  ],
   "selfDeclaredMadeForKids": false,
   "containsSyntheticMedia": false,
   "publish": { "privacy": "unlisted" }
