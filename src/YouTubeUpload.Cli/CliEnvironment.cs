@@ -55,6 +55,9 @@ public sealed class CliEnvironment
 
     public required IDescriptionEditor DescriptionEditor { get; init; }
 
+    /// <summary>The user's Downloads folder, where <c>auth init</c> looks for a downloaded OAuth client file, or <see langword="null"/>.</summary>
+    public string? DownloadsDirectory { get; init; }
+
     public static CliEnvironment CreateDefault()
     {
         var console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(System.Console.Out) });
@@ -76,6 +79,7 @@ public sealed class CliEnvironment
                 cancellationToken => console.PromptAsync(
                     new TextPrompt<string>("[grey]Save the description in your editor, then press Enter to continue.[/]") { AllowEmpty = true },
                     cancellationToken)),
+            DownloadsDirectory = DownloadsFolder.Find(Environment.GetEnvironmentVariable),
         };
     }
 
