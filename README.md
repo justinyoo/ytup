@@ -67,7 +67,7 @@ Where this README shows `ytup`, use the form you chose. All of them share the se
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file. |
 
-Every command takes `--help` and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>`.
+Every command takes `--help` and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>`. Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
 
 ## Google Cloud setup
 

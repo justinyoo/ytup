@@ -223,6 +223,25 @@ public sealed class CliTests : IDisposable
         Assert.Contains("--help", error.ToString());
     }
 
+    [Theory]
+    [InlineData("auth login")]
+    [InlineData("auth status")]
+    [InlineData("auth logout")]
+    [InlineData("upload")]
+    [InlineData("validate")]
+    public async Task Help_ListsClientSecretAfterTheCommandsOtherOptions(string command)
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync([.. command.Split(' '), "--help"]));
+
+        // Option rows start with two spaces; wrapped descriptions are indented further.
+        var options = output.ToString().Split('\n')
+            .Where(line => line.StartsWith("  -", StringComparison.Ordinal))
+            .Select(line => line.Trim())
+            .ToList();
+        var help = options.FindIndex(option => option.StartsWith("-?, -h, --help", StringComparison.Ordinal));
+        Assert.StartsWith("--client-secret", options[help - 1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Upload_GuidedPromptsAskForEverythingThatIsMissing()
     {

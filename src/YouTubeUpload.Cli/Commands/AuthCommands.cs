@@ -289,10 +289,10 @@ internal static class AuthCommands
 
         var command = new Command("login", "Sign in with Google in your browser. Requests only youtube.upload unless --force-ssl is given.")
         {
-            clientSecret,
             forceSsl,
             force,
             timeout,
+            clientSecret,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -386,8 +386,8 @@ internal static class AuthCommands
 
         var command = new Command("logout", "Revoke the grant at Google and delete the local token.")
         {
-            clientSecret,
             noRevoke,
+            clientSecret,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>

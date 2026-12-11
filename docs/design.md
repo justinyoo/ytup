@@ -36,6 +36,21 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 
 `auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it always installs into the app folder. Every command accepts `--verbose`.
 
+### Option order
+
+`--help` lists a command's options in the order the command adds them; System.CommandLine doesn't sort them. It moves its built-in `-?, -h, --help` (and `--version` on the root) after them, then adds the options every command inherits from the root: `-h` and `--verbose`.
+
+The order follows the task, not the alphabet. POSIX lists options alphabetically unless that makes the description more confusing, but [clig.dev](https://clig.dev/#help) recommends showing the most common options first, and `dotnet` doesn't sort its options either. Each command adds its options in this order:
+
+1. Positional arguments: what the command acts on. Help shows them in their own section.
+2. Main options, in the order you decide them.
+3. Detail options that most runs leave unset.
+4. Run controls, such as `--no-input`, `--yes`, `--dry-run`, and `--force`.
+5. Overrides of the setup, such as `--client-secret`.
+6. Common options, added automatically: `-h` and `--verbose`.
+
+In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options. Commands are listed in the order you use them: `auth`, `upload`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0.0 keeps its `HelpBuilder` internal.
+
 ### `upload` options
 
 | Option | JSON field | Notes |
