@@ -26,14 +26,30 @@ Each command runs as `ytup <command>`, for example `ytup auth login`.
 
 | Command | Purpose |
 |---|---|
+| `auth init [file] [--keep] [--force] [--no-input]` | Install a downloaded Desktop app OAuth client file as the app folder's `client_secret.json`, readable only by the user, then delete the download. Without a file, offer the newest `client_secret*.json` in the Downloads folder, or fix the permissions of an installed client. |
 | `auth login [--force-ssl] [--force] [--timeout <seconds>]` | Sign in with Google in the browser. Requests only `youtube.upload` unless `--force-ssl` is given. |
-| `auth status` | Show the client secret location, whether you're signed in, and the granted scopes. Never prints token values. |
+| `auth status` | Show the client secret location, whether you're signed in, and the granted scopes. Warns when other users can access the client secret file. Never prints token values. |
 | `auth logout [--no-revoke]` | Revoke the grant at Google (best effort) and delete the local token. |
 | `upload [options]` | Validate, confirm, upload, and publish. |
 | `validate <meta.json>` | Check a metadata file against the schema and YouTube's limits. Exit code 0 means no errors. |
 | `schema [--output <file>]` | Print (or write) the JSON Schema for metadata files. |
 
-`auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). Every command accepts `--verbose`.
+`auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it always installs into the app folder. Every command accepts `--verbose`.
+
+### Option order
+
+`--help` lists a command's options in the order the command adds them; System.CommandLine doesn't sort them. It moves its built-in `-?, -h, --help` (and `--version` on the root) after them, then adds the options every command inherits from the root: `-h` and `--verbose`.
+
+The order follows the task, not the alphabet. POSIX lists options alphabetically unless that makes the description more confusing, but [clig.dev](https://clig.dev/#help) recommends showing the most common options first, and `dotnet` doesn't sort its options either. Each command adds its options in this order:
+
+1. Positional arguments: what the command acts on. Help shows them in their own section.
+2. Main options, in the order you decide them.
+3. Detail options that most runs leave unset.
+4. Run controls, such as `--no-input`, `--yes`, `--dry-run`, and `--force`.
+5. Overrides of the setup, such as `--client-secret`.
+6. Common options, added automatically: `-h` and `--verbose`.
+
+In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options. Commands are listed in the order you use them: `auth`, `upload`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0.0 keeps its `HelpBuilder` internal.
 
 ### `upload` options
 
@@ -87,7 +103,7 @@ Example:
 ```json
 {
   "$schema": "./ytup.schema.json",
-  "title": ".NET Conf 2026 Seoul 키노트",
+  "title": ".NET으로 AI 앱 만들기",
   "tags": ["dotnet", "ai"],
   "thumbnail": "thumb.png",
   "captions": [{ "lang": "ko", "file": "ko.srt" }],
@@ -101,7 +117,7 @@ Other fields: `video`, `description`, `descriptionFile`, `category`, `language`,
 - Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
 - Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
 - The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/ytup.schema.json`](../schemas/ytup.schema.json). A test fails if the committed file drifts from the model.
-- [`samples/video.json`](../samples/video.json) is a complete example with a description file, a 1280×720 thumbnail, and Korean captions. It leaves out `video` (pass it as the argument) and a schedule (a fixed date would expire).
+- [`samples/video.json`](../samples/video.json) is a complete example with a 10-second test video, a description file, a 1280×720 thumbnail, and English and Korean captions. It leaves out a schedule (a fixed date would expire). The video is ffmpeg's `testsrc2` pattern with a 440 Hz tone: `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 10 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart video.mp4`.
 
 ## Value precedence and prompts
 
@@ -204,6 +220,11 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 - Everything lives in one per-user app folder, `.ytup` in the home directory, on every platform: `%USERPROFILE%\.ytup` on Windows and `$HOME/.ytup` on macOS and Linux. One location means the same setup instructions and scripts everywhere, so the tool deliberately doesn't use `%APPDATA%` or `XDG_CONFIG_HOME`. On Windows the folder inherits the profile's ACL (the user, SYSTEM, and Administrators). `YTUP_HOME` (an absolute path) overrides the location.
 - Tokens are stored through a custom `IDataStore` in `tokens/`, encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used.
 - The default `client_secret.json` location is the same app folder, `~/.ytup/client_secret.json`. `--client-secret` or `YTUP_CLIENT_SECRET` overrides it.
+- `auth init` installs the client secret. It reads the downloaded file once (at most 64 KB), checks that it's a Desktop app client, and writes the same bytes atomically (a new `0600` temporary file, then a rename). Without a file argument, it offers the newest `client_secret*.json` in the Downloads folder: the Downloads known folder on Windows, which follows OneDrive or a moved folder, and `XDG_DOWNLOAD_DIR` or `~/Downloads` elsewhere.
+  - The file stays plain JSON, because Google's client library reads it and a Desktop app's client secret isn't confidential. On Windows it relies on the profile's ACL.
+  - On macOS and Linux, `auth init` removes group and other access from the file and from the app folder. It always tightens `~/.ytup`, but a `YTUP_HOME` folder only when it holds nothing but ytup's files, since that variable could point to a shared folder; otherwise it warns.
+  - Replacing a client with a different client ID needs confirmation or `--force`, and deletes the local tokens, which the new client can't refresh. A new secret for the same client ID keeps them.
+  - `auth status` reports group or other access to the client secret file and, for the installed file, to the app folder.
 - The folder's location doesn't affect decryption (the DPAPI entropy comes from `AppName`, and file names don't depend on the folder), so moving the folder keeps sign-ins and saved progress.
 
 ### No secrets in output
@@ -288,4 +309,4 @@ Other methods share 10,000 units a day. The summary shows the estimate for the s
 
 ## Testing
 
-`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, the input file guard (trailing dots and spaces, 8.3 names, junctions, symbolic links, and hard links; tests skip what the platform or file system doesn't support), the OAuth `state` check and PKCE request shape, the redactor, and the CLI end to end with a fake YouTube connection, including guided prompts, options over JSON, exit codes, cancellation, and `--dry-run`. CI builds and runs the tests on Windows, macOS, and Ubuntu. Live sign-in and real uploads are left to a manual end-to-end test.
+`dotnet test` (Microsoft.Testing.Platform, enabled in `global.json`) covers: JSON parsing and path resolution, precedence, every validation rule, schema drift, scope planning, the orchestrator order and resume behavior against a fake client, status field preservation, the protected token store, installing the OAuth client file with `auth init` (owner-only permissions, the Downloads offer, and the replacement rules), the input file guard (trailing dots and spaces, 8.3 names, junctions, symbolic links, and hard links; tests skip what the platform or file system doesn't support), the OAuth `state` check and PKCE request shape, the redactor, and the CLI end to end with a fake YouTube connection, including guided prompts, options over JSON, exit codes, cancellation, and `--dry-run`. CI builds and runs the tests on Windows, macOS, and Ubuntu. Live sign-in and real uploads are left to a manual end-to-end test.

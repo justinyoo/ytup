@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Spectre.Console;
 using Spectre.Console.Testing;
 using YouTubeUpload.Core;
@@ -12,6 +13,11 @@ namespace YouTubeUpload.Tests;
 
 public sealed class CliTests : IDisposable
 {
+    private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    private const UnixFileMode OwnerOnlyFolder = OwnerReadWrite | UnixFileMode.UserExecute;
+    private const UnixFileMode SharedFile = OwnerReadWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+    private const UnixFileMode SharedFolder = OwnerOnlyFolder | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+
     private readonly TestWorkspace workspace = new();
     private readonly TestConsole console = CreateConsole();
     private readonly TestConsole errorConsole = CreateConsole();
@@ -48,7 +54,7 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Valid:", console.Output);
-        Assert.Contains("No video file is set", console.Output);
+        Assert.DoesNotContain("No video file is set", console.Output);
     }
 
     [Fact]
@@ -91,6 +97,7 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("Upload the video as private", console.Output);
+        Assert.Contains("Add the 'en' captions", console.Output);
         Assert.Contains("Add the 'ko' captions", console.Output);
         Assert.Contains("Publish as unlisted", console.Output);
         Assert.Contains("youtube.force-ssl is needed for captions, publishing", console.Output);
@@ -216,6 +223,25 @@ public sealed class CliTests : IDisposable
         Assert.Contains("--help", error.ToString());
     }
 
+    [Theory]
+    [InlineData("auth login")]
+    [InlineData("auth status")]
+    [InlineData("auth logout")]
+    [InlineData("upload")]
+    [InlineData("validate")]
+    public async Task Help_ListsClientSecretAfterTheCommandsOtherOptions(string command)
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync([.. command.Split(' '), "--help"]));
+
+        // Option rows start with two spaces; wrapped descriptions are indented further.
+        var options = output.ToString().Split('\n')
+            .Where(line => line.StartsWith("  -", StringComparison.Ordinal))
+            .Select(line => line.Trim())
+            .ToList();
+        var help = options.FindIndex(option => option.StartsWith("-?, -h, --help", StringComparison.Ordinal));
+        Assert.StartsWith("--client-secret", options[help - 1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Upload_GuidedPromptsAskForEverythingThatIsMissing()
     {
@@ -338,14 +364,7 @@ public sealed class CliTests : IDisposable
     public async Task AuthStatus_ShowsTheSignInWithoutTokenValues()
     {
         workspace.CreateClientSecret();
-        await new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(GoogleAuthenticator.UserId, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
-        {
-            AccessToken = "ya29.secret-access",
-            RefreshToken = "1//secret-refresh-token",
-            Scope = YouTubeScopes.Upload,
-            ExpiresInSeconds = 3600,
-            IssuedUtc = DateTime.UtcNow,
-        });
+        await StoreSignInAsync();
 
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status"));
         Assert.Contains("youtube.upload", console.Output);
@@ -360,6 +379,152 @@ public sealed class CliTests : IDisposable
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--no-revoke"));
         Assert.Contains("Not signed in", console.Output);
     }
+
+    [Fact]
+    public async Task AuthInit_InstallsTheDownloadReadableOnlyByYouAndDeletesIt()
+    {
+        var download = workspace.WriteClientSecret("Downloads/client_secret_123.json", "123-abc.apps.googleusercontent.com", "GOCSPX-downloaded");
+        var content = File.ReadAllText(download);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download));
+
+        Assert.Equal(content, File.ReadAllText(workspace.ClientSecretPath));
+        Assert.False(File.Exists(download));
+        Assert.Contains("123-…", console.Output);
+        Assert.Contains("auth login", console.Output);
+        Assert.DoesNotContain("GOCSPX", console.Output);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(OwnerReadWrite, File.GetUnixFileMode(workspace.ClientSecretPath));
+            Assert.Equal(OwnerOnlyFolder, File.GetUnixFileMode(workspace.Paths.Root));
+        }
+    }
+
+    [Fact]
+    public async Task AuthInit_OffersTheNewestDownloadWhenNoFileIsGiven()
+    {
+        var older = workspace.WriteClientSecret("Downloads/client_secret_111.json", "111-old.apps.googleusercontent.com", "GOCSPX-old");
+        var newer = workspace.WriteClientSecret("Downloads/client_secret_222.json", "222-new.apps.googleusercontent.com", "GOCSPX-new");
+        File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-1));
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("y");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "init"));
+
+        Assert.Contains("222-new", File.ReadAllText(workspace.ClientSecretPath));
+        Assert.Contains("1 older client_secret file", console.Output);
+        Assert.False(File.Exists(newer));
+        Assert.True(File.Exists(older));
+    }
+
+    [Fact]
+    public async Task AuthInit_WithoutAFileOrPromptsAsksForTheFile()
+    {
+        workspace.WriteClientSecret("Downloads/client_secret_123.json", "123-abc.apps.googleusercontent.com", "GOCSPX-downloaded");
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "init"));
+        Assert.Contains("auth init <file>", errorConsole.Output);
+        Assert.False(File.Exists(workspace.ClientSecretPath));
+    }
+
+    [Fact]
+    public async Task AuthInit_RejectsAWebApplicationClientAndKeepsTheDownload()
+    {
+        var download = workspace.WriteText("Downloads/client_secret_web.json", """{"web":{"client_id":"123-web.apps.googleusercontent.com","client_secret":"GOCSPX-web"}}""");
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "init", download));
+        Assert.Contains("Web application", errorConsole.Output);
+        Assert.DoesNotContain("GOCSPX", errorConsole.Output);
+        Assert.False(File.Exists(workspace.ClientSecretPath));
+        Assert.True(File.Exists(download));
+    }
+
+    [Fact]
+    public async Task AuthInit_ReplacesADifferentClientOnlyWithForceAndDeletesItsSignIn()
+    {
+        workspace.CreateClientSecret();
+        await StoreSignInAsync();
+        var download = workspace.WriteClientSecret("Downloads/client_secret_456.json", "456-def.apps.googleusercontent.com", "GOCSPX-other");
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "init", download));
+        Assert.Contains("--force", errorConsole.Output);
+        Assert.Contains("123-abc", File.ReadAllText(workspace.ClientSecretPath));
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--force"));
+        Assert.Contains("456-def", File.ReadAllText(workspace.ClientSecretPath));
+        Assert.Empty(Directory.GetFiles(workspace.Paths.TokensDirectory));
+        Assert.Contains("Deleted the local sign-in", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthInit_ANewSecretForTheSameClientKeepsTheSignIn()
+    {
+        workspace.CreateClientSecret("GOCSPX-old-secret");
+        await StoreSignInAsync();
+        var download = workspace.WriteClientSecret("Downloads/client_secret_123.json", "123-abc.apps.googleusercontent.com", "GOCSPX-rotated");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--keep"));
+
+        Assert.Contains("GOCSPX-rotated", File.ReadAllText(workspace.ClientSecretPath));
+        Assert.Single(Directory.GetFiles(workspace.Paths.TokensDirectory));
+        Assert.True(File.Exists(download));
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task AuthInit_WithoutAFileFixesThePermissionsOfTheInstalledClient()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows protects the file with the user profile's ACL.");
+        workspace.CreateClientSecret();
+        File.SetUnixFileMode(workspace.Paths.Root, SharedFolder);
+        File.SetUnixFileMode(workspace.ClientSecretPath, SharedFile);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init"));
+
+        Assert.Equal(OwnerOnlyFolder, File.GetUnixFileMode(workspace.Paths.Root));
+        Assert.Equal(OwnerReadWrite, File.GetUnixFileMode(workspace.ClientSecretPath));
+        Assert.Contains("0644 → 0600", console.Output);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task AuthInit_LeavesASettingsFolderThatHoldsOtherFilesAsIsAndWarns()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows protects the folder with the user profile's ACL.");
+        workspace.WriteText(Path.Combine(Path.GetFileName(workspace.Paths.Root), "notes.txt"), "not ytup's");
+        File.SetUnixFileMode(workspace.Paths.Root, SharedFolder);
+        var download = workspace.WriteClientSecret("Downloads/client_secret_123.json", "123-abc.apps.googleusercontent.com", "GOCSPX-downloaded");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download));
+
+        Assert.Equal(SharedFolder, File.GetUnixFileMode(workspace.Paths.Root));
+        Assert.Equal(OwnerReadWrite, File.GetUnixFileMode(workspace.ClientSecretPath));
+        Assert.Contains("chmod 700", errorConsole.Output);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task AuthStatus_WarnsWhenOtherUsersCanReadTheClientFile()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows protects the file with the user profile's ACL.");
+        workspace.CreateClientSecret();
+        File.SetUnixFileMode(workspace.ClientSecretPath, SharedFile);
+        console.Profile.Width = 1000;
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status"));
+        Assert.Contains("client_secret.json is 0644", console.Output);
+        Assert.Contains("run 'ytup auth init'", console.Output);
+    }
+
+    private Task StoreSignInAsync() =>
+        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(GoogleAuthenticator.UserId, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
+        {
+            AccessToken = "ya29.secret-access",
+            RefreshToken = "1//secret-refresh-token",
+            Scope = YouTubeScopes.Upload,
+            ExpiresInSeconds = 3600,
+            IssuedUtc = DateTime.UtcNow,
+        });
 
     private Task<int> RunAsync(params string[] args) => RunAsync(interactive: false, args);
 
@@ -379,6 +544,7 @@ public sealed class CliTests : IDisposable
             GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
             ConnectorFactory = (_, _) => connector,
             DescriptionEditor = descriptionEditor,
+            DownloadsDirectory = workspace.PathOf("Downloads"),
         };
 
         return CliApplication.RunAsync(args, environment, cancellationToken);

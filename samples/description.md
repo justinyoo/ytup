@@ -1,5 +1,7 @@
-.NET Conf 2026 Seoul 키노트 영상입니다.
+A sample video uploaded with ytup.
 
-이 설명은 ytup 샘플의 description.md에서 읽어 왔습니다.
+This 10-second clip is ffmpeg's test pattern with a 440 Hz tone. Use it to check that the upload, thumbnail, captions, and visibility settings all work.
 
-#dotnet #ai
+This description is read from description.md in the ytup samples.
+
+#ytup #sample

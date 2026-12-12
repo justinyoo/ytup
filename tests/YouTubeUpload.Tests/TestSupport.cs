@@ -52,8 +52,11 @@ internal sealed class TestWorkspace : IDisposable
         WriteText(relative, "1\n00:00:01,000 --> 00:00:02,000\n안녕하세요\n");
 
     public string CreateClientSecret(string clientSecret = "GOCSPX-test-secret-value") =>
-        WriteText(Path.GetRelativePath(Root, ClientSecretPath),
-            $$$"""{"installed":{"client_id":"123-abc.apps.googleusercontent.com","client_secret":"{{{clientSecret}}}","redirect_uris":["http://localhost"]}}""");
+        WriteClientSecret(Path.GetRelativePath(Root, ClientSecretPath), "123-abc.apps.googleusercontent.com", clientSecret);
+
+    /// <summary>Writes a Desktop app OAuth client file, like the one Google Cloud Console downloads.</summary>
+    public string WriteClientSecret(string relative, string clientId, string clientSecret) =>
+        WriteText(relative, $$$"""{"installed":{"client_id":"{{{clientId}}}","client_secret":"{{{clientSecret}}}","redirect_uris":["http://localhost"]}}""");
 
     public void Dispose()
     {

@@ -9,8 +9,6 @@ namespace YouTubeUpload.Core.Security;
 /// </summary>
 public static class ProtectedFile
 {
-    private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-
     public static string ProtectionDescription => OperatingSystem.IsWindows()
         ? "encrypted with Windows DPAPI (current user)"
         : "owner-only file permissions (0600)";
@@ -25,35 +23,13 @@ public static class ProtectedFile
             ? ProtectedData.Protect(plaintext.ToArray(), Entropy(purpose), DataProtectionScope.CurrentUser)
             : plaintext.ToArray();
 
-        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(path)}.{Convert.ToHexString(RandomNumberGenerator.GetBytes(6))}.tmp");
         try
         {
-            var options = new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.Write,
-                Share = FileShare.None,
-                Options = FileOptions.WriteThrough,
-            };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = OwnerReadWrite;
-            }
-
-            using (var stream = new FileStream(temporaryPath, options))
-            {
-                stream.Write(payload);
-            }
-
-            File.Move(temporaryPath, path, overwrite: true);
+            PrivateFile.WriteAtomic(path, payload);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(payload);
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
         }
     }
 

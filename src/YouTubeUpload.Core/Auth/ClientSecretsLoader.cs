@@ -12,7 +12,8 @@ public sealed class ClientSecretsException(string message) : Exception(message);
 /// </summary>
 public static class ClientSecretsLoader
 {
-    private const long MaxBytes = 64 * 1024;
+    /// <summary>The largest OAuth client file accepted. Real files are under 1 KB.</summary>
+    public const long MaxBytes = 64 * 1024;
 
     public static ClientSecrets Load(string path)
     {
@@ -24,7 +25,7 @@ public static class ClientSecretsLoader
             if (!info.Exists)
             {
                 throw new ClientSecretsException(
-                    $"No OAuth client file at '{path}'. Download the JSON for a Desktop app OAuth client from Google Cloud Console and save it there, " +
+                    $"No OAuth client file at '{path}'. Download the JSON for a Desktop app OAuth client from Google Cloud Console and install it with '{AppInfo.Name} auth init', " +
                     $"or pass --client-secret (or set {AppInfo.ClientSecretEnvironmentVariable}).");
             }
 
@@ -42,7 +43,26 @@ public static class ClientSecretsLoader
 
         try
         {
-            using var document = JsonDocument.Parse(bytes);
+            return Parse(bytes, fileName);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    /// <summary>Parses the content of a Desktop app OAuth client file. The caller owns (and clears) <paramref name="content"/>.</summary>
+    /// <param name="fileName">The file name used in error messages.</param>
+    public static ClientSecrets Parse(byte[] content, string fileName)
+    {
+        if (content.LongLength > MaxBytes)
+        {
+            throw Invalid(fileName);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
             var root = document.RootElement;
             if (root.ValueKind == JsonValueKind.Object
                 && root.TryGetProperty("installed", out var installed)
@@ -69,10 +89,6 @@ public static class ClientSecretsLoader
         {
             throw Invalid(fileName);
         }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(bytes);
-        }
     }
 
     /// <summary>A recognizable but shortened client ID, for status output.</summary>
@@ -86,6 +102,6 @@ public static class ClientSecretsLoader
     private static string? GetString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static ClientSecretsException Invalid(string fileName) =>
+    internal static ClientSecretsException Invalid(string fileName) =>
         new($"'{fileName}' isn't a valid OAuth client file. Download the JSON for a Desktop app OAuth client from Google Cloud Console.");
 }

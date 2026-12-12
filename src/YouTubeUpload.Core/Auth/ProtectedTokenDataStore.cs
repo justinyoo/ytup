@@ -76,15 +76,26 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
 
     public Task ClearAsync()
     {
-        if (System.IO.Directory.Exists(Directory))
+        DeleteAll();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Deletes every stored token and returns how many there were.</summary>
+    public int DeleteAll()
+    {
+        if (!System.IO.Directory.Exists(Directory))
         {
-            foreach (var file in System.IO.Directory.EnumerateFiles(Directory, FilePrefix + "*" + FileExtension))
-            {
-                File.Delete(file);
-            }
+            return 0;
         }
 
-        return Task.CompletedTask;
+        var deleted = 0;
+        foreach (var file in System.IO.Directory.EnumerateFiles(Directory, FilePrefix + "*" + FileExtension))
+        {
+            File.Delete(file);
+            deleted++;
+        }
+
+        return deleted;
     }
 
     internal string PathFor<T>(string key)
