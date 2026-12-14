@@ -1,0 +1,319 @@
+using System.Security.Cryptography;
+using YouTubeUpload.Core.Security;
+
+namespace YouTubeUpload.Core.Auth;
+
+/// <summary>How installing an OAuth client file changes the installed one.</summary>
+public enum ClientSecretsChange
+{
+    /// <summary>No OAuth client file was installed.</summary>
+    Installed,
+
+    /// <summary>The same file is already installed.</summary>
+    Unchanged,
+
+    /// <summary>The same client with a new client secret. The sign-in keeps working, because it belongs to the client ID.</summary>
+    Updated,
+
+    /// <summary>A different client, or an installed file that can't be read. The local sign-in can't be used with the new client.</summary>
+    Replaced,
+}
+
+/// <summary>A downloaded OAuth client file, read once and validated. Disposing it clears the content from memory.</summary>
+public sealed class ClientSecretsSource : IDisposable
+{
+    private readonly byte[] content;
+
+    internal ClientSecretsSource(string path, byte[] content, string clientId, bool isInstalledFile)
+    {
+        Path = path;
+        this.content = content;
+        ClientId = clientId;
+        IsInstalledFile = isInstalledFile;
+    }
+
+    public string Path { get; }
+
+    public string ClientId { get; }
+
+    /// <summary>Whether this is the installed client_secret.json itself.</summary>
+    public bool IsInstalledFile { get; }
+
+    internal ReadOnlySpan<byte> Content => content;
+
+    public void Dispose() => CryptographicOperations.ZeroMemory(content);
+}
+
+public sealed record PermissionFix(string Path, UnixFileMode Before, UnixFileMode After);
+
+/// <summary>Permissions that were tightened, and problems that were reported instead of fixed.</summary>
+public sealed record PermissionReport(IReadOnlyList<PermissionFix> Fixed, IReadOnlyList<string> Warnings);
+
+public sealed record LoosePermission(string Path, UnixFileMode Mode);
+
+public sealed record ClientSecretsInstallResult(ClientSecretsChange Change, bool SignInRemoved, PermissionReport Permissions);
+
+/// <summary>
+/// Installs a downloaded Desktop app OAuth client file as the app folder's client_secret.json, readable only by the user, and
+/// tightens the permissions of an installed one. The file stays plain JSON: Google's client library reads it, and on Windows the
+/// user profile's ACL protects it.
+/// </summary>
+public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?> getEnvironmentVariable)
+{
+    /// <summary>Google names the download <c>client_secret_&lt;client ID&gt;.json</c>; browsers may add a suffix such as " (1)".</summary>
+    private const string DownloadPattern = "client_secret*.json";
+
+    // Everything ytup creates in the app folder, plus macOS Finder's metadata. A YTUP_HOME folder that holds anything else might be
+    // shared (such as the home folder), so its permissions are left alone.
+    private static readonly HashSet<string> OwnEntries = new(StringComparer.Ordinal) { "client_secret.json", "tokens", "state", ".DS_Store" };
+
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static string AccessHint => OperatingSystem.IsMacOS()
+        ? " If macOS blocked access, allow your terminal app in System Settings > Privacy & Security > Files and Folders."
+        : string.Empty;
+
+    public string InstalledPath => paths.DefaultClientSecretPath;
+
+    public bool IsInstalled => File.Exists(InstalledPath);
+
+    public bool IsInstalledPath(string path) => string.Equals(Path.GetFullPath(path), InstalledPath, PathComparison);
+
+    /// <summary>Downloaded OAuth client files in <paramref name="downloadsDirectory"/>, newest first.</summary>
+    /// <exception cref="ClientSecretsException">The folder can't be read.</exception>
+    public static IReadOnlyList<FileInfo> FindDownloads(string? downloadsDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(downloadsDirectory) || !Directory.Exists(downloadsDirectory))
+        {
+            return [];
+        }
+
+        try
+        {
+            return [.. new DirectoryInfo(downloadsDirectory)
+                .EnumerateFiles(DownloadPattern, SearchOption.TopDirectoryOnly)
+                .OrderByDescending(file => file.LastWriteTimeUtc)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ClientSecretsException($"Can't read {downloadsDirectory}.{AccessHint}");
+        }
+    }
+
+    /// <summary>Reads and validates a downloaded OAuth client file. Errors never include the file's content.</summary>
+    /// <exception cref="ClientSecretsException">The file is missing, unreadable, in the app folder, or not a Desktop app client.</exception>
+    public ClientSecretsSource ReadSource(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var fileName = Path.GetFileName(fullPath);
+        if (!string.Equals(Path.GetExtension(fullPath), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ClientSecretsException($"'{fileName}' isn't a JSON file. Pass the client_secret_….json file you downloaded from Google Cloud Console.");
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            throw new ClientSecretsException($"No file at '{fullPath}'.");
+        }
+
+        // Decided on the files themselves, so symbolic links and other spellings of the same path are recognized.
+        var identity = FileIdentity.TryFromPath(fullPath);
+        var isInstalledFile = identity is not null && FileIdentity.TryFromPath(InstalledPath) is { } installed && identity.IsSameFileAs(installed);
+        if (!isInstalledFile && identity is not null && FileIdentity.TryGetDirectoryFinalPath(paths.Root) is { } root && identity.IsUnder(root))
+        {
+            throw new ClientSecretsException($"'{fullPath}' is in the settings folder. Pass the file you downloaded from Google Cloud Console.");
+        }
+
+        byte[] content;
+        try
+        {
+            if (new FileInfo(fullPath).Length > ClientSecretsLoader.MaxBytes)
+            {
+                throw ClientSecretsLoader.Invalid(fileName);
+            }
+
+            content = File.ReadAllBytes(fullPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ClientSecretsException($"Can't read '{fullPath}'.{AccessHint}");
+        }
+
+        try
+        {
+            var secrets = ClientSecretsLoader.Parse(content, fileName);
+            return new ClientSecretsSource(fullPath, content, secrets.ClientId, isInstalledFile);
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(content);
+            throw;
+        }
+    }
+
+    /// <summary>How installing <paramref name="source"/> would change the installed file.</summary>
+    /// <param name="previousClientId">The installed client's ID when it differs from the source's, otherwise <see langword="null"/>.</param>
+    public ClientSecretsChange Compare(ClientSecretsSource source, out string? previousClientId)
+    {
+        previousClientId = null;
+        if (source.IsInstalledFile)
+        {
+            return ClientSecretsChange.Unchanged;
+        }
+
+        byte[] installed;
+        try
+        {
+            var info = new FileInfo(InstalledPath);
+            if (!info.Exists)
+            {
+                return ClientSecretsChange.Installed;
+            }
+
+            if (info.Length > ClientSecretsLoader.MaxBytes)
+            {
+                return ClientSecretsChange.Replaced;
+            }
+
+            installed = File.ReadAllBytes(InstalledPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ClientSecretsChange.Replaced;
+        }
+
+        try
+        {
+            if (installed.AsSpan().SequenceEqual(source.Content))
+            {
+                return ClientSecretsChange.Unchanged;
+            }
+
+            string installedClientId;
+            try
+            {
+                installedClientId = ClientSecretsLoader.Parse(installed, Path.GetFileName(InstalledPath)).ClientId;
+            }
+            catch (ClientSecretsException)
+            {
+                return ClientSecretsChange.Replaced;
+            }
+
+            if (string.Equals(installedClientId, source.ClientId, StringComparison.Ordinal))
+            {
+                return ClientSecretsChange.Updated;
+            }
+
+            previousClientId = installedClientId;
+            return ClientSecretsChange.Replaced;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(installed);
+        }
+    }
+
+    /// <summary>
+    /// Installs <paramref name="source"/> as client_secret.json and tightens the permissions. Replacing the client also deletes the
+    /// local sign-in, which the new client can't refresh.
+    /// </summary>
+    public ClientSecretsInstallResult Install(ClientSecretsSource source, ClientSecretsChange change)
+    {
+        if (change != ClientSecretsChange.Unchanged)
+        {
+            if (!Directory.Exists(paths.Root))
+            {
+                AppPaths.EnsurePrivateDirectory(paths.Root);
+            }
+
+            PrivateFile.WriteAtomic(InstalledPath, source.Content);
+        }
+
+        var signInRemoved = change == ClientSecretsChange.Replaced && new ProtectedTokenDataStore(paths.TokensDirectory).DeleteAll() > 0;
+        return new ClientSecretsInstallResult(change, signInRemoved, FixPermissions());
+    }
+
+    /// <summary>
+    /// Removes group and other access from client_secret.json and the app folder on macOS and Linux. The default folder
+    /// (<c>~/.ytup</c>) is always tightened; a <c>YTUP_HOME</c> folder only when it holds nothing but ytup's files, since it might be
+    /// shared. Otherwise a warning says how to fix it.
+    /// </summary>
+    public PermissionReport FixPermissions()
+    {
+        var fixes = new List<PermissionFix>();
+        var warnings = new List<string>();
+
+        if (PrivateFile.GetLooseMode(paths.Root) is { } rootMode)
+        {
+            if (string.IsNullOrWhiteSpace(getEnvironmentVariable(AppInfo.HomeEnvironmentVariable)) || HoldsOnlyOwnEntries())
+            {
+                Tighten(paths.Root, fixes);
+            }
+            else
+            {
+                warnings.Add(
+                    $"Other users can access {paths.Root} ({PrivateFile.FormatMode(rootMode)}). It was left as is because it also holds files that " +
+                    $"aren't {AppInfo.Name}'s, and {AppInfo.HomeEnvironmentVariable} might point to a shared folder. If the folder is only for {AppInfo.Name}, run 'chmod 700 {paths.Root}'.");
+            }
+        }
+
+        Tighten(InstalledPath, fixes);
+        return new PermissionReport(fixes, warnings);
+    }
+
+    /// <summary>
+    /// Group or other access to <paramref name="clientSecretPath"/>, and to the app folder when the file is the installed one.
+    /// Always empty on Windows.
+    /// </summary>
+    public IReadOnlyList<LoosePermission> FindLoosePermissions(string clientSecretPath)
+    {
+        var loose = new List<LoosePermission>();
+        if (IsInstalledPath(clientSecretPath) && PrivateFile.GetLooseMode(paths.Root) is { } rootMode)
+        {
+            loose.Add(new LoosePermission(paths.Root, rootMode));
+        }
+
+        if (PrivateFile.GetLooseMode(clientSecretPath) is { } fileMode)
+        {
+            loose.Add(new LoosePermission(Path.GetFullPath(clientSecretPath), fileMode));
+        }
+
+        return loose;
+    }
+
+    public static bool TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static void Tighten(string path, List<PermissionFix> fixes)
+    {
+        if (PrivateFile.RemoveGroupAndOtherAccess(path) is { } change)
+        {
+            fixes.Add(new PermissionFix(path, change.Before, change.After));
+        }
+    }
+
+    private bool HoldsOnlyOwnEntries()
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(paths.Root)
+                .Select(entry => Path.GetFileName(entry))
+                .All(name => OwnEntries.Contains(name) || (name.StartsWith(".client_secret.json.", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}

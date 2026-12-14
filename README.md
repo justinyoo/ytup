@@ -59,14 +59,15 @@ Where this README shows `ytup`, use the form you chose. All of them share the se
 
 | Command | What it does |
 |---|---|
+| `ytup auth init [file]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json`, readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. |
 | `ytup auth login` | Signs in with Google in your browser. Asks only for `youtube.upload` unless you add `--force-ssl`. `--force` signs in again, and `--timeout <seconds>` changes the 5-minute wait. |
-| `ytup auth status` | Shows the client secret file, whether you're signed in, and the granted permissions. Token values are never shown. |
+| `ytup auth status` | Shows the client secret file (with a warning if other users can read it), whether you're signed in, and the granted permissions. Token values are never shown. |
 | `ytup auth logout` | Revokes access at Google and deletes the local token. `--no-revoke` only deletes the local token. |
 | `ytup upload [--video <file>] [options]` | Validates, shows a summary, uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [Usage](#usage). |
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file. |
 
-Every command takes `--help` and `--verbose`, and `ytup --version` prints the version. The `auth` commands, `upload`, and `validate` also take `--client-secret <path>`.
+Every command takes `--help` and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>`. Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
 
 ## Google Cloud setup
 
@@ -87,22 +88,17 @@ You need your own OAuth client. It takes a few minutes, once.
 5. On the [Clients](https://console.cloud.google.com/auth/clients) page, select **Create client**, choose **Desktop app** as the application type, enter a name, and select **Create**.
 
    **Select Download JSON in the dialog that opens.** Google shows a client secret only when it's created, so you can't download the file later. If you close the dialog first, delete the client and create a new one.
-6. Save the file as `client_secret.json` in `.ytup` in your home directory. The path is `~/.ytup/client_secret.json` on every platform, which is `%USERPROFILE%\.ytup\client_secret.json` on Windows. These commands move the most recent `client_secret_*.json` from your Downloads folder:
-
-   ```powershell
-   # Windows (PowerShell)
-   New-Item -ItemType Directory -Force "$HOME\.ytup" | Out-Null
-   Get-ChildItem "$HOME\Downloads\client_secret_*.json" | Sort-Object LastWriteTime | Select-Object -Last 1 |
-       Move-Item -Destination "$HOME\.ytup\client_secret.json"
-   ```
+6. Install the file:
 
    ```bash
-   # macOS and Linux
-   mkdir -p ~/.ytup && chmod 700 ~/.ytup
-   mv "$(ls -t ~/Downloads/client_secret_*.json | head -n 1)" ~/.ytup/client_secret.json
+   ytup auth init
    ```
 
-   To keep the file somewhere else, pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole settings folder, set `YTUP_HOME` to an absolute path.
+   `ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It checks that the file belongs to a Desktop app client, saves it as `client_secret.json` in `.ytup` in your home directory, and deletes the download. The path is `~/.ytup/client_secret.json` on every platform, which is `%USERPROFILE%\.ytup\client_secret.json` on Windows. On macOS and Linux, only you can read the file and the folder (`0600` and `0700`).
+
+   - To install a specific file, pass it: `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download.
+   - If you saved the file yourself, run `ytup auth init` without a file to make it readable only by you. `ytup auth status` warns when other users can read it.
+   - To keep the file somewhere else, pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole settings folder, set `YTUP_HOME` to an absolute path.
 7. Sign in:
 
    ```bash
@@ -113,7 +109,7 @@ You need your own OAuth client. It takes a few minutes, once.
    - By default, `ytup` asks for one permission, **Manage your YouTube videos** (`youtube.upload`), which covers uploading videos and setting thumbnails. Captions, playlists, and publishing or scheduling also need **See, edit, and permanently delete your YouTube videos, ratings, comments and captions** (`youtube.force-ssl`). `ytup` asks for it the first time an upload needs it, or you can grant it now with `ytup auth login --force-ssl`. If the consent screen shows checkboxes, leave them selected.
    - Check the result with `ytup auth status`: **OAuth client** shows `Desktop app client`, and **Signed in** shows `yes`.
 
-To use `ytup` on another computer, copy only `client_secret.json` into `~/.ytup` there and run `ytup auth login`. Don't copy the `tokens` folder: each computer should have its own sign-in, and on Windows the tokens can only be decrypted by your account on the computer that created them.
+To use `ytup` on another computer, copy only `client_secret.json` there, install it with `ytup auth init <file>`, and run `ytup auth login`. Don't copy the `tokens` folder: each computer should have its own sign-in, and on Windows the tokens can only be decrypted by your account on the computer that created them.
 
 ## Usage
 
@@ -123,13 +119,13 @@ To use `ytup` on another computer, copy only `client_secret.json` into `~/.ytup`
 ytup upload
 ```
 
-With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video keynote.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
+With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video demo.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
 
 ### Options
 
 ```bash
-ytup upload --video keynote.mp4 \
-  --title ".NET Conf 2026 Seoul 키노트" \
+ytup upload --video demo.mp4 \
+  --title ".NET으로 AI 앱 만들기" \
   --description-file description.md \
   --tags dotnet ai \
   --thumbnail thumb.png \
@@ -152,7 +148,7 @@ ytup upload --video keynote.mp4 \
 ```json
 {
   "$schema": "./ytup.schema.json",
-  "title": ".NET Conf 2026 Seoul 키노트",
+  "title": ".NET으로 AI 앱 만들기",
   "descriptionFile": "description.md",
   "tags": ["dotnet", "ai"],
   "category": "Science & Technology",
@@ -169,7 +165,7 @@ ytup upload --video keynote.mp4 \
 ```bash
 ytup schema --output ytup.schema.json   # once, next to your metadata files
 ytup validate video.json                # optional: check without uploading
-ytup upload --video keynote.mp4 --meta video.json
+ytup upload --video demo.mp4 --meta video.json
 ```
 
 - Replace placeholders such as `PL...` with your own values.
@@ -178,12 +174,12 @@ ytup upload --video keynote.mp4 --meta video.json
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
 - Options override the file field by field. `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
 
-A complete example is in [samples/video.json](samples/video.json): `ytup upload --video <your-video> --meta samples/video.json --dry-run`.
+A complete example, including a 10-second test video, is in [samples/](samples/): `ytup upload --meta samples/video.json --dry-run`. Add `--video <your-video>` to try the same metadata with your own video.
 
 ### Scripts and automation
 
 ```bash
-ytup upload --video keynote.mp4 --meta video.json --no-input --yes
+ytup upload --video demo.mp4 --meta video.json --no-input --yes
 ```
 
 `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.
@@ -209,6 +205,7 @@ The title, description, and tags are set by the upload step. Changing them after
 - **OAuth**: Desktop app client, PKCE (S256), redirect to `http://127.0.0.1:<random port>/authorize/` only, a random `state` that is checked on the callback, and a 5-minute sign-in timeout (`ytup auth login --timeout`).
 - **Least privilege**: only `youtube.upload` by default; `youtube.force-ssl` only when a run needs captions, a playlist, or publishing, and `ytup` tells you before the browser opens. It never asks for the broader `youtube` or `youtubepartner` scopes.
 - **Token storage**: tokens and upload progress live in the settings folder (`~/.ytup`), encrypted with DPAPI for your Windows user, or readable only by you (`0600`) elsewhere. Nothing is written to the current directory.
+- **Client secret file**: on macOS and Linux, `ytup auth init` saves `client_secret.json` readable only by you (`0600` in a `0700` folder), and `ytup auth status` warns when other users can read it. On Windows, the settings folder inherits your user profile's permissions.
 - **No secrets in output**: tokens, authorization codes, and client secrets are never printed, even with `--verbose`.
 - **Input files**: each input type has an extension allowlist, and `ytup` refuses its own client secret, token, and state files no matter how the path is spelled (trailing dots or spaces, 8.3 short names, symbolic links, junctions, or hard links on Windows).
 
