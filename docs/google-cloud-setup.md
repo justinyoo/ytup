@@ -15,9 +15,10 @@
    - Agree to the Google API Services User Data Policy, then select **Create**.
 
    You don't need to add scopes on the **Data access** page. `ytup` requests only what it needs when you sign in.
-4. On the [Audience](https://console.cloud.google.com/auth/audience) page, keep the publishing status at **Testing**, and don't select **Publish app**. Under **Test users**, select **Add users** and add the Google account that owns your channel. Only test users can sign in while the app is in Testing.
+4. On the [Audience](https://console.cloud.google.com/auth/audience) page, keep the publishing status at **Testing**, and don't select **Publish app**. Under **Test users**, select **Add users** and add the Google account that owns your channel.
 
-   While the app is in Testing, Google expires refresh tokens after **7 days**. When that happens, `ytup` tells you to run `ytup auth login` again.
+   - **Why stay in Testing**: Only listed test users can sign in, and you avoid Google's OAuth app verification process for sensitive YouTube scopes (`youtube.upload`, `youtube.force-ssl`).
+   - **Trade-off**: While an External app is in Testing, Google expires refresh tokens after **7 days**, and `ytup` tells you to run `ytup auth login` again. To avoid 7-day expiry, use an **Internal** audience (Google Workspace accounts only), or select **Publish app** without verification (under 100 users) — refresh tokens then stop expiring every 7 days, but any Google account with your client file can attempt sign-in and the unverified-app warning still appears.
 5. On the [Clients](https://console.cloud.google.com/auth/clients) page, select **Create client**, choose **Desktop app** as the application type, enter a name, and select **Create**.
 
    **Select Download JSON in the dialog that opens.** Google shows a client secret only when it's created, so you can't download the file later. If you close the dialog first, delete the client and create a new one.
