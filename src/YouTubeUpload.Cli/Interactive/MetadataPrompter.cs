@@ -183,11 +183,11 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
     {
         var offset = TimeZoneInfo.Local.GetUtcOffset(environment.TimeProvider.GetUtcNow());
         var answer = await Console.PromptAsync(
-            new TextPrompt<string>($"Publish at (local time is UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}), for example 2026-12-01 09:00:")
+            new TextPrompt<string>($"Publish at (local time is UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}), for example 2028-01-15 09:00:")
             {
                 Validator = value => UploadOptionParser.TryParseDateTime(value, out var at) && at > environment.TimeProvider.GetUtcNow()
                     ? ValidationResult.Success()
-                    : ValidationResult.Error("[red]Enter a future date and time, such as 2026-12-01 09:00 or 2026-12-01T09:00:00+09:00.[/]"),
+                    : ValidationResult.Error("[red]Enter a future date and time, such as 2028-01-15 09:00 or 2028-01-15T09:00:00+09:00.[/]"),
             },
             cancellationToken).ConfigureAwait(false);
 
