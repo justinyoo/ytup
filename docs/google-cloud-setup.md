@@ -1,0 +1,64 @@
+# Google Cloud setup
+
+`ytup` uploads to your YouTube channel through your own Google OAuth client. It takes a few minutes, once.
+
+*Google Cloud console steps last checked: December 14, 2026.*
+
+## Create and install an OAuth client
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project or pick one. You don't need billing.
+2. Open the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) page, check that your project is selected at the top, and select **Enable**.
+3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview), the OAuth consent screen, select **Get started**, and create the app:
+   - **App information**: an app name such as `ytup`, and your email as the user support email.
+   - **Audience**: **External**.
+   - **Contact information**: your email.
+   - Agree to the Google API Services User Data Policy, then select **Create**.
+
+   You don't need to add scopes on the **Data access** page. `ytup` requests only what it needs when you sign in.
+4. On the [Audience](https://console.cloud.google.com/auth/audience) page, keep the publishing status at **Testing**, and don't select **Publish app**. Under **Test users**, select **Add users** and add the Google account that owns your channel. Only test users can sign in while the app is in Testing.
+
+   While the app is in Testing, Google expires refresh tokens after **7 days**. When that happens, `ytup` tells you to run `ytup auth login` again.
+5. On the [Clients](https://console.cloud.google.com/auth/clients) page, select **Create client**, choose **Desktop app** as the application type, enter a name, and select **Create**.
+
+   **Select Download JSON in the dialog that opens.** Google shows a client secret only when it's created, so you can't download the file later. If you close the dialog first, delete the client and create a new one.
+6. Install the file:
+
+   ```bash
+   ytup auth init
+   ```
+
+   `ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It checks that the file belongs to a Desktop app client, saves it as `client_secret.json` in `.ytup` in your home directory, and deletes the download. The path is `~/.ytup/client_secret.json` on every platform, which is `%USERPROFILE%\.ytup\client_secret.json` on Windows. On macOS and Linux, only you can read the file and the folder (`0600` and `0700`).
+
+   - To install a specific file, pass it: `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download.
+   - If you saved the file yourself, run `ytup auth init` without a file to make it readable only by you. `ytup auth status` warns when other users can read it.
+   - To keep the file somewhere else, pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole settings folder, set `YTUP_HOME` to an absolute path.
+   - Replacing an installed client with a different client ID asks for confirmation (or pass `--force`) and deletes the local sign-in, which the new client can't refresh. Updating the secret for the same client ID keeps your sign-in.
+7. Sign in:
+
+   ```bash
+   ytup auth login
+   ```
+
+   - Your browser opens Google's sign-in (if no browser opens, `ytup` prints the URL so you can open it yourself). Google warns that it hasn't verified the app. That's expected for your own app in Testing, so select **Continue**.
+   - By default, `ytup` asks for one permission, **Manage your YouTube videos** (`youtube.upload`), which covers uploading videos and setting thumbnails. Captions, playlists, and publishing or scheduling also need **See, edit, and permanently delete your YouTube videos, ratings, comments and captions** (`youtube.force-ssl`). `ytup` asks for it the first time an upload needs it, or you can grant it now with `ytup auth login --force-ssl`. If the consent screen shows checkboxes, leave them selected.
+   - Check the result with `ytup auth status`: **OAuth client** shows `Desktop app client`, and **Signed in** shows `yes`.
+
+## Using ytup on another computer
+
+Copy only `client_secret.json` to the other computer, install it with `ytup auth init <file>`, and run `ytup auth login`. Don't copy the `tokens` folder: each computer should have its own sign-in, and on Windows the tokens can only be decrypted by your account on the computer that created them.
+
+## Troubleshooting
+
+- **Access blocked during sign-in (account isn't a test user)**: While the OAuth app is in **Testing**, only listed test users can sign in. Open the [Audience](https://console.cloud.google.com/auth/audience) page, add the Google account that owns your channel under **Test users**, and run `ytup auth login` again.
+- **Sign-in expired after 7 days (`invalid_grant`)**: While the app is in **Testing**, Google expires refresh tokens after 7 days. Run `ytup auth login` to sign in again, or `ytup auth login --force-ssl` if you also want `youtube.force-ssl` granted upfront.
+- **"Google hasn't verified this app" warning**: Expected for your own app in **Testing**. Select **Continue** to proceed with sign-in.
+- **Missing permission after sign-in**: Google's consent screen lets you untick individual permissions. If `ytup` reports that a permission wasn't granted, sign in again (`ytup auth login` or `ytup auth login --force-ssl`) and leave the requested checkboxes selected.
+- **Web application client rejected**: `ytup` requires a **Desktop app** client and rejects **Web application** files. On the [Clients](https://console.cloud.google.com/auth/clients) page, create a **Desktop app** client and install its JSON with `ytup auth init <file>`.
+- **Closed the client dialog before clicking Download JSON**: Google shows a client secret only once. Delete the client on the [Clients](https://console.cloud.google.com/auth/clients) page, create a new **Desktop app** client, and select **Download JSON** in the dialog that opens.
+- **Warning that other users can read `client_secret.json` (macOS and Linux)**: Run `ytup auth init` without arguments to fix the permissions on the installed file and `~/.ytup`, or run `chmod 600 <path>` if you keep the file elsewhere via `--client-secret` or `YTUP_CLIENT_SECRET`.
+
+## Revoking access
+
+- `ytup auth logout` revokes the grant at Google and deletes the local token (`--no-revoke` only deletes the local token).
+- You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
+- To remove everything, delete the settings folder, `~/.ytup` (`%USERPROFILE%\.ytup` on Windows).

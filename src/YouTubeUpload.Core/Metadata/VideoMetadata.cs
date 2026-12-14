@@ -88,7 +88,7 @@ public sealed record PublishMetadata
     [Description("Final privacy: private (default, keeps the video private), unlisted, or public.")]
     public PrivacyStatus? Privacy { get; init; }
 
-    [Description("Schedule the video to become public at this future date and time (ISO 8601 with an offset, for example 2026-12-01T09:00:00+09:00). Privacy must be public or unset.")]
+    [Description("Schedule the video to become public at this future date and time (ISO 8601 with an offset, for example 2028-01-15T09:00:00+09:00). Privacy must be public or unset.")]
     public DateTimeOffset? At { get; init; }
 }
 

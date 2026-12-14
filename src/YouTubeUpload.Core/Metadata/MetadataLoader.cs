@@ -91,7 +91,7 @@ public static partial class MetadataLoader
 
     private static string FriendlyTypeName(string typeName) => typeName switch
     {
-        _ when typeName.Contains("DateTimeOffset", StringComparison.Ordinal) => "a date and time (ISO 8601, for example 2026-12-01T09:00:00+09:00)",
+        _ when typeName.Contains("DateTimeOffset", StringComparison.Ordinal) => "a date and time (ISO 8601, for example 2028-01-15T09:00:00+09:00)",
         _ when typeName.Contains("Boolean", StringComparison.Ordinal) => "true or false",
         _ when typeName.Contains("PrivacyStatus", StringComparison.Ordinal) => "one of private, unlisted, public",
         _ when typeName.Contains("VideoLicense", StringComparison.Ordinal) => "one of youtube, creativeCommon",

@@ -22,17 +22,7 @@ Out of scope for the MVP: an `update` command for existing videos, localizations
 
 ## Commands
 
-Each command runs as `ytup <command>`, for example `ytup auth login`.
-
-| Command | Purpose |
-|---|---|
-| `auth init [file] [--keep] [--force] [--no-input]` | Install a downloaded Desktop app OAuth client file as the app folder's `client_secret.json`, readable only by the user, then delete the download. Without a file, offer the newest `client_secret*.json` in the Downloads folder, or fix the permissions of an installed client. |
-| `auth login [--force-ssl] [--force] [--timeout <seconds>]` | Sign in with Google in the browser. Requests only `youtube.upload` unless `--force-ssl` is given. |
-| `auth status` | Show the client secret location, whether you're signed in, and the granted scopes. Warns when other users can access the client secret file. Never prints token values. |
-| `auth logout [--no-revoke]` | Revoke the grant at Google (best effort) and delete the local token. |
-| `upload [options]` | Validate, confirm, upload, and publish. |
-| `validate <meta.json>` | Check a metadata file against the schema and YouTube's limits. Exit code 0 means no errors. |
-| `schema [--output <file>]` | Print (or write) the JSON Schema for metadata files. |
+Each command runs as `ytup <command>`, for example `ytup auth login`. See [Usage](usage.md#commands) for the full command list.
 
 `auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it always installs into the app folder. Every command accepts `--verbose`.
 
@@ -53,40 +43,13 @@ In `upload`, the main options are the video and the metadata file, then the fiel
 
 ### `upload` options
 
-| Option | JSON field | Notes |
-|---|---|---|
-| `--video, -v <file>` | `video` | Optional on the command line; can come from JSON or a prompt. It's an option rather than a positional argument, so every value has a name that matches its JSON field, and a value given to `--tags` or `--caption` is never taken for the video. |
-| `--meta, -m <file>` | | JSON metadata file. |
-| `--title, -t` | `title` | |
-| `--description, -d` | `description` | |
-| `--description-file` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description. |
-| `--tags` | `tags` | Separated by commas or spaces; repeatable. |
-| `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
-| `--language` | `language` | BCP-47 code. Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
-| `--thumbnail` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). |
-| `--caption <lang>=<file>` | `captions[]` | Several at once (`ko=ko.srt en=en.vtt`) or repeated. Overrides JSON captions with the same language. |
-| `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
-| `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. |
-| `--publish-at` | `publish.at` | ISO 8601 date and time, for example `2026-12-01T09:00:00+09:00`. Schedules a public release. |
-| `--made-for-kids <bool>` | `selfDeclaredMadeForKids` | Not sent unless set. |
-| `--synthetic-media <bool>` | `containsSyntheticMedia` | AI disclosure. Not sent unless set. |
-| `--embeddable <bool>` | `embeddable` | Not sent unless set. |
-| `--public-stats-viewable <bool>` | `publicStatsViewable` | Not sent unless set. |
-| `--license` | `license` | `youtube` or `creativeCommon`. Not sent unless set. |
-| `--no-input` | | Never prompt. Missing required values are errors. |
-| `--yes, -y` | | Skip the confirmation prompt. |
-| `--dry-run` | | Validate and print the plan without signing in or uploading. |
-| `--restart` | | Ignore saved progress for this video file and start a new upload. |
+See [Usage](usage.md#upload-options) for the full option table and JSON field mapping.
+
+`--video` (`-v`) is an option rather than a positional argument so every value has a name that matches its JSON field, and a value given to `--tags` or `--caption` is never taken for the video.
 
 ### Exit codes
 
-| Code | Meaning |
-|---|---|
-| 0 | Success (including `--dry-run` and "nothing left to do"). |
-| 1 | The upload or an API call failed, or you declined the confirmation. |
-| 2 | Invalid input: bad metadata, a missing required value without prompts, or a missing `--yes` without prompts. |
-| 3 | Authentication is required or failed. |
-| 130 | Cancelled with Ctrl+C. Saved progress lets you resume. |
+See [Usage](usage.md#exit-codes) for the exit code table.
 
 ### Cancellation
 
@@ -108,7 +71,7 @@ Example:
   "thumbnail": "thumb.png",
   "captions": [{ "lang": "ko", "file": "ko.srt" }],
   "selfDeclaredMadeForKids": false,
-  "publish": { "privacy": "public", "at": "2026-12-01T09:00:00+09:00" }
+  "publish": { "privacy": "public", "at": "2028-01-15T09:00:00+09:00" }
 }
 ```
 
@@ -183,7 +146,7 @@ Any failure stops the run before the publish step, so the video stays private.
 
 ### Status fields
 
-`videos.update` replaces the whole `status` part, and unspecified mutable fields would reset. The publish step therefore copies every mutable status field (`embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`) from the current status returned by `videos.list`, overriding only what you specified. On `videos.insert`, only fields you specified are sent; unset booleans stay absent instead of becoming `false`. `madeForKids` is read-only and never sent. `publishAt` is sent as RFC 3339 in UTC (`2026-12-01T00:00:00Z`), because the client library would otherwise format the offset as `+09`.
+`videos.update` replaces the whole `status` part, and unspecified mutable fields would reset. The publish step therefore copies every mutable status field (`embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`) from the current status returned by `videos.list`, overriding only what you specified. On `videos.insert`, only fields you specified are sent; unset booleans stay absent instead of becoming `false`. `madeForKids` is read-only and never sent. `publishAt` is sent as RFC 3339 in UTC (`2028-01-15T00:00:00Z`), because the client library would otherwise format the offset as `+09`.
 
 ### Resume
 

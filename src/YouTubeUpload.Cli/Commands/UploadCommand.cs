@@ -254,7 +254,7 @@ internal static class UploadCommand
 
         public Option<string?> PublishAt { get; } = new("--publish-at")
         {
-            Description = "Schedule a public release at this future time, such as 2026-12-01T09:00:00+09:00 (local time if no offset).",
+            Description = "Schedule a public release at this future time, such as 2028-01-15T09:00:00+09:00 (local time if no offset).",
             HelpName = "datetime",
         };
 
@@ -344,7 +344,7 @@ internal static class UploadCommand
                 }
                 else
                 {
-                    issues.Add(ValidationIssue.Error("--publish-at", $"'{publishAtText}' isn't a date and time such as 2026-12-01T09:00:00+09:00."));
+                    issues.Add(ValidationIssue.Error("--publish-at", $"'{publishAtText}' isn't a date and time such as 2028-01-15T09:00:00+09:00."));
                 }
             }
 
