@@ -4,7 +4,16 @@ Complete command and metadata reference for `ytup`. For initial OAuth setup and 
 
 ## Running without installing
 
-From the repository root, run `ytup` through the SDK. Everything after `--` goes to `ytup`:
+With the .NET 10 SDK or later (and the .NET 11 runtime or later), run `ytup` directly from nuget.org with `dnx`:
+
+```bash
+dnx ytup auth status
+dnx ytup -- --help
+```
+
+Put `--` before flags such as `--help` so they go to `ytup` rather than `dnx`.
+
+From a local clone of the repository, you can also run `ytup` through the SDK. Everything after `--` goes to `ytup`:
 
 ```bash
 dotnet run --project src/YouTubeUpload.Cli -- auth status
