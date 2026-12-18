@@ -1,5 +1,5 @@
 {
-  "$schema": "../schemas/ytup.schema.json",
+  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
   "video": "video.mp4",
   "title": "ytup sample video",
   "descriptionFile": "description.md",

@@ -63,7 +63,7 @@ With no metadata, `ytup` asks for the video file, title, description, tags, thum
 
 ```bash
 ytup upload --video demo.mp4 \
-  --title ".NET으로 AI 앱 만들기" \
+  --title "Building AI apps with .NET" \
   --description-file description.md \
   --tags dotnet ai \
   --thumbnail thumb.png \
@@ -113,12 +113,12 @@ ytup upload --video demo.mp4 \
 
 ```json
 {
-  "$schema": "./ytup.schema.json",
-  "title": ".NET으로 AI 앱 만들기",
+  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
+  "title": "Building AI apps with .NET",
   "descriptionFile": "description.md",
   "tags": ["dotnet", "ai"],
   "category": "Science & Technology",
-  "language": "ko",
+  "language": "en",
   "thumbnail": "thumb.png",
   "captions": [{ "lang": "ko", "file": "ko.srt" }],
   "playlist": "PL...",
@@ -129,11 +129,11 @@ ytup upload --video demo.mp4 \
 ```
 
 ```bash
-ytup schema --output ytup.schema.json   # once, next to your metadata files
 ytup validate video.json                # optional: check without uploading
 ytup upload --video demo.mp4 --meta video.json
 ```
 
+- For offline editing or to match your exact installed version, generate a local copy with `ytup schema --output ytup.schema.json` and point `"$schema"` to `"./ytup.schema.json"`.
 - Replace placeholders such as `PL...` with your own values.
 - Relative paths in the JSON file resolve against the JSON file's folder (relative paths on the command line and in prompts resolve against the current directory). The video can also go in the file as `"video"`.
 - Unknown properties are errors, so typos don't go unnoticed. Comments and trailing commas are allowed.

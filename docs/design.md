@@ -65,8 +65,8 @@ Example:
 
 ```json
 {
-  "$schema": "./ytup.schema.json",
-  "title": ".NET으로 AI 앱 만들기",
+  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
+  "title": "Building AI apps with .NET",
   "tags": ["dotnet", "ai"],
   "thumbnail": "thumb.png",
   "captions": [{ "lang": "ko", "file": "ko.srt" }],
