@@ -67,7 +67,7 @@ ytup upload --video demo.mp4 \
   --description-file description.md \
   --tags dotnet ai \
   --thumbnail thumb.png \
-  --caption ko=ko.srt en=en.vtt \
+  --caption en=en.srt ko=ko.vtt \
   --playlist "https://www.youtube.com/playlist?list=PL..." \
   --made-for-kids false \
   --publish-at 2028-01-15T09:00:00+09:00
@@ -94,7 +94,7 @@ ytup upload --video demo.mp4 \
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
 | `--thumbnail <file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
-| `--caption <lang>=<file>` | `captions[]` | Several at once (`ko=ko.srt en=en.vtt`) or repeated. Replaces the metadata file's track for the same language. |
+| `--caption <lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
 | `--publish-at <datetime>` | `publish.at` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
@@ -120,7 +120,7 @@ ytup upload --video demo.mp4 \
   "category": "Science & Technology",
   "language": "en",
   "thumbnail": "thumb.png",
-  "captions": [{ "lang": "ko", "file": "ko.srt" }],
+  "captions": [{ "lang": "en", "file": "en.srt" }],
   "playlist": "PL...",
   "selfDeclaredMadeForKids": false,
   "containsSyntheticMedia": false,

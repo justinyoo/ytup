@@ -3,7 +3,7 @@
 `ytup` is a .NET 11 command-line tool that uploads a video to YouTube and publishes it, without clicking through YouTube Studio. You can drive it three ways:
 
 - **Interactive**: run it in a terminal and answer prompts (title, description in your editor, tags, thumbnail, captions, privacy or schedule).
-- **Options**: pass everything on the command line (`--title`, `--tags`, `--caption ko=ko.srt`, and so on).
+- **Options**: pass everything on the command line (`--title`, `--tags`, `--caption en=en.srt`, and so on).
 - **JSON metadata**: describe the upload in a JSON file (`--meta video.json`) that VS Code completes and validates through a JSON Schema.
 
 This document records the approved MVP design and the decisions made while building it.
@@ -69,7 +69,7 @@ Example:
   "title": "Building AI apps with .NET",
   "tags": ["dotnet", "ai"],
   "thumbnail": "thumb.png",
-  "captions": [{ "lang": "ko", "file": "ko.srt" }],
+  "captions": [{ "lang": "en", "file": "en.srt" }],
   "selfDeclaredMadeForKids": false,
   "publish": { "privacy": "public", "at": "2028-01-15T09:00:00+09:00" }
 }
