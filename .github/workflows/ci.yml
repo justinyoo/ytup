@@ -31,6 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -58,6 +59,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -73,13 +75,13 @@ jobs:
           dotnet pack "$project" --no-restore --configuration Release --output "$GITHUB_WORKSPACE/artifacts/packages"
           {
             echo "TOOL_PACKAGE=$(dotnet msbuild "$project" -getProperty:PackageId)"
-            echo "TOOL_VERSION=$(dotnet msbuild "$project" -getProperty:Version)"
+            echo "TOOL_VERSION=$(dotnet msbuild "$project" -target:MinVer -getProperty:PackageVersion)"
             echo "TOOL_COMMAND=$(dotnet msbuild "$project" -getProperty:ToolCommandName)"
             echo "SCHEMA_FILE=$(dotnet msbuild "$project" -getProperty:AppName).schema.json"
           } >> "$GITHUB_ENV"
 
       # --source replaces every package source with the local folder, and the version is pinned, so the tool under test can't
-      # come from nuget.org (where the package ID isn't reserved).
+      # come from nuget.org.
       - name: Install and run the packed tool
         working-directory: ${{ runner.temp }}
         run: |
@@ -97,7 +99,7 @@ jobs:
           if-no-files-found: error
 
   # GitHub supports artifact attestations in private repositories only on GitHub Enterprise Cloud, so this job runs on
-  # pushes to main once the repository is public. Nothing is published to nuget.org and no release is created.
+  # pushes to main while the repository is public. Publishing to nuget.org and creating GitHub releases happen in release.yml.
   attest:
     name: Attest build provenance
     needs: pack

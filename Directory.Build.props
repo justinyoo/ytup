@@ -7,7 +7,9 @@
       existing sign-ins and saved upload progress unreadable.
     -->
     <AppName>ytup</AppName>
-    <Version>0.3.0</Version>
+    <!-- Versions are derived from v* Git tags via MinVer (e.g. v0.3.0 -> 0.3.0). -->
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>0.3</MinVerMinimumMajorMinor>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -43,5 +45,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
 
 </Project>

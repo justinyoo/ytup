@@ -17,22 +17,22 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- The [.NET 11 SDK](https://dotnet.microsoft.com/download) to build, or the .NET 11 runtime to run (newer runtimes also work).
+- The [.NET 11 runtime](https://dotnet.microsoft.com/download) or later to run (or the .NET 11 SDK to build from source).
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/google-cloud-setup.md)).
 
 ## Install
 
-`ytup` isn't published to nuget.org. Build and install it as a .NET tool from this repository (or see [Running without installing](docs/usage.md#running-without-installing)):
+Install `ytup` as a global .NET tool from [nuget.org](https://www.nuget.org/packages/ytup):
 
 ```bash
-dotnet pack src/YouTubeUpload.Cli -c Release
-dotnet tool install --global ytup --source ./artifacts/packages
+dotnet tool install --global ytup
 ytup --help
 ```
 
-- Use `--source`, not `--add-source`. It replaces every package source with your local build, so the tool can't come from nuget.org, where the `ytup` ID isn't reserved.
+- To update, run `dotnet tool update --global ytup`. To remove the tool, run `dotnet tool uninstall --global ytup`.
+- To run without installing (.NET 10 SDK or later, on the .NET 11 runtime or later), use `dnx ytup -- --help` (see [Running without installing](docs/usage.md#running-without-installing)).
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
-- To update, pack a new version and run `dotnet tool update --global ytup --source ./artifacts/packages`. To remove the tool, run `dotnet tool uninstall --global ytup`.
+- To test a local build from a clone instead of nuget.org, pack and install with `--source` (not `--add-source`, so a published version can't win): `dotnet pack src/YouTubeUpload.Cli -c Release && dotnet tool install --global ytup --source ./artifacts/packages --prerelease` (see [Contributing](CONTRIBUTING.md)).
 
 ## Quickstart
 
