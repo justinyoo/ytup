@@ -17,7 +17,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- The [.NET 11 runtime](https://dotnet.microsoft.com/download) or later to run (or the .NET 11 SDK to build from source).
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download) or later to install or run on Windows, macOS, and Linux (`x64`/`arm64`)—the platform-specific tool packages are self-contained, so no separate .NET 11 runtime is needed. Other platforms use the framework-dependent fallback (requires the .NET 11 runtime or later), and building from source requires the .NET 11 SDK.
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/google-cloud-setup.md)).
 
 ## Install
@@ -30,9 +30,9 @@ ytup --help
 ```
 
 - To update, run `dotnet tool update --global ytup`. To remove the tool, run `dotnet tool uninstall --global ytup`.
-- To run without installing (.NET 10 SDK or later, on the .NET 11 runtime or later), use `dnx ytup -- --help` (see [Running without installing](docs/usage.md#running-without-installing)).
+- To run without installing (.NET 10 SDK or later), use `dnx ytup -- --help` (see [Running without installing](docs/usage.md#running-without-installing)).
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
-- To test a local build from a clone instead of nuget.org, pack and install with `--source` (not `--add-source`, so a published version can't win): `dotnet pack src/YouTubeUpload.Cli -c Release && dotnet tool install --global ytup --source ./artifacts/packages --prerelease` (see [Contributing](CONTRIBUTING.md)).
+- To test a local build from a clone instead of nuget.org, pack and run with `dnx ytup --source ./artifacts/packages --prerelease -- --help` (see [Contributing](CONTRIBUTING.md) for local `dotnet tool install` isolation).
 
 ## Quickstart
 

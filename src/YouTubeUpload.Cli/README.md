@@ -10,7 +10,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- The [.NET 11 runtime](https://dotnet.microsoft.com/download) or later (rolls forward across major versions).
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download) or later on Windows, macOS, and Linux (`x64`/`arm64`)—the platform-specific packages are self-contained, so no separate .NET 11 runtime is required. Other platforms fall back to the framework-dependent package (requires the .NET 11 runtime or later).
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md)).
 
 ## Install
@@ -24,7 +24,7 @@ ytup --help
 
 - To update, run `dotnet tool update --global ytup`.
 - To remove the tool, run `dotnet tool uninstall --global ytup`.
-- To run without installing (.NET 10 SDK or later, on the .NET 11 runtime or later):
+- To run without installing (.NET 10 SDK or later):
 
 ```bash
 dnx ytup -- --help

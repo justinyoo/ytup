@@ -4,7 +4,7 @@ Complete command and metadata reference for `ytup`. For initial OAuth setup and 
 
 ## Running without installing
 
-With the .NET 10 SDK or later (and the .NET 11 runtime or later), run `ytup` directly from nuget.org with `dnx`:
+With the .NET 10 SDK or later, run `ytup` directly from nuget.org with `dnx` (self-contained packages are picked automatically on Windows, macOS, and Linux `x64`/`arm64`; other platforms use the framework-dependent fallback and need the .NET 11 runtime or later):
 
 ```bash
 dnx ytup auth status
