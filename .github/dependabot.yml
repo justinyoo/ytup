@@ -11,10 +11,16 @@ updates:
       nuget:
         patterns: ["*"]
 
+  # global.json uses rollForward: latestFeature, so local builds and setup-dotnet already pick up the newest 11.0.x SDK.
+  # Only a new major version needs a pull request. Dependabot treats feature bands (11.0.1xx -> 11.0.2xx) as patch
+  # updates, so ignoring patch and minor leaves only major ones.
   - package-ecosystem: dotnet-sdk
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-patch", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
