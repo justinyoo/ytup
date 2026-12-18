@@ -1,4 +1,4 @@
-# ytup
+# <img src="assets/icon.svg" alt="" width="32" height="32" align="absmiddle" /> ytup
 
 `ytup` is a .NET 11 command-line tool that uploads and publishes YouTube videos from the terminal, without clicking through YouTube Studio. You can drive it three ways:
 
