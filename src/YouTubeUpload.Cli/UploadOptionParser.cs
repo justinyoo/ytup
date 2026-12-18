@@ -23,7 +23,7 @@ internal static class UploadOptionParser
         if (lang.Length == 0 || file.Length == 0)
         {
             caption = null;
-            error = $"'{value}' isn't in the form lang=file, for example ko=ko.srt.";
+            error = $"'{value}' isn't in the form lang=file, for example en=en.srt.";
             return false;
         }
 

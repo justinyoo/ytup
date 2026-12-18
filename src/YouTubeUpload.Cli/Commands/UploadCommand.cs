@@ -239,7 +239,7 @@ internal static class UploadCommand
 
         public Option<string[]> Captions { get; } = new("--caption")
         {
-            Description = "Caption tracks as lang=file, such as ko=ko.srt en=en.vtt; repeatable. Replaces the metadata file's track for that language.",
+            Description = "Caption tracks as lang=file, such as en=en.srt ko=ko.vtt; repeatable. Replaces the metadata file's track for that language.",
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true,
             HelpName = "lang=file",
