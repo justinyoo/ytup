@@ -535,13 +535,18 @@ public sealed class CliTests : IDisposable
                 ChannelHandle = "@worktech",
             });
 
+        // First profile automatically becomes active.
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Work-KR"));
         Assert.Equal("Work-KR", connector.LastProfile);
         Assert.Equal([YouTubeScopes.ForceSsl], connector.LoginRequiredScopes);
         Assert.Contains("Signed in to profile 'Work-KR'", console.Output);
+        Assert.Contains("Active profile set to 'Work-KR'", console.Output);
         Assert.Contains("work@example.com", console.Output);
         Assert.Contains("Work Tech (@worktech)", console.Output);
-        Assert.Contains("ytup auth switch --profile Work-KR", console.Output);
+
+        // Adding a second profile keeps Work-KR active and hints auth switch.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Side-Channel"));
+        Assert.Contains("ytup auth switch --profile Side-Channel", console.Output);
 
         // --upload-only requests only youtube.upload (plus identity scopes).
         connector.CustomLoginResult = new LoginResult(
@@ -564,9 +569,25 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public async Task AuthLogin_AlreadySignedInPromptsInInteractiveModeAndForceSkipsPrompt()
+    public async Task AuthLogin_PromptsProfileNameOnFirstSignInAndShowsSelectionMenuWhenAlreadySignedIn()
     {
         workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+
+        // 1. First interactive login (0 profiles): prompts for profile name (suggesting 'default'), accepts 'matdaAIga' and activates it.
+        connector.CustomLoginResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: true,
+            new ProfileIdentity { AccountEmail = "first@example.com", ChannelId = "UC1", ChannelTitle = "First Channel" });
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("matdaAIga");
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
+        Assert.Equal("matdaAIga", connector.LastProfile);
+        Assert.Equal("matdaAIga", profileStore.GetActiveProfile());
+        Assert.Contains("Profile name", console.Output);
+        Assert.Contains("Active profile set to 'matdaAIga'", console.Output);
+
+        // 2. Non-interactive when active profile is already signed in: prints --force hint without prompting.
         var existingResult = new LoginResult(
             new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
             UsedBrowser: false,
@@ -575,34 +596,54 @@ public sealed class CliTests : IDisposable
             new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
             UsedBrowser: true,
             new ProfileIdentity { AccountEmail = "new@example.com", ChannelId = "UCnew", ChannelTitle = "New Channel", ChannelHandle = "@newch" });
-
         connector.LoginHandler = (_, force) => force ? freshResult : existingResult;
 
-        // 1. Non-interactive: prints Already signed in + --force hint without prompting.
+        connector.LoginCallCount = 0;
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login"));
         Assert.Equal(1, connector.LoginCallCount);
         Assert.Contains("Already signed in", console.Output);
         Assert.Contains("Use --force to sign in again.", console.Output);
-        Assert.Contains("old@example.com", console.Output);
 
-        // 2. Interactive + default/no: shows current identity, asks to sign in again with [y/N] (N), keeps existing sign-in.
+        // 3. Interactive without --profile when already signed in -> 3-choice menu:
+        //    Choice 1 (Enter) = Cancel (keep current sign-in).
         connector.LoginCallCount = 0;
-        console.Profile.Capabilities.Interactive = true;
-        console.Input.PushTextWithEnter("");
+        console.Input.PushKey(ConsoleKey.Enter);
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
         Assert.Equal(1, connector.LoginCallCount);
-        Assert.Contains("Sign in again for profile 'default'? [y/N] (N):", console.Output);
 
-        // 3. Interactive + yes: triggers forced re-login and displays the new account & channel.
+        //    Choice 2 (Down, Enter) = Add a new profile (suggests 'default' since only 'matdaAIga' exists; pressing Enter accepts 'default').
         connector.LoginCallCount = 0;
-        console.Input.PushTextWithEnter("y");
+        connector.LoginHandler = (_, _) =>
+            connector.LoginCallCount == 1 ? existingResult : freshResult;
+        console.Input.PushKey(ConsoleKey.DownArrow);
+        console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushTextWithEnter(""); // Accept suggested default ('default')
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
+        Assert.Equal(2, connector.LoginCallCount);
+        Assert.Equal("default", connector.LastProfile);
+        Assert.True(profileStore.Exists("default"));
+        Assert.Equal("matdaAIga", profileStore.GetActiveProfile()); // Keeps existing active profile
+        Assert.Contains("ytup auth switch --profile default", console.Output);
+
+        //    Choice 3 (Down, Down, Enter) = Sign in again for 'matdaAIga'.
+        connector.LoginCallCount = 0;
+        connector.LoginHandler = (_, force) => force ? freshResult : existingResult;
+        console.Input.PushKey(ConsoleKey.DownArrow);
+        console.Input.PushKey(ConsoleKey.DownArrow);
+        console.Input.PushKey(ConsoleKey.Enter);
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
         Assert.Equal(2, connector.LoginCallCount);
         Assert.True(connector.LoginForceSignIn);
-        Assert.Contains("new@example.com", console.Output);
         Assert.Contains("New Channel (@newch)", console.Output);
 
-        // 4. --force: signs in immediately without prompting.
+        // 4. Explicit --profile when already signed in still asks [y/N] (N) confirmation.
+        connector.LoginCallCount = 0;
+        console.Input.PushTextWithEnter("");
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login", "--profile", "matdaAIga"));
+        Assert.Equal(1, connector.LoginCallCount);
+        Assert.Contains("Sign in again for profile 'matdaAIga'? [y/N] (N):", console.Output);
+
+        // 5. --force: signs in immediately without prompting.
         connector.LoginCallCount = 0;
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login", "--force"));
         Assert.Equal(1, connector.LoginCallCount);
@@ -793,17 +834,21 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task Defaults_ShowSetMergeValidateAndClearPerProfile()
     {
-        // Fresh profile: read-only, creates nothing (both bare 'defaults' and 'defaults show').
+        // Fresh install (0 profiles): read-only, creates nothing (both bare 'defaults' and 'defaults show').
         Assert.Equal(ExitCodes.Success, await RunAsync("defaults"));
-        Assert.Contains("No upload defaults configured", console.Output);
+        Assert.Contains("No profiles configured yet", console.Output);
         Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "show"));
         Assert.False(Directory.Exists(workspace.Paths.Root));
 
+        // defaults set without active profile or --profile fails cleanly.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "set", "--language", "ko"));
+        Assert.Contains("No active profile", errorConsole.Output);
+
         // Invalid defaults rejected without saving.
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "set", "--category", "not-a-category", "--language", "bad!!"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "set", "--profile", "work", "--category", "not-a-category", "--language", "bad!!"));
         Assert.Contains("category", errorConsole.Output);
         Assert.Contains("language", errorConsole.Output);
-        Assert.False(File.Exists(workspace.Paths.ProfileMetadataPath("default")));
+        Assert.False(File.Exists(workspace.Paths.ProfileMetadataPath("work")));
 
         // Set description-file and metadata fields on profile 'work'.
         var footer = workspace.WriteText("footer.md", "Subscribe for more!");
@@ -1178,21 +1223,20 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public async Task AuthList_HidesUnusedDefaultProfileWhenAnotherProfileIsActive()
+    public async Task AuthList_ShowsEmptyMessageWhenNoProfilesExistAndListsOnlyConfiguredProfiles()
     {
+        // Empty YTUP_HOME -> no profiles, writes nothing.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list"));
+        Assert.Contains("No profiles configured yet", console.Output);
+        Assert.False(Directory.Exists(workspace.Paths.Root));
+
+        // Creating only 'matdaAIga' lists only '* matdaAIga' (no unconfigured 'default' row).
         workspace.CreateClientSecret();
         var profileStore = new ProfileStore(workspace.Paths);
         profileStore.SetIdentity("matdaAIga", new ProfileIdentity { AccountEmail = "ai@example.com", ChannelTitle = "MatdaAIga" });
         profileStore.SetActiveProfile("matdaAIga");
         await StoreSignInAsync("matdaAIga");
 
-        // default is inactive, not signed in, has no defaults, and has no profile-specific client -> hidden.
-        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list"));
-        Assert.Contains("* matdaAIga", console.Output);
-        Assert.DoesNotContain("default", console.Output);
-
-        // Once default has upload defaults (or sign-in), it appears in auth list again.
-        profileStore.SetDefaults("default", new ProfileUploadDefaults { Privacy = PrivacyStatus.Unlisted });
         using var secondConsole = CreateConsole();
         var env = new CliEnvironment
         {
@@ -1210,11 +1254,11 @@ public sealed class CliTests : IDisposable
         };
         Assert.Equal(ExitCodes.Success, await CliApplication.RunAsync(["auth", "list"], env, TestContext.Current.CancellationToken));
         Assert.Contains("* matdaAIga", secondConsole.Output);
-        Assert.Contains("default", secondConsole.Output);
+        Assert.DoesNotContain("default", secondConsole.Output);
     }
 
     [Fact]
-    public async Task AuthRemove_DeletesProfileResetsActiveRejectsDefaultAndHonorsConfirmation()
+    public async Task AuthRemove_DeletesAnyProfileIncludingDefaultSwitchesOrClearsActiveAndHonorsConfirmation()
     {
         workspace.CreateClientSecret();
         var profileStore = new ProfileStore(workspace.Paths);
@@ -1227,10 +1271,6 @@ public sealed class CliTests : IDisposable
         // Bare positional name points to --profile <name>.
         Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "matdaAIga", "--force"));
         Assert.Contains("--profile <name>", error.ToString());
-
-        // Built-in 'default' can't be removed.
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "--profile", "default", "--force"));
-        Assert.Contains("can't be removed", errorConsole.Output);
 
         // Unknown profile fails cleanly.
         Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "--profile", "no-such-profile", "--force"));
@@ -1248,12 +1288,12 @@ public sealed class CliTests : IDisposable
         Assert.Contains("Remove profile 'matdaAIga'? [y/N] (N):", console.Output);
         Assert.True(profileStore.Exists("matdaAIga"));
 
-        // Interactive confirm deletes profile folder + token, keeps default token, resets active to default, warns on YTUP_PROFILE.
+        // Interactive confirm deletes 'matdaAIga', switches active to remaining 'default', warns on YTUP_PROFILE.
         extraEnv[AppInfo.ProfileEnvironmentVariable] = "matdaAIga";
         console.Input.PushTextWithEnter("y");
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "remove", "--profile", "matdaaiga", "--no-revoke"));
         Assert.Contains("Removed profile 'matdaAIga'.", console.Output);
-        Assert.Contains("Active profile reset to 'default'.", console.Output);
+        Assert.Contains("Active profile switched to 'default'.", console.Output);
         Assert.Contains(AppInfo.ProfileEnvironmentVariable, errorConsole.Output);
 
         var tokenStore = new ProtectedTokenDataStore(workspace.Paths.TokensDirectory);
@@ -1262,6 +1302,15 @@ public sealed class CliTests : IDisposable
         Assert.False(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("matdaaiga"));
         Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
         Assert.Equal("default", profileStore.GetActiveProfile());
+
+        // 'default' can also be removed like any other profile; removing the last profile leaves none.
+        extraEnv.Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "remove", "--profile", "default", "--force", "--no-revoke"));
+        Assert.Contains("Removed profile 'default'.", console.Output);
+        Assert.Contains("No profiles remain.", console.Output);
+        Assert.False(profileStore.Exists("default"));
+        Assert.Null(profileStore.GetActiveProfile());
+        Assert.Empty(profileStore.ListProfiles());
     }
 
     [Fact]

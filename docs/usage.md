@@ -40,12 +40,12 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | Command | What it does |
 |---|---|
 | `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting affected local sign-ins). |
-| `ytup auth login [--profile <name>] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for the active or specified profile. Requests `youtube.force-ssl` plus account identification (`openid`, `email`) by default so uploads, channel display, captions, playlists, and publishing work with one sign-in. Add `--upload-only` to request only `youtube.upload` (plus `youtube.readonly`, `openid`, `email`) for private uploads and thumbnails only. When already signed in, shows the current account and channel and asks whether to sign in again in an interactive terminal (default `no`), or use `--force` to sign in again without prompting. `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
+| `ytup auth login [--profile <name>] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. On first sign-in without `--profile`, prompts for a profile name (default `default`) and makes it active. When the active profile is already signed in without `--profile`, offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in; with `--profile`, asks `[y/N] (N)`. Requests `youtube.force-ssl` + `openid` + `email` by default, or use `--upload-only` for private uploads and thumbnails only. `--force` signs in again without prompting, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
 | `ytup auth switch --profile <name>` | Makes an existing profile the active one. |
-| `ytup auth list` | Lists configured profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. Hides an unused, inactive `default` profile when other profiles exist. |
+| `ytup auth list` | Lists existing profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
 | `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
 | `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. Keeps profile defaults and OAuth client files. |
-| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input]` | Removes a non-default profile: revokes and deletes its token and deletes `~/.ytup/profiles/<name>/` (upload defaults, saved progress, and any profile-specific OAuth client). Resets the active profile to `default` if it was active. |
+| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input]` | Removes any profile (including `default`): revokes and deletes its token and deletes its profile folder (upload defaults, saved progress, and any profile-specific OAuth client). If it was active, switches to the first remaining profile or clears the active selection. |
 | `ytup defaults [show] [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
 | `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
 | `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
@@ -67,7 +67,8 @@ Profile names use **kebab-case** with **case-insensitive matching** and **case-p
 
 - Allowed characters: ASCII letters (`a`–`z`, `A`–`Z`), digits (`0`–`9`), and single hyphens (`-`).
 - Leading digits are allowed (for example `2nd-channel`, `work`, `matdaAIga`, `team-2026`).
-- Matching ignores case (`--profile matdaaiga` finds `matdaAIga`), while the original casing you entered is preserved when displaying the profile name (the built-in `default` profile is always lowercase).
+- Matching ignores case (`--profile matdaaiga` finds `matdaAIga`), while the original casing you entered is preserved when displaying the profile name (`default` is always lowercase).
+- `default` is simply the suggested name for the first profile (and automatically detected for existing pre-profile sign-ins); it can be removed just like any other profile.
 - Leading/trailing hyphens (`-work`, `work-`), consecutive hyphens (`work--2`), spaces, path characters, names longer than 64 characters, and reserved OS device names (`con`, `nul`, `com1`, etc.) are rejected.
 
 ### Choosing a profile
@@ -76,10 +77,12 @@ Profile resolution follows this order:
 
 1. `--profile <name>` on the command line
 2. `YTUP_PROFILE` environment variable
-3. Active profile saved by `ytup auth switch --profile <name>`
-4. `default`
+3. Active profile saved by `ytup auth switch --profile <name>` (set automatically on your first `ytup auth login`, or `default` if an existing legacy sign-in is present)
 
 ```bash
+# First sign-in: asks for a profile name (default: 'default') and makes it active
+ytup auth login
+
 # Sign in a second account or Brand Account channel
 ytup auth login --profile work
 
@@ -89,16 +92,16 @@ ytup auth switch --profile work
 # Inspect all profiles or a specific profile
 ytup auth list
 ytup auth status                  # shows the active profile only, with hints for others
-ytup auth status --profile default
+ytup auth status --profile work
 
 # One-off upload to another profile without switching
-ytup upload --profile default --video demo.mp4 --title "Personal vlog"
+ytup upload --profile work --video demo.mp4 --title "Work demo"
 
 # Sign out one profile, or every signed-in profile at once (keeps defaults/client)
 ytup auth logout --profile work
 ytup auth logout --all
 
-# Permanently remove a non-default profile (token, defaults, state, per-profile client)
+# Permanently remove any profile (token, defaults, state, per-profile client)
 ytup auth remove --profile work
 ```
 

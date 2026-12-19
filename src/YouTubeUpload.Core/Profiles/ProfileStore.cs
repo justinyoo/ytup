@@ -5,6 +5,8 @@ using YouTubeUpload.Core.Security;
 
 namespace YouTubeUpload.Core.Profiles;
 
+public sealed record ProfileDeleteResult(bool WasActive, string? NewActiveProfile);
+
 /// <summary>
 /// Reads and writes <c>config.json</c> and per-profile <c>profile.json</c> under <see cref="AppPaths.Root"/>.
 /// Reads never create files or directories; writes are atomic and owner-only on Unix.
@@ -46,10 +48,18 @@ public sealed class ProfileStore(AppPaths paths)
         }
     }
 
-    public string GetActiveProfile()
+    /// <summary>
+    /// Returns the active profile's display name, falling back to <c>default</c> only when a legacy <c>default</c> profile
+    /// already exists, or <see langword="null"/> when no active profile is configured.
+    /// </summary>
+    public string? GetActiveProfile()
     {
-        var active = LoadConfig()?.ActiveProfile;
-        return active is null ? ProfileName.Default : GetDisplayName(active);
+        if (LoadConfig()?.ActiveProfile is { } active)
+        {
+            return GetDisplayName(active);
+        }
+
+        return HasProfileOnDisk(ProfileName.Default) ? ProfileName.Default : null;
     }
 
     public void SetActiveProfile(string profile)
@@ -59,6 +69,32 @@ public sealed class ProfileStore(AppPaths paths)
         var config = new AppConfig { ActiveProfile = displayName };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(config, ProfileJsonContext.Default.AppConfig);
         PrivateFile.WriteAtomic(Paths.ConfigPath, bytes);
+    }
+
+    public void ClearActiveProfile()
+    {
+        if (File.Exists(Paths.ConfigPath))
+        {
+            File.Delete(Paths.ConfigPath);
+        }
+    }
+
+    /// <summary>Suggests the default name for a new profile: <c>default</c>, then <c>default-1</c>, <c>default-2</c>, and so on.</summary>
+    public string SuggestNewProfileName()
+    {
+        if (!Exists(ProfileName.Default))
+        {
+            return ProfileName.Default;
+        }
+
+        for (var i = 1; ; i++)
+        {
+            var candidate = $"{ProfileName.Default}-{i}";
+            if (!Exists(candidate))
+            {
+                return candidate;
+            }
+        }
     }
 
     /// <summary>
@@ -89,10 +125,10 @@ public sealed class ProfileStore(AppPaths paths)
     }
 
     /// <summary>
-    /// Resolves the profile to use: <c>--profile</c>, then <c>YTUP_PROFILE</c>, then the active profile from <c>config.json</c>,
-    /// then <c>default</c>. Matching is case-insensitive while preserving the profile's stored or user-entered casing.
+    /// Resolves the profile to use: <c>--profile</c>, then <c>YTUP_PROFILE</c>, then the active profile from <c>config.json</c>
+    /// (or an existing legacy <c>default</c> profile), or <see langword="null"/> when no profile is configured.
     /// </summary>
-    public ResolvedProfile ResolveProfile(string? optionValue, Func<string, string?>? getEnvironmentVariable = null)
+    public ResolvedProfile? TryResolveProfile(string? optionValue, Func<string, string?>? getEnvironmentVariable = null)
     {
         getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
 
@@ -117,8 +153,16 @@ public sealed class ProfileStore(AppPaths paths)
             return new ResolvedProfile(GetDisplayName(active), ProfileSource.ActiveConfig);
         }
 
-        return new ResolvedProfile(ProfileName.Default, ProfileSource.Default);
+        return HasProfileOnDisk(ProfileName.Default)
+            ? new ResolvedProfile(ProfileName.Default, ProfileSource.Default)
+            : null;
     }
+
+    /// <summary>
+    /// Resolves the profile to use, falling back to <c>default</c> when no profile is configured yet (for example in <c>--dry-run</c>).
+    /// </summary>
+    public ResolvedProfile ResolveProfile(string? optionValue, Func<string, string?>? getEnvironmentVariable = null) =>
+        TryResolveProfile(optionValue, getEnvironmentVariable) ?? new ResolvedProfile(ProfileName.Default, ProfileSource.Default);
 
     public ProfileRecord? LoadProfile(string profile)
     {
@@ -158,22 +202,18 @@ public sealed class ProfileStore(AppPaths paths)
         PrivateFile.WriteAtomic(Paths.ProfileMetadataPath(key), bytes);
     }
 
-    /// <summary>Ensures a non-default profile has a directory and stored display name so <see cref="ListProfiles"/> and <see cref="Exists"/> can find it.</summary>
+    /// <summary>Ensures a profile has a directory and stored display name so <see cref="ListProfiles"/> and <see cref="Exists"/> can find it.</summary>
     public void EnsureRegistered(string profile)
     {
         var validated = ProfileName.Validate(profile);
         var key = ProfileName.Normalize(validated);
-        if (key == ProfileName.Default)
-        {
-            return;
-        }
 
         var existing = LoadProfile(key);
         if (existing is null)
         {
-            SaveProfile(validated, new ProfileRecord { Name = validated });
+            SaveProfile(validated, new ProfileRecord { Name = key == ProfileName.Default ? null : validated });
         }
-        else if (string.IsNullOrWhiteSpace(existing.Name))
+        else if (key != ProfileName.Default && string.IsNullOrWhiteSpace(existing.Name))
         {
             SaveProfile(validated, existing with { Name = validated });
         }
@@ -271,17 +311,14 @@ public sealed class ProfileStore(AppPaths paths)
     }
 
     /// <summary>
-    /// Deletes a non-default profile's folder under <c>profiles/</c> and resets <c>activeProfile</c> to <c>default</c>
-    /// if the removed profile was active.
+    /// Deletes a profile's folder under <c>profiles/</c> (and <c>state/</c> when removing <c>default</c>). If the removed
+    /// profile was active, switches to the first remaining profile or clears <c>config.json</c> when none remain.
+    /// Callers should remove the profile's token before calling this method.
     /// </summary>
-    /// <returns>Whether the active profile was reset to <c>default</c>.</returns>
-    public bool DeleteProfile(string profile)
+    public ProfileDeleteResult DeleteProfile(string profile)
     {
         var key = ProfileName.Normalize(profile);
-        if (key == ProfileName.Default)
-        {
-            throw new ProfileException($"The built-in '{ProfileName.Default}' profile can't be removed.");
-        }
+        var wasActive = GetActiveProfile() is { } active && ProfileName.Equals(active, key);
 
         var directory = Paths.ProfileDirectory(key);
         if (Directory.Exists(directory))
@@ -289,47 +326,60 @@ public sealed class ProfileStore(AppPaths paths)
             Directory.Delete(directory, recursive: true);
         }
 
-        if (LoadConfig()?.ActiveProfile is { } active && ProfileName.Equals(active, key))
+        if (key == ProfileName.Default && Directory.Exists(Paths.StateDirectory))
         {
-            SetActiveProfile(ProfileName.Default);
-            return true;
+            Directory.Delete(Paths.StateDirectory, recursive: true);
         }
 
-        return false;
+        if (LoadConfig()?.ActiveProfile is { } configured && ProfileName.Equals(configured, key))
+        {
+            ClearActiveProfile();
+        }
+
+        if (!wasActive)
+        {
+            return new ProfileDeleteResult(WasActive: false, NewActiveProfile: null);
+        }
+
+        var remaining = ListProfiles();
+        if (remaining.Count > 0)
+        {
+            SetActiveProfile(remaining[0]);
+            return new ProfileDeleteResult(WasActive: true, NewActiveProfile: remaining[0]);
+        }
+
+        ClearActiveProfile();
+        return new ProfileDeleteResult(WasActive: true, NewActiveProfile: null);
     }
 
     /// <summary>
-    /// Whether <paramref name="profile"/> exists: <c>default</c> always exists; any other profile exists when it has a profile
-    /// folder or a stored sign-in token.
+    /// Whether <paramref name="profile"/> exists on disk (has a profile folder, stored sign-in token, or is set as active in <c>config.json</c>).
     /// </summary>
     public bool Exists(string profile)
     {
         var key = ProfileName.Normalize(profile);
-        if (key == ProfileName.Default)
+        if (HasProfileOnDisk(key))
         {
             return true;
         }
 
-        if (Directory.Exists(Paths.ProfileDirectory(key)))
-        {
-            return true;
-        }
-
-        return new ProtectedTokenDataStore(Paths.TokensDirectory).HasKey<TokenResponse>(key);
+        return LoadConfig()?.ActiveProfile is { } active && ProfileName.Equals(active, key);
     }
 
-    /// <summary>All known profiles with their preserved display names: <c>default</c> first, then every other profile in alphabetical order.</summary>
+    /// <summary>All existing profiles with their preserved display names: <c>default</c> first when present, then alphabetical order.</summary>
     public IReadOnlyList<string> ListProfiles()
     {
         var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        if (HasProfileOnDisk(ProfileName.Default))
+        {
+            byKey[ProfileName.Default] = ProfileName.Default;
+        }
+
         if (LoadConfig()?.ActiveProfile is { } active)
         {
             var key = ProfileName.Normalize(active);
-            if (key != ProfileName.Default)
-            {
-                byKey[key] = GetDisplayName(active);
-            }
+            byKey[key] = GetDisplayName(active);
         }
 
         if (Directory.Exists(Paths.ProfilesDirectory))
@@ -338,8 +388,7 @@ public sealed class ProfileStore(AppPaths paths)
             {
                 var name = Path.GetFileName(directory);
                 if (ProfileName.TryNormalize(name, out var key, out _)
-                    && string.Equals(name, key, StringComparison.Ordinal)
-                    && key != ProfileName.Default)
+                    && string.Equals(name, key, StringComparison.Ordinal))
                 {
                     var fallback = byKey.TryGetValue(key, out var existingDisplay) ? existingDisplay : key;
                     byKey[key] = GetDisplayName(fallback);
@@ -347,8 +396,19 @@ public sealed class ProfileStore(AppPaths paths)
             }
         }
 
-        return [ProfileName.Default, .. byKey.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value)];
+        var ordered = new List<string>(byKey.Count);
+        if (byKey.Remove(ProfileName.Default, out var defaultName))
+        {
+            ordered.Add(defaultName);
+        }
+
+        ordered.AddRange(byKey.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value));
+        return ordered;
     }
+
+    private bool HasProfileOnDisk(string key) =>
+        Directory.Exists(Paths.ProfileDirectory(key))
+        || new ProtectedTokenDataStore(Paths.TokensDirectory).HasKey<TokenResponse>(key);
 
     private void EnsureRootExists()
     {

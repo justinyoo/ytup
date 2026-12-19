@@ -41,14 +41,20 @@ internal static class DefaultsCommand
     {
         var paths = environment.ResolveAppPaths();
         var profileStore = new ProfileStore(paths);
-        var resolved = environment.ResolveProfile(paths, profileOption);
+        var resolved = environment.TryResolveProfile(paths, profileOption);
+        if (resolved is null)
+        {
+            environment.Console.MarkupLine($"No profiles configured yet. Run '{AppInfo.Name} auth login' first, or pass --profile <name>.");
+            return ExitCodes.Success;
+        }
+
         var defaults = profileStore.LoadProfile(resolved.Name)?.Defaults;
 
         if (defaults is not { HasAny: true })
         {
-            var profileArg = ProfileName.Equals(resolved.Name, ProfileName.Default) && resolved.Source != ProfileSource.Option
-                ? string.Empty
-                : $" --profile {resolved.Name}";
+            var profileArg = resolved.Source == ProfileSource.Option
+                ? $" --profile {resolved.Name}"
+                : string.Empty;
             environment.Console.MarkupLine($"No upload defaults configured for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
             environment.Console.MarkupLine(
                 $"[grey]Set defaults with '{AppInfo.Name} defaults set{Markup.Escape(profileArg)} --privacy unlisted --language ko --category 28'.[/]");
@@ -166,7 +172,8 @@ internal static class DefaultsCommand
 
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var resolved = environment.ResolveProfile(paths, parseResult.GetValue(profile));
+            var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile))
+                ?? throw new CliUsageException($"No active profile. Run '{AppInfo.Name} auth login' first, or pass --profile <name>.");
             var resolvedSecret = environment.ResolveClientSecret(paths, option: null, resolved.Name);
             var guard = new InputFileGuard(paths, resolvedSecret.Path);
 
@@ -321,7 +328,13 @@ internal static class DefaultsCommand
 
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var resolved = environment.ResolveProfile(paths, parseResult.GetValue(profile));
+            var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile));
+            if (resolved is null)
+            {
+                environment.Console.MarkupLine("No profiles configured; nothing to clear.");
+                return ExitCodes.Success;
+            }
+
             var existing = profileStore.LoadProfile(resolved.Name)?.Defaults;
 
             if (existing is not { HasAny: true })

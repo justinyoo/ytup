@@ -87,6 +87,6 @@ Copy only `client_secret.json` (and any per-profile `profiles/<name>/client_secr
 
 - `ytup auth logout` revokes the grant at Google and deletes the local token for the active profile (`--profile <name>` targets one profile; `--no-revoke` only deletes the local token).
 - `ytup auth logout --all` revokes and deletes the local tokens for every signed-in profile at once (can be combined with `--no-revoke`; keeps upload defaults and OAuth client files).
-- `ytup auth remove --profile <name>` revokes and deletes a non-default profile's token together with `~/.ytup/profiles/<name>/` (upload defaults, saved progress, and any profile-specific OAuth client).
+- `ytup auth remove --profile <name>` revokes and deletes any profile's token together with its local folder (upload defaults, saved progress, and any profile-specific OAuth client).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
 - To remove everything, delete the settings folder, `~/.ytup` (`%USERPROFILE%\.ytup` on Windows).

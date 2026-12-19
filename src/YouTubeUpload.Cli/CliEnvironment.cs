@@ -222,6 +222,9 @@ public sealed class CliEnvironment
 
     public string ResolvePath(string path) => Path.GetFullPath(path, CurrentDirectory);
 
+    public ResolvedProfile? TryResolveProfile(AppPaths paths, string? option) =>
+        new ProfileStore(paths).TryResolveProfile(option, GetEnvironmentVariable);
+
     public ResolvedProfile ResolveProfile(AppPaths paths, string? option) =>
         new ProfileStore(paths).ResolveProfile(option, GetEnvironmentVariable);
 

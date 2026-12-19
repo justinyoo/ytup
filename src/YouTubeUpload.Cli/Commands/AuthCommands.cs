@@ -14,7 +14,7 @@ internal static class AuthCommands
 {
     public static Option<string?> CreateProfileOption(string? description = null) => new("--profile")
     {
-        Description = description ?? $"Profile name (kebab-case). Defaults to {AppInfo.ProfileEnvironmentVariable}, then the active profile, then '{ProfileName.Default}'.",
+        Description = description ?? $"Profile name (kebab-case). Defaults to {AppInfo.ProfileEnvironmentVariable}, then the active profile.",
         HelpName = "name",
     };
 
@@ -326,7 +326,7 @@ internal static class AuthCommands
             }
         });
 
-        var command = new Command("login", "Sign in with Google in your browser for a profile. Requests youtube.force-ssl plus account identification by default; use --upload-only for private uploads and thumbnails only.")
+        var command = new Command("login", "Sign in with Google in your browser for a profile. Prompts for a profile name on first sign-in if --profile isn't given; requests youtube.force-ssl plus account identification by default.")
         {
             profile,
             uploadOnly,
@@ -341,10 +341,29 @@ internal static class AuthCommands
             var profileStore = new ProfileStore(paths);
             var profileOption = parseResult.GetValue(profile);
             var explicitDisplayName = profileOption is null ? null : ProfileName.Validate(profileOption);
-            var resolved = environment.ResolveProfile(paths, profileOption);
+            var resolved = environment.TryResolveProfile(paths, profileOption);
 
             var isUploadOnly = parseResult.GetValue(uploadOnly);
             var forceSignIn = parseResult.GetValue(force);
+            var clientSecretOption = parseResult.GetValue(clientSecret);
+            var timeoutSpan = TimeSpan.FromSeconds(parseResult.GetValue(timeout));
+            IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
+            Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
+
+            var hadActiveBefore = profileStore.GetActiveProfile() is not null;
+            var createdNewFromPrompt = false;
+
+            if (resolved is null)
+            {
+                var suggested = profileStore.SuggestNewProfileName();
+                var chosenName = environment.IsInteractive
+                    ? await PromptProfileNameAsync(environment.Console, suggested, mustBeNew: false, profileStore, cancellationToken).ConfigureAwait(false)
+                    : suggested;
+                resolved = new ResolvedProfile(chosenName, ProfileSource.Option);
+                explicitDisplayName = chosenName;
+                createdNewFromPrompt = true;
+            }
+
             var hasExistingToken = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(resolved.Key);
 
             // On a fresh sign-in or --force with an explicit --profile, honor the exact casing the user typed.
@@ -352,21 +371,22 @@ internal static class AuthCommands
                 ? explicitDisplayName
                 : resolved.Name;
 
-            var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), loginProfileName);
+            var resolvedSecret = environment.ResolveClientSecret(paths, clientSecretOption, loginProfileName);
             var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, loginProfileName);
 
-            IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
-
-            var interaction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), loginProfileName);
-            Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
+            var interaction = CreateLoginInteraction(environment, timeoutSpan, loginProfileName);
             var result = await connector.LoginAsync(scopes, interaction, forceSignIn, warn, cancellationToken).ConfigureAwait(false);
 
             var displayName = result.UsedBrowser && explicitDisplayName is not null
                 ? explicitDisplayName
                 : profileStore.GetDisplayName(loginProfileName);
-            if (result.UsedBrowser && explicitDisplayName is not null)
+            if (result.UsedBrowser)
             {
-                profileStore.SetDisplayName(explicitDisplayName);
+                profileStore.EnsureRegistered(displayName);
+                if (explicitDisplayName is not null)
+                {
+                    profileStore.SetDisplayName(explicitDisplayName);
+                }
             }
 
             var profileLabel = Markup.Escape(displayName);
@@ -380,32 +400,74 @@ internal static class AuthCommands
 
                 if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
                 {
-                    var profileFlag = ProfileName.Equals(displayName, ProfileName.Default) ? string.Empty : $" --profile {displayName}";
                     environment.Console.MarkupLine(
-                        $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
+                        $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout --profile {profileLabel}' first and then '{AppInfo.Name} auth login --upload-only --profile {profileLabel}'.[/]");
                 }
 
                 if (environment.IsInteractive)
                 {
-                    var signInAgain = await environment.Console.PromptAsync(
-                        ConfirmationPrompts.Create($"Sign in again for profile '{profileLabel}'?", defaultValue: false),
-                        cancellationToken).ConfigureAwait(false);
-                    if (signInAgain)
+                    if (profileOption is null && resolved.Source is ProfileSource.ActiveConfig or ProfileSource.Default)
                     {
-                        var reSignInName = explicitDisplayName ?? displayName;
-                        var reSignInConnector = environment.ConnectorFactory(paths, resolvedSecret.Path, reSignInName);
-                        var reSignInInteraction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), reSignInName);
-                        result = await reSignInConnector.LoginAsync(scopes, reSignInInteraction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
-                        if (explicitDisplayName is not null)
-                        {
-                            profileStore.SetDisplayName(explicitDisplayName);
-                            displayName = explicitDisplayName;
-                            profileLabel = Markup.Escape(displayName);
-                        }
+                        const string CancelChoice = "Cancel (keep current sign-in)";
+                        const string AddProfileChoice = "Add a new profile";
+                        var reSignInChoice = $"Sign in again for '{displayName}'";
 
-                        environment.Console.MarkupLine(
-                            $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
-                        RenderLoginIdentity(environment.Console, result.Identity);
+                        var action = await environment.Console.PromptAsync(
+                            new SelectionPrompt<string>()
+                                .Title("What would you like to do?")
+                                .AddChoices(CancelChoice, AddProfileChoice, reSignInChoice),
+                            cancellationToken).ConfigureAwait(false);
+
+                        if (action == AddProfileChoice)
+                        {
+                            var suggested = profileStore.SuggestNewProfileName();
+                            var newProfile = await PromptProfileNameAsync(environment.Console, suggested, mustBeNew: true, profileStore, cancellationToken).ConfigureAwait(false);
+                            var newSecret = environment.ResolveClientSecret(paths, clientSecretOption, newProfile);
+                            var newConnector = environment.ConnectorFactory(paths, newSecret.Path, newProfile);
+                            var newInteraction = CreateLoginInteraction(environment, timeoutSpan, newProfile);
+                            result = await newConnector.LoginAsync(scopes, newInteraction, forceSignIn: false, warn, cancellationToken).ConfigureAwait(false);
+                            profileStore.EnsureRegistered(newProfile);
+                            profileStore.SetDisplayName(newProfile);
+                            displayName = newProfile;
+                            profileLabel = Markup.Escape(displayName);
+                            createdNewFromPrompt = true;
+
+                            environment.Console.MarkupLine(
+                                $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
+                            RenderLoginIdentity(environment.Console, result.Identity);
+                        }
+                        else if (action == reSignInChoice)
+                        {
+                            var reSignInConnector = environment.ConnectorFactory(paths, resolvedSecret.Path, displayName);
+                            var reSignInInteraction = CreateLoginInteraction(environment, timeoutSpan, displayName);
+                            result = await reSignInConnector.LoginAsync(scopes, reSignInInteraction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
+                            environment.Console.MarkupLine(
+                                $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
+                            RenderLoginIdentity(environment.Console, result.Identity);
+                        }
+                    }
+                    else
+                    {
+                        var signInAgain = await environment.Console.PromptAsync(
+                            ConfirmationPrompts.Create($"Sign in again for profile '{profileLabel}'?", defaultValue: false),
+                            cancellationToken).ConfigureAwait(false);
+                        if (signInAgain)
+                        {
+                            var reSignInName = explicitDisplayName ?? displayName;
+                            var reSignInConnector = environment.ConnectorFactory(paths, resolvedSecret.Path, reSignInName);
+                            var reSignInInteraction = CreateLoginInteraction(environment, timeoutSpan, reSignInName);
+                            result = await reSignInConnector.LoginAsync(scopes, reSignInInteraction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
+                            if (explicitDisplayName is not null)
+                            {
+                                profileStore.SetDisplayName(explicitDisplayName);
+                                displayName = explicitDisplayName;
+                                profileLabel = Markup.Escape(displayName);
+                            }
+
+                            environment.Console.MarkupLine(
+                                $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
+                            RenderLoginIdentity(environment.Console, result.Identity);
+                        }
                     }
                 }
             }
@@ -416,16 +478,55 @@ internal static class AuthCommands
                 RenderLoginIdentity(environment.Console, result.Identity);
             }
 
-            var active = profileStore.GetActiveProfile();
-            if (resolved.Source == ProfileSource.Option && !ProfileName.Equals(displayName, active))
+            if (!hadActiveBefore)
             {
-                environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
+                profileStore.EnsureRegistered(displayName);
+                profileStore.SetActiveProfile(displayName);
+                environment.Console.MarkupLine($"[grey]Active profile set to '[bold]{profileLabel}[/]'.[/]");
+            }
+            else
+            {
+                var active = profileStore.GetActiveProfile();
+                if ((resolved.Source == ProfileSource.Option || createdNewFromPrompt)
+                    && (active is null || !ProfileName.Equals(displayName, active)))
+                {
+                    environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
+                }
             }
 
             return ExitCodes.Success;
         });
 
         return command;
+    }
+
+    private static async Task<string> PromptProfileNameAsync(
+        IAnsiConsole console,
+        string suggestedDefault,
+        bool mustBeNew,
+        ProfileStore profileStore,
+        CancellationToken cancellationToken)
+    {
+        var answer = await console.PromptAsync(
+            new TextPrompt<string>("Profile name:")
+                .DefaultValue(suggestedDefault)
+                .Validate(value =>
+                {
+                    if (!ProfileName.TryValidate(value, out var displayName, out _, out var error))
+                    {
+                        return Spectre.Console.ValidationResult.Error($"[red]{Markup.Escape(error)}[/]");
+                    }
+
+                    if (mustBeNew && profileStore.Exists(displayName))
+                    {
+                        return Spectre.Console.ValidationResult.Error($"[red]Profile '{Markup.Escape(profileStore.GetDisplayName(displayName))}' already exists. Choose a new name.[/]");
+                    }
+
+                    return Spectre.Console.ValidationResult.Success();
+                }),
+            cancellationToken).ConfigureAwait(false);
+
+        return ProfileName.Validate(answer);
     }
 
     private static Command CreateSwitch(CliEnvironment environment)
@@ -450,9 +551,12 @@ internal static class AuthCommands
 
             if (!profileStore.Exists(target))
             {
-                var known = string.Join(", ", profileStore.ListProfiles());
+                var knownList = profileStore.ListProfiles();
+                var knownText = knownList.Count == 0
+                    ? "No profiles are configured yet."
+                    : $"Available profiles: {string.Join(", ", knownList)}.";
                 throw new CliUsageException(
-                    $"Profile '{target}' doesn't exist. Available profiles: {known}. Sign in first with '{AppInfo.Name} auth login --profile {target}'.");
+                    $"Profile '{target}' doesn't exist. {knownText} Sign in first with '{AppInfo.Name} auth login --profile {target}'.");
             }
 
             profileStore.SetActiveProfile(target);
@@ -493,6 +597,19 @@ internal static class AuthCommands
             var active = profileStore.GetActiveProfile();
             var profiles = profileStore.ListProfiles();
 
+            if (profiles.Count == 0)
+            {
+                environment.Console.MarkupLine($"No profiles configured yet. Run '{AppInfo.Name} auth login' to sign in.");
+                var env = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+                if (!string.IsNullOrWhiteSpace(env))
+                {
+                    environment.Console.MarkupLine(
+                        $"[grey]{AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(env)}' in this shell.[/]");
+                }
+
+                return ExitCodes.Success;
+            }
+
             var table = new Table()
                 .Border(TableBorder.Rounded)
                 .AddColumn("Profile")
@@ -508,18 +625,7 @@ internal static class AuthCommands
                 var status = await new GoogleAuthenticator(paths, secret.Path, name).GetStatusAsync().ConfigureAwait(false);
                 var defaults = TryLoadDefaults(profileStore, name);
 
-                var isActive = ProfileName.Equals(name, active);
-                if (profiles.Count > 1
-                    && ProfileName.Equals(name, ProfileName.Default)
-                    && !isActive
-                    && !status.SignedIn
-                    && status.TokenProblem is null
-                    && defaults is not { HasAny: true }
-                    && secret.Source != ClientSecretSourceKind.ProfileInstalled)
-                {
-                    continue;
-                }
-
+                var isActive = active is not null && ProfileName.Equals(name, active);
                 var profileCell = isActive
                     ? $"[green]*[/] [bold]{Markup.Escape(name)}[/]"
                     : $"  {Markup.Escape(name)}";
@@ -572,15 +678,16 @@ internal static class AuthCommands
         {
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var resolved = environment.ResolveProfile(paths, parseResult.GetValue(profile));
+            var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile));
             var active = profileStore.GetActiveProfile();
-            var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), resolved.Name);
-            var status = await new GoogleAuthenticator(paths, resolvedSecret.Path, resolved.Name)
+            var lookupProfile = resolved?.Name ?? ProfileName.Default;
+            var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), lookupProfile);
+            var status = await new GoogleAuthenticator(paths, resolvedSecret.Path, lookupProfile)
                 .GetStatusAsync().ConfigureAwait(false);
-            var defaults = profileStore.LoadProfile(resolved.Name)?.Defaults;
+            var defaults = resolved is null ? null : profileStore.LoadProfile(resolved.Name)?.Defaults;
 
             var table = new Table().Border(TableBorder.Rounded).HideHeaders().AddColumn("Item").AddColumn("Value");
-            table.AddRow("Profile", DescribeProfileCell(resolved, active));
+            table.AddRow("Profile", resolved is null ? "[grey](none)[/]" : DescribeProfileCell(resolved, active));
             table.AddRow("Client secret file", $"{Markup.Escape(status.ClientSecretPath)} [grey]({DescribeClientSourceLong(resolvedSecret.Source)})[/]");
             table.AddRow("OAuth client", status switch
             {
@@ -591,7 +698,7 @@ internal static class AuthCommands
             });
             if (status.ClientSecretFound && !OperatingSystem.IsWindows())
             {
-                var installerProfile = resolvedSecret.Source == ClientSecretSourceKind.ProfileInstalled ? resolved.Name : null;
+                var installerProfile = resolved is not null && resolvedSecret.Source == ClientSecretSourceKind.ProfileInstalled ? resolved.Name : null;
                 table.AddRow("Permissions", DescribePermissions(new ClientSecretsInstaller(paths, environment.GetEnvironmentVariable, installerProfile), status.ClientSecretPath));
             }
 
@@ -603,9 +710,9 @@ internal static class AuthCommands
                 _ => "[yellow]no[/]",
             });
 
-            if (status.SignedIn)
+            if (status.SignedIn && resolved is not null)
             {
-                var profileFlag = ProfileName.Equals(resolved.Name, ProfileName.Default) ? string.Empty : $" --profile {resolved.Name}";
+                var profileFlag = $" --profile {resolved.Name}";
                 table.AddRow("Account", !string.IsNullOrWhiteSpace(status.Identity?.AccountEmail)
                     ? Markup.Escape(status.Identity.AccountEmail)
                     : $"[grey](unknown — run '{AppInfo.Name} auth login{Markup.Escape(profileFlag)}' to refresh)[/]");
@@ -620,13 +727,17 @@ internal static class AuthCommands
                 }
             }
 
-            table.AddRow("Upload defaults", defaults is { HasAny: true }
-                ? $"{Markup.Escape(string.Join(", ", defaults.ConfiguredFields()))} [grey](run '{AppInfo.Name} defaults{(ProfileName.Equals(resolved.Name, active) && resolved.Source != ProfileSource.Option ? string.Empty : $" --profile {Markup.Escape(resolved.Name)}")}' for values)[/]"
-                : "[grey](none)[/]");
+            if (resolved is not null)
+            {
+                table.AddRow("Upload defaults", defaults is { HasAny: true }
+                    ? $"{Markup.Escape(string.Join(", ", defaults.ConfiguredFields()))} [grey](run '{AppInfo.Name} defaults{(active is not null && ProfileName.Equals(resolved.Name, active) && resolved.Source != ProfileSource.Option ? string.Empty : $" --profile {Markup.Escape(resolved.Name)}")}' for values)[/]"
+                    : "[grey](none)[/]");
+            }
 
             environment.Console.Write(table);
-            environment.Console.MarkupLine(
-                $"[grey]To see all profiles, run '{AppInfo.Name} auth list'. To check another profile, run '{AppInfo.Name} auth status --profile <name>'.[/]");
+            environment.Console.MarkupLine(resolved is null
+                ? $"[grey]No profiles configured yet. Run '{AppInfo.Name} auth login' to create one and sign in.[/]"
+                : $"[grey]To see all profiles, run '{AppInfo.Name} auth list'. To check another profile, run '{AppInfo.Name} auth status --profile <name>'.[/]");
             return ExitCodes.Success;
         });
 
@@ -713,7 +824,13 @@ internal static class AuthCommands
                 return ExitCodes.Success;
             }
 
-            var resolved = environment.ResolveProfile(paths, profileOption);
+            var resolved = environment.TryResolveProfile(paths, profileOption);
+            if (resolved is null)
+            {
+                environment.Console.MarkupLine("Not signed in; nothing to do.");
+                return ExitCodes.Success;
+            }
+
             var secret = environment.ResolveClientSecret(paths, clientSecretOption, resolved.Name);
             var single = new GoogleAuthenticator(paths, secret.Path, resolved.Name);
             var existed = await single.SignOutAsync(revoke, warn, cancellationToken).ConfigureAwait(false);
@@ -731,7 +848,7 @@ internal static class AuthCommands
     {
         var profile = new Option<string>("--profile")
         {
-            Description = "The profile name (kebab-case) to remove. The built-in 'default' profile can't be removed.",
+            Description = "The profile name (kebab-case) to remove.",
             HelpName = "name",
             Required = true,
         };
@@ -764,17 +881,13 @@ internal static class AuthCommands
             var profileStore = new ProfileStore(paths);
             var target = profileStore.GetDisplayName(parseResult.GetValue(profile)!);
 
-            if (ProfileName.Equals(target, ProfileName.Default))
-            {
-                throw new CliUsageException(
-                    $"The built-in '{ProfileName.Default}' profile can't be removed. " +
-                    $"Use '{AppInfo.Name} auth logout --profile {ProfileName.Default}' and '{AppInfo.Name} defaults clear --profile {ProfileName.Default} --all' to reset it.");
-            }
-
             if (!profileStore.Exists(target))
             {
-                var known = string.Join(", ", profileStore.ListProfiles());
-                throw new CliUsageException($"Profile '{target}' doesn't exist. Available profiles: {known}.");
+                var knownList = profileStore.ListProfiles();
+                var knownText = knownList.Count == 0
+                    ? "No profiles are configured."
+                    : $"Available profiles: {string.Join(", ", knownList)}.";
+                throw new CliUsageException($"Profile '{target}' doesn't exist. {knownText}");
             }
 
             var isForce = parseResult.GetValue(force);
@@ -808,12 +921,14 @@ internal static class AuthCommands
                 warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}"),
                 cancellationToken).ConfigureAwait(false);
 
-            var resetActive = profileStore.DeleteProfile(target);
+            var deletion = profileStore.DeleteProfile(target);
             environment.Console.MarkupLine(
                 $"Removed profile '[bold]{Markup.Escape(target)}[/]'{(signedOut && revoke ? " and revoked access at Google" : string.Empty)}.");
-            if (resetActive)
+            if (deletion.WasActive)
             {
-                environment.Console.MarkupLine($"Active profile reset to '[bold]{ProfileName.Default}[/]'.");
+                environment.Console.MarkupLine(deletion.NewActiveProfile is { } next
+                    ? $"Active profile switched to '[bold]{Markup.Escape(next)}[/]'."
+                    : "No profiles remain.");
             }
 
             var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
@@ -885,10 +1000,10 @@ internal static class AuthCommands
         return $"[yellow]Other users have access: {entries}.[/] To fix this, run {fix}.";
     }
 
-    private static string DescribeProfileCell(ResolvedProfile resolved, string activeProfile)
+    private static string DescribeProfileCell(ResolvedProfile resolved, string? activeProfile)
     {
         var name = $"[bold]{Markup.Escape(resolved.Name)}[/]";
-        var isActive = ProfileName.Equals(resolved.Name, activeProfile);
+        var isActive = activeProfile is not null && ProfileName.Equals(resolved.Name, activeProfile);
         return resolved.Source switch
         {
             ProfileSource.Option when isActive => $"{name} [grey](active, from --profile)[/]",

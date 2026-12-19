@@ -92,7 +92,7 @@ public sealed class ProfileTests : IDisposable
 
         // Stored on disk under canonical lowercase directory, but display name stays 'matdaAIga'.
         Assert.True(File.Exists(Path.Combine(workspace.Paths.ProfilesDirectory, "matdaaiga", "profile.json")));
-        Assert.Equal(["default", "matdaAIga"], store.ListProfiles());
+        Assert.Equal(["matdaAIga"], store.ListProfiles());
         Assert.True(store.Exists("matdaaiga"));
         Assert.True(store.Exists("MATDAAIGA"));
 
@@ -137,19 +137,66 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
-    public void ProfileStore_DeleteProfileRemovesFolderResetsActiveAndRejectsDefault()
+    public void ProfileStore_SuggestsDefaultThenIncrementingSuffixes()
     {
         var store = new ProfileStore(workspace.Paths);
+
+        Assert.Equal("default", store.SuggestNewProfileName());
+
+        store.EnsureRegistered("matdaAIga");
+        Assert.Equal("default", store.SuggestNewProfileName());
+
+        store.EnsureRegistered("default");
+        Assert.Equal("default-1", store.SuggestNewProfileName());
+
+        store.EnsureRegistered("default-1");
+        Assert.Equal("default-2", store.SuggestNewProfileName());
+    }
+
+    [Fact]
+    public async Task ProfileStore_DetectsLegacyDefaultTokenWithoutConfigOrProfileFolder()
+    {
+        await new YouTubeUpload.Core.Auth.ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(
+            ProfileName.Default,
+            new Google.Apis.Auth.OAuth2.Responses.TokenResponse { AccessToken = "ya29.legacy", Scope = YouTubeUpload.Core.Auth.YouTubeScopes.Upload });
+
+        var store = new ProfileStore(workspace.Paths);
+
+        Assert.True(store.Exists("default"));
+        Assert.Equal("default", store.GetActiveProfile());
+        Assert.Equal(["default"], store.ListProfiles());
+        Assert.Equal("default-1", store.SuggestNewProfileName());
+    }
+
+    [Fact]
+    public void ProfileStore_DeleteProfileRemovesAnyProfileIncludingDefaultAndUpdatesActive()
+    {
+        var store = new ProfileStore(workspace.Paths);
+        store.SetDefaults("default", new ProfileUploadDefaults { Language = "en" });
         store.SetDefaults("matdaAIga", new ProfileUploadDefaults { Language = "ko" });
         store.SetActiveProfile("matdaAIga");
 
-        Assert.Throws<ProfileException>(() => store.DeleteProfile("default"));
-        Assert.Throws<ProfileException>(() => store.DeleteProfile("DEFAULT"));
-
-        Assert.True(store.DeleteProfile("matdaaiga"));
+        // Removing active 'matdaAIga' switches active to remaining 'default'.
+        var first = store.DeleteProfile("matdaaiga");
+        Assert.True(first.WasActive);
+        Assert.Equal("default", first.NewActiveProfile);
         Assert.False(Directory.Exists(workspace.Paths.ProfileDirectory("matdaaiga")));
         Assert.False(store.Exists("matdaAIga"));
         Assert.Equal("default", store.GetActiveProfile());
+
+        // Removing 'default' (last profile) also removes its state folder and clears active config.
+        var video = workspace.Guard.Inspect(workspace.CreateVideo(), InputFileKind.Video);
+        var defaultStateStore = new ProtectedUploadStateStore(workspace.Paths, "default");
+        defaultStateStore.Save(UploadState.KeyFor(video), new UploadState { VideoPath = video.DisplayPath, VideoFingerprint = video.Fingerprint, VideoId = "vid-1" });
+        Assert.True(Directory.Exists(workspace.Paths.StateDirectory));
+
+        var second = store.DeleteProfile("default");
+        Assert.True(second.WasActive);
+        Assert.Null(second.NewActiveProfile);
+        Assert.False(Directory.Exists(workspace.Paths.StateDirectory));
+        Assert.False(store.Exists("default"));
+        Assert.Null(store.GetActiveProfile());
+        Assert.Empty(store.ListProfiles());
     }
 
     [Fact]
@@ -169,12 +216,14 @@ public sealed class ProfileTests : IDisposable
         var store = new ProfileStore(workspace.Paths);
 
         Assert.Null(store.LoadConfig());
-        Assert.Equal("default", store.GetActiveProfile());
+        Assert.Null(store.GetActiveProfile());
+        Assert.Null(store.TryResolveProfile(null, _ => null));
         Assert.Null(store.LoadProfile("default"));
         Assert.Null(store.LoadProfile("work"));
-        Assert.Equal(["default"], store.ListProfiles());
-        Assert.True(store.Exists("default"));
+        Assert.Empty(store.ListProfiles());
+        Assert.False(store.Exists("default"));
         Assert.False(store.Exists("work"));
+        Assert.Equal("default", store.SuggestNewProfileName());
         Assert.False(Directory.Exists(workspace.Paths.Root));
     }
 
