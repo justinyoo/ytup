@@ -302,9 +302,9 @@ internal static class AuthCommands
     {
         var profile = CreateProfileOption();
         var clientSecret = CreateClientSecretOption();
-        var forceSsl = new Option<bool>("--force-ssl")
+        var uploadOnly = new Option<bool>("--upload-only")
         {
-            Description = "Also grant youtube.force-ssl, which captions, playlists, and publishing or scheduling need. Without it, only youtube.upload (plus read-only account/channel identification) is requested.",
+            Description = "Request only youtube.upload (plus read-only account/channel identification) instead of youtube.force-ssl. Covers private uploads and thumbnails only; captions, playlists, and publishing or scheduling require a full sign-in.",
         };
         var force = new Option<bool>("--force")
         {
@@ -324,10 +324,10 @@ internal static class AuthCommands
             }
         });
 
-        var command = new Command("login", "Sign in with Google in your browser for a profile. Requests youtube.upload plus read-only account/channel identification unless --force-ssl is given.")
+        var command = new Command("login", "Sign in with Google in your browser for a profile. Requests youtube.force-ssl plus account identification by default; use --upload-only for private uploads and thumbnails only.")
         {
             profile,
-            forceSsl,
+            uploadOnly,
             force,
             timeout,
             clientSecret,
@@ -340,9 +340,8 @@ internal static class AuthCommands
             var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), resolved.Name);
             var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, resolved.Name);
 
-            IReadOnlyList<string> scopes = parseResult.GetValue(forceSsl)
-                ? [YouTubeScopes.Upload, YouTubeScopes.ForceSsl]
-                : [YouTubeScopes.Upload];
+            var isUploadOnly = parseResult.GetValue(uploadOnly);
+            IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
 
             var interaction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), resolved.Name);
             var result = await connector.LoginAsync(
@@ -356,6 +355,13 @@ internal static class AuthCommands
             environment.Console.MarkupLine(result.UsedBrowser
                 ? $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}."
                 : $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}. Use --force to sign in again.");
+
+            if (isUploadOnly && !result.UsedBrowser && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+            {
+                var profileFlag = resolved.Name == ProfileName.Default ? string.Empty : $" --profile {resolved.Name}";
+                environment.Console.MarkupLine(
+                    $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
+            }
 
             if (result.Identity?.AccountEmail is { } email)
             {
@@ -699,7 +705,7 @@ internal static class AuthCommands
     {
         YouTubeScopes.Upload => "upload videos and set thumbnails",
         YouTubeScopes.ReadOnly => "read your YouTube channel name and handle",
-        YouTubeScopes.ForceSsl => "add captions, add to playlists, and change privacy or schedule",
+        YouTubeScopes.ForceSsl => "upload videos, set thumbnails, read your channel, add captions and playlists, and change privacy or schedule",
         YouTubeScopes.OpenId => "identify your Google account",
         YouTubeScopes.Email => "read your Google account email address",
         var other => other,

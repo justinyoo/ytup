@@ -519,11 +519,11 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public async Task AuthLogin_UsesProfileShowsAccountAndChannelAndHintsSwitch()
+    public async Task AuthLogin_UsesProfileDefaultsToForceSslAndSupportsUploadOnlyOptIn()
     {
         workspace.CreateClientSecret();
         connector.CustomLoginResult = new LoginResult(
-            new HashSet<string>([YouTubeScopes.Upload, YouTubeScopes.ReadOnly, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
             UsedBrowser: true,
             new ProfileIdentity
             {
@@ -535,10 +535,30 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Work-KR"));
         Assert.Equal("work-kr", connector.LastProfile);
+        Assert.Equal([YouTubeScopes.ForceSsl], connector.LoginRequiredScopes);
         Assert.Contains("Signed in to profile 'work-kr'", console.Output);
         Assert.Contains("work@example.com", console.Output);
         Assert.Contains("Work Tech (@worktech)", console.Output);
         Assert.Contains("ytup auth switch work-kr", console.Output);
+
+        // --upload-only requests only youtube.upload (plus identity scopes).
+        connector.CustomLoginResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.Upload, YouTubeScopes.ReadOnly, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: true,
+            null);
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--upload-only"));
+        Assert.Equal([YouTubeScopes.Upload], connector.LoginRequiredScopes);
+
+        // Already holding youtube.force-ssl with --upload-only explains how to narrow permissions.
+        connector.CustomLoginResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: false,
+            null);
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--upload-only", "--profile", "work-kr"));
+        Assert.Contains("auth logout --profile work-kr", console.Output);
+
+        // Removed --force-ssl option is rejected.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "login", "--force-ssl"));
     }
 
     [Fact]
@@ -964,6 +984,56 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Upload_GuidedEditorPreFillsProfileDefaultDescriptionAndOverwritesOnSave()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("template.md", "Channel footer template");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetDefaults("default", new ProfileUploadDefaults
+        {
+            DescriptionFile = workspace.PathOf("template.md"),
+        });
+
+        var editor = new FakeEditor("Video body\n\nChannel footer template");
+        descriptionEditor = editor;
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("talk.mp4");
+        console.Input.PushTextWithEnter("Prefill test");
+        console.Input.PushTextWithEnter("y"); // Open editor -> pre-filled with template.md
+        console.Input.PushTextWithEnter("");  // No tags
+        console.Input.PushTextWithEnter("");  // No thumbnail
+        console.Input.PushTextWithEnter("");  // No captions
+        console.Input.PushKey(ConsoleKey.Enter); // Private
+        console.Input.PushTextWithEnter("y"); // Confirm
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "upload"));
+        Assert.Equal("Channel footer template", editor.LastInitialText);
+        Assert.Equal("Video body\n\nChannel footer template", connector.Client.Inserted!.Description);
+    }
+
+    [Fact]
+    public async Task Upload_SummaryMarksForceSslTokenAsAlreadyGrantedForPrivateUploads()
+    {
+        workspace.CreateVideo();
+        connector.CustomStatus = new AuthStatus(
+            "default",
+            workspace.ClientSecretPath,
+            true,
+            "123-abc.apps.googleusercontent.com",
+            null,
+            workspace.Paths.TokensDirectory,
+            SignedIn: true,
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            HasRefreshToken: true,
+            DateTimeOffset.UtcNow.AddHours(1),
+            null);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Private", "--dry-run", "--no-input"));
+        Assert.Contains("Already granted.", console.Output);
+        Assert.DoesNotContain("lacks youtube.upload", console.Output);
+    }
+
+    [Fact]
     public async Task AuthStatus_NeverPrintsIdTokenOrClientSecret()
     {
         workspace.CreateClientSecret("GOCSPX-super-secret");
@@ -1106,8 +1176,11 @@ public sealed class CliTests : IDisposable
 
     private sealed class FakeEditor(string text, Action? onEdit = null) : IDescriptionEditor
     {
+        public string? LastInitialText { get; private set; }
+
         public Task<string?> EditAsync(string initialText, CancellationToken cancellationToken)
         {
+            LastInitialText = initialText;
             onEdit?.Invoke();
             return Task.FromResult<string?>(text);
         }

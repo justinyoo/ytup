@@ -53,9 +53,13 @@ internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator
             },
         };
 
+        var optionalScopes = requiredScopes.Contains(YouTubeScopes.ForceSsl)
+            ? YouTubeScopes.AccountIdentity
+            : YouTubeScopes.Identity;
+
         var credential = await authenticator.AuthorizeAsync(
             requiredScopes,
-            YouTubeScopes.Identity,
+            optionalScopes,
             upgradeOptionalScopes: true,
             wrapped,
             forceSignIn,
@@ -113,9 +117,13 @@ internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator
 
     public async Task<IYouTubeClient> ConnectAsync(IReadOnlySet<string> scopes, LoginInteraction? interaction, CancellationToken cancellationToken)
     {
+        var optionalScopes = scopes.Contains(YouTubeScopes.ForceSsl)
+            ? YouTubeScopes.AccountIdentity
+            : YouTubeScopes.Identity;
+
         var credential = await authenticator.AuthorizeAsync(
             scopes,
-            YouTubeScopes.Identity,
+            optionalScopes,
             upgradeOptionalScopes: false,
             interaction,
             forceSignIn: false,

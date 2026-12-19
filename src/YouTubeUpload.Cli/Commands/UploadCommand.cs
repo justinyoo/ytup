@@ -63,7 +63,7 @@ internal static class UploadCommand
         if (interactive)
         {
             var guided = metaPath is null && !MetadataMerger.HasAnyValue(fromOptions with { Video = null });
-            var prompted = await new MetadataPrompter(environment).PromptAsync(metadata, guided, cancellationToken, profileDefaults).ConfigureAwait(false);
+            var prompted = await new MetadataPrompter(environment).PromptAsync(metadata, guided, cancellationToken, profileDefaults, guard).ConfigureAwait(false);
             metadata = MetadataMerger.Merge(metadata, prompted);
         }
 

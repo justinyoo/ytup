@@ -131,7 +131,7 @@ internal static class SummaryRenderer
             return $"Permissions: {Escape(needed)}{Escape(why)}. [yellow]You'll sign in with Google in your browser.[/]";
         }
 
-        var missing = plan.RequiredScopes.Where(scope => !auth.GrantedScopes.Contains(scope)).ToList();
+        var missing = plan.RequiredScopes.Where(scope => !YouTubeScopes.Satisfies(auth.GrantedScopes, scope)).ToList();
         return missing.Count == 0
             ? $"Permissions: {Escape(needed)}{Escape(why)}. [green]Already granted.[/]"
             : $"Permissions: {Escape(needed)}{Escape(why)}. [yellow]Your sign-in lacks {Escape(AuthCommands.FormatScopes(missing))}; your browser will ask you to grant it.[/]";

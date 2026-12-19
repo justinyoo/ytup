@@ -140,7 +140,20 @@ public sealed class AuthTests : IDisposable
             authenticator.AuthorizeAsync([YouTubeScopes.Upload, YouTubeScopes.ForceSsl], interaction: null, forceSignIn: false, CancellationToken.None));
 
         Assert.Contains("youtube.force-ssl", exception.Message);
-        Assert.Contains("--force-ssl", exception.Message);
+        Assert.Contains("auth login", exception.Message);
+        Assert.DoesNotContain("--force-ssl", exception.Message);
+    }
+
+    [Fact]
+    public async Task Authorize_ReusesAForceSslSignInForUploadOnlyRequirements()
+    {
+        workspace.CreateClientSecret();
+        await StoreTokenAsync($"{YouTubeScopes.ForceSsl} {YouTubeScopes.OpenId} {YouTubeScopes.Email}");
+        var authenticator = new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath);
+
+        var credential = await authenticator.AuthorizeAsync([YouTubeScopes.Upload], interaction: null, forceSignIn: false, CancellationToken.None);
+
+        Assert.Equal("ya29.stored-access-token", credential.Token.AccessToken);
     }
 
     [Fact]
@@ -260,6 +273,12 @@ public sealed class AuthTests : IDisposable
         Assert.False(YouTubeScopes.CanReadChannel(parsed));
         Assert.True(YouTubeScopes.CanReadChannel(YouTubeScopes.Parse(YouTubeScopes.ReadOnly)));
         Assert.True(YouTubeScopes.CanReadChannel(YouTubeScopes.Parse(YouTubeScopes.ForceSsl)));
+
+        var forceSslOnly = YouTubeScopes.Parse(YouTubeScopes.ForceSsl);
+        Assert.True(YouTubeScopes.Satisfies(forceSslOnly, YouTubeScopes.Upload));
+        Assert.True(YouTubeScopes.Satisfies(forceSslOnly, YouTubeScopes.ReadOnly));
+        Assert.True(YouTubeScopes.Satisfies(forceSslOnly, YouTubeScopes.ForceSsl));
+        Assert.False(YouTubeScopes.Satisfies(parsed, YouTubeScopes.ForceSsl));
     }
 
     [Fact]

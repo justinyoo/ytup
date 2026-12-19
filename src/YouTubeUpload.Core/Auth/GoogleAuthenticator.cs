@@ -169,8 +169,8 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
         }
 
         var granted = YouTubeScopes.Parse(token?.Scope);
-        var hasRequired = normalizedRequired.All(granted.Contains);
-        var needsOptionalUpgrade = upgradeOptionalScopes && interaction is not null && normalizedOptional.Any(scope => !granted.Contains(scope));
+        var hasRequired = normalizedRequired.All(scope => YouTubeScopes.Satisfies(granted, scope));
+        var needsOptionalUpgrade = upgradeOptionalScopes && interaction is not null && normalizedOptional.Any(scope => !YouTubeScopes.Satisfies(granted, scope));
 
         if (token is not null && hasRequired && !needsOptionalUpgrade)
         {
@@ -203,15 +203,21 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 
         if (interaction is null)
         {
-            var missing = normalizedRequired.Where(scope => !granted.Contains(scope)).Select(YouTubeScopes.ShortName).ToList();
+            var missing = normalizedRequired.Where(scope => !YouTubeScopes.Satisfies(granted, scope)).Select(YouTubeScopes.ShortName).ToList();
             throw new AuthenticationRequiredException(token is null
                 ? $"Not signed in for profile '{Profile}'. Run '{AppInfo.Name} auth login{ProfileFlagHint}' first."
-                : $"This run needs the {string.Join(", ", missing)} permission for profile '{Profile}'. Run '{AppInfo.Name} auth login --force-ssl{ProfileFlagHint}' first.");
+                : $"This run needs the {string.Join(", ", missing)} permission for profile '{Profile}'. Run '{AppInfo.Name} auth login{ProfileFlagHint}' first.");
         }
 
-        var desired = normalizedRequired.Union(normalizedOptional, StringComparer.Ordinal).ToList();
+        var desired = normalizedRequired.Union(normalizedOptional, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        if (desired.Contains(YouTubeScopes.ForceSsl))
+        {
+            desired.Remove(YouTubeScopes.Upload);
+            desired.Remove(YouTubeScopes.ReadOnly);
+        }
+
         var requested = granted.Union(desired, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var newScopes = desired.Where(scope => !granted.Contains(scope)).Order(StringComparer.Ordinal).ToList();
+        var newScopes = desired.Where(scope => !YouTubeScopes.Satisfies(granted, scope)).Order(StringComparer.Ordinal).ToList();
         return await SignInAsync(secrets, requested, newScopes, extends: token is not null, normalizedRequired, interaction, cancellationToken).ConfigureAwait(false);
     }
 
@@ -292,7 +298,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 
         // Google's consent screen lets people untick individual scopes.
         var granted = YouTubeScopes.Parse(token.Scope);
-        var missing = requiredScopes.Where(scope => !granted.Contains(scope)).Select(YouTubeScopes.ShortName).ToList();
+        var missing = requiredScopes.Where(scope => !YouTubeScopes.Satisfies(granted, scope)).Select(YouTubeScopes.ShortName).ToList();
         if (missing.Count > 0)
         {
             throw new AuthenticationFailedException(

@@ -53,7 +53,7 @@ ytup upload --video my-video.mp4
 
 ## Security
 
-- **OAuth & least privilege**: Desktop app client with PKCE (S256), `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. Requests `youtube.upload` plus read-only account/channel identification (`youtube.readonly`, `openid`, `email`) by default; `youtube.force-ssl` is asked only when captions, a playlist, or publishing need it, and never `youtube` or `youtubepartner`.
+- **OAuth & least privilege**: Desktop app client with PKCE (S256), `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. Requests `youtube.force-ssl` plus account identification (`openid`, `email`) by default so uploads, channel display, captions, playlists, and publishing work with one sign-in, with an `--upload-only` opt-in (`youtube.upload` + `youtube.readonly`, `openid`, `email`) for private uploads and thumbnails only; never requests `youtube` or `youtubepartner`.
 - **Token & file protection**: tokens, upload progress, profile configuration, and `client_secret.json` live in `~/.ytup` (DPAPI on Windows, `0600` in a `0700` folder elsewhere). Secrets are never printed, even with `--verbose`, and input files are checked against per-type allowlists and the app folder.
 - See [Security design](docs/design.md#security-design) for details, and [Revoking access](docs/google-cloud-setup.md#revoking-access) to sign out or remove the app.
 

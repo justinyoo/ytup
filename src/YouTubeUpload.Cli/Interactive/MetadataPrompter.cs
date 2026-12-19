@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Spectre.Console;
 using YouTubeUpload.Core.Metadata;
 using YouTubeUpload.Core.Profiles;
@@ -25,7 +26,8 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         VideoMetadata current,
         bool guided,
         CancellationToken cancellationToken,
-        ProfileUploadDefaults? profileDefaults = null)
+        ProfileUploadDefaults? profileDefaults = null,
+        InputFileGuard? guard = null)
     {
         string? video = null;
         string? title = null;
@@ -54,15 +56,18 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         {
             var hasDefaultDescription = profileDefaults?.Description is not null || profileDefaults?.DescriptionFile is not null;
             var descriptionPrompt = hasDefaultDescription
-                ? "Write a description in your editor? (profile default is set)"
+                ? "Edit the description in your editor? (pre-filled with profile default; no keeps default)"
                 : "Write a description in your editor?";
             if (current.Description is null && current.DescriptionFile is null
                 && await Console.PromptAsync(new ConfirmationPrompt(descriptionPrompt) { DefaultValue = !hasDefaultDescription }, cancellationToken).ConfigureAwait(false))
             {
-                description = await environment.DescriptionEditor.EditAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+                var initialText = ReadDefaultDescription(profileDefaults, guard);
+                description = await environment.DescriptionEditor.EditAsync(initialText, cancellationToken).ConfigureAwait(false);
                 if (description is null)
                 {
-                    Console.MarkupLine("[yellow]The editor didn't finish; continuing without a description.[/]");
+                    Console.MarkupLine(hasDefaultDescription
+                        ? "[yellow]The editor didn't finish; keeping the profile default description.[/]"
+                        : "[yellow]The editor didn't finish; continuing without a description.[/]");
                 }
             }
 
@@ -242,4 +247,32 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
     /// <summary>Terminals wrap dragged-and-dropped paths in quotes.</summary>
     private static string TrimQuotes(string value) => value.Trim().Trim('"', '\'').Trim();
+
+    private string ReadDefaultDescription(ProfileUploadDefaults? profileDefaults, InputFileGuard? guard)
+    {
+        if (profileDefaults?.Description is { } inline)
+        {
+            return inline;
+        }
+
+        if (profileDefaults?.DescriptionFile is not { } path || guard is null)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            using var file = guard.Open(path, InputFileKind.DescriptionText);
+            using var reader = new StreamReader(
+                file.Stream,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
+                detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        catch (Exception ex) when (ex is InputFileRejectedException or DecoderFallbackException or IOException)
+        {
+            Console.MarkupLine($"[yellow]Couldn't read the profile default description file '{Markup.Escape(path)}'; opening an empty editor.[/]");
+            return string.Empty;
+        }
+    }
 }
