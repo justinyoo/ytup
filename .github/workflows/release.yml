@@ -284,6 +284,8 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
 
       # Push all RID-specific and 'any' sub-packages before the top-level pointer package so installs never resolve missing targets.
+      # --skip-duplicate on sub-packages allows re-running a partially succeeded publish job, while the final pointer push stays
+      # strict so an already-published release version still fails with 409 Conflict.
       - name: Push to nuget.org
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
@@ -310,7 +312,8 @@ jobs:
             echo "Pushing sub-package: $pkg"
             dotnet nuget push "$pkg" \
               --api-key "$NUGET_API_KEY" \
-              --source https://api.nuget.org/v3/index.json
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
           done
 
           echo "Pushing pointer package: $pointer"
