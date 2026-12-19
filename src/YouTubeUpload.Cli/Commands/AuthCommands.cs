@@ -419,7 +419,7 @@ internal static class AuthCommands
             var active = profileStore.GetActiveProfile();
             if (resolved.Source == ProfileSource.Option && !ProfileName.Equals(displayName, active))
             {
-                environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch {profileLabel}'.[/]");
+                environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
             }
 
             return ExitCodes.Success;
@@ -430,21 +430,23 @@ internal static class AuthCommands
 
     private static Command CreateSwitch(CliEnvironment environment)
     {
-        var name = new Argument<string>("name")
+        var profile = new Option<string>("--profile")
         {
             Description = "The profile name (kebab-case) to make active.",
+            HelpName = "name",
+            Required = true,
         };
 
         var command = new Command("switch", "Make an existing profile the active one.")
         {
-            name,
+            profile,
         };
 
         command.SetAction(async parseResult =>
         {
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var target = profileStore.GetDisplayName(parseResult.GetValue(name)!);
+            var target = profileStore.GetDisplayName(parseResult.GetValue(profile)!);
 
             if (!profileStore.Exists(target))
             {
@@ -727,9 +729,11 @@ internal static class AuthCommands
 
     private static Command CreateRemove(CliEnvironment environment)
     {
-        var name = new Argument<string>("name")
+        var profile = new Option<string>("--profile")
         {
             Description = "The profile name (kebab-case) to remove. The built-in 'default' profile can't be removed.",
+            HelpName = "name",
+            Required = true,
         };
         var force = new Option<bool>("--force")
         {
@@ -747,7 +751,7 @@ internal static class AuthCommands
 
         var command = new Command("remove", "Remove a profile, revoking its sign-in and deleting its local token, upload defaults, saved upload progress, and profile-specific OAuth client.")
         {
-            name,
+            profile,
             force,
             noRevoke,
             noInput,
@@ -758,7 +762,7 @@ internal static class AuthCommands
         {
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var target = profileStore.GetDisplayName(parseResult.GetValue(name)!);
+            var target = profileStore.GetDisplayName(parseResult.GetValue(profile)!);
 
             if (ProfileName.Equals(target, ProfileName.Default))
             {

@@ -541,7 +541,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("Signed in to profile 'Work-KR'", console.Output);
         Assert.Contains("work@example.com", console.Output);
         Assert.Contains("Work Tech (@worktech)", console.Output);
-        Assert.Contains("ytup auth switch Work-KR", console.Output);
+        Assert.Contains("ytup auth switch --profile Work-KR", console.Output);
 
         // --upload-only requests only youtube.upload (plus identity scopes).
         connector.CustomLoginResult = new LoginResult(
@@ -612,10 +612,14 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task AuthSwitch_SwitchesExistingProfileAndRejectsUnknownOrInvalidNames()
     {
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "bad_name"));
+        // Bare positional name points to --profile <name>.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "work"));
+        Assert.Contains("--profile <name>", error.ToString());
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "--profile", "bad_name"));
         Assert.Contains("kebab-case", errorConsole.Output);
 
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "missing-profile"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "--profile", "missing-profile"));
         Assert.Contains("doesn't exist", errorConsole.Output);
         Assert.Contains("auth login --profile missing-profile", errorConsole.Output);
 
@@ -623,14 +627,14 @@ public sealed class CliTests : IDisposable
         profileStore.SetIdentity("2nd-channel", new ProfileIdentity { AccountEmail = "two@example.com", ChannelTitle = "Second" });
         await StoreSignInAsync("2nd-channel");
 
-        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "2ND-Channel"));
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "--profile", "2ND-Channel"));
         Assert.Equal("2nd-channel", profileStore.GetActiveProfile());
         Assert.Contains("Active profile is now '2nd-channel'", console.Output);
         Assert.Contains("Second", console.Output);
         Assert.Contains("two@example.com", console.Output);
 
         extraEnv[AppInfo.ProfileEnvironmentVariable] = "default";
-        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "2nd-channel"));
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "--profile", "2nd-channel"));
         Assert.Contains(AppInfo.ProfileEnvironmentVariable, errorConsole.Output);
     }
 
@@ -1128,7 +1132,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("matdaAIga", console.Output);
 
         // auth switch with lowercase activates and displays 'matdaAIga'.
-        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "matdaaiga"));
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "--profile", "matdaaiga"));
         Assert.Contains("Active profile is now 'matdaAIga'", console.Output);
 
         // defaults set/show with lowercase preserves 'matdaAIga'.
@@ -1220,30 +1224,34 @@ public sealed class CliTests : IDisposable
         await StoreSignInAsync("matdaAIga");
         await StoreSignInAsync("default");
 
+        // Bare positional name points to --profile <name>.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "matdaAIga", "--force"));
+        Assert.Contains("--profile <name>", error.ToString());
+
         // Built-in 'default' can't be removed.
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "default", "--force"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "--profile", "default", "--force"));
         Assert.Contains("can't be removed", errorConsole.Output);
 
         // Unknown profile fails cleanly.
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "no-such-profile", "--force"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "--profile", "no-such-profile", "--force"));
         Assert.Contains("doesn't exist", errorConsole.Output);
 
         // Non-interactive without --force refuses.
-        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "matdaaiga"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "--profile", "matdaaiga"));
         Assert.Contains("--force", errorConsole.Output);
         Assert.True(profileStore.Exists("matdaAIga"));
 
         // Interactive decline keeps everything intact.
         console.Profile.Capabilities.Interactive = true;
         console.Input.PushTextWithEnter("n");
-        Assert.Equal(ExitCodes.Error, await RunAsync(interactive: true, "auth", "remove", "matdaaiga", "--no-revoke"));
+        Assert.Equal(ExitCodes.Error, await RunAsync(interactive: true, "auth", "remove", "--profile", "matdaaiga", "--no-revoke"));
         Assert.Contains("Remove profile 'matdaAIga'? [y/N] (N):", console.Output);
         Assert.True(profileStore.Exists("matdaAIga"));
 
         // Interactive confirm deletes profile folder + token, keeps default token, resets active to default, warns on YTUP_PROFILE.
         extraEnv[AppInfo.ProfileEnvironmentVariable] = "matdaAIga";
         console.Input.PushTextWithEnter("y");
-        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "remove", "matdaaiga", "--no-revoke"));
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "remove", "--profile", "matdaaiga", "--no-revoke"));
         Assert.Contains("Removed profile 'matdaAIga'.", console.Output);
         Assert.Contains("Active profile reset to 'default'.", console.Output);
         Assert.Contains(AppInfo.ProfileEnvironmentVariable, errorConsole.Output);
