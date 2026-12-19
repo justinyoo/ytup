@@ -6,7 +6,7 @@
 - **Options**: pass the title, tags, thumbnail, captions, playlist, and privacy or schedule on the command line.
 - **JSON metadata**: keep the metadata in a JSON file with schema-backed completion and validation in VS Code.
 
-Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. Multiple Google accounts and YouTube channels are supported with named **profiles** (`auth login --profile`, `auth switch`, `auth list`) and per-profile upload defaults (`ytup defaults`).
+Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. You can also manage multiple Google accounts and YouTube channels with named **profiles** (`auth login --profile`, `auth switch --profile`, `auth list`) and per-profile upload defaults (`ytup defaults`).
 
 ## Requirements
 
@@ -57,8 +57,8 @@ ytup upload --video my-video.mp4 --meta video.json
 
 ## Security
 
-- **OAuth & least privilege**: Desktop app client with PKCE (S256), `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. Requests `youtube.force-ssl` plus account identification (`openid`, `email`) by default so uploads, channel display, captions, playlists, and publishing work with one sign-in, with an `--upload-only` opt-in (`youtube.upload` + `youtube.readonly`, `openid`, `email`) for private uploads and thumbnails only; never requests `youtube` or `youtubepartner`.
-- **Token & file protection**: tokens, upload progress, profile configuration, and `client_secret.json` live in `~/.ytup` (DPAPI on Windows, `0600` in a `0700` folder elsewhere). Secrets are never printed, even with `--verbose`, and input files are checked against per-type allowlists and the app folder.
+- **OAuth & least privilege**: Uses a Desktop app client with PKCE (S256), a `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. By default, `auth login` requests `youtube.force-ssl`, `openid`, and `email` so uploads, channel display, captions, playlists, and publishing work in one sign-in. Pass `--upload-only` to request only `youtube.upload`, `youtube.readonly`, `openid`, and `email` for private uploads and thumbnails. `ytup` never requests `youtube` or `youtubepartner`.
+- **Token & file protection**: Tokens, upload progress, profile configuration, and `client_secret.json` live in `~/.ytup` (DPAPI on Windows; `0600` in a `0700` folder elsewhere). Secrets are never printed, even with `--verbose`, and input files are checked against per-type allowlists and the settings folder.
 - See [Security design](https://github.com/justinyoo/ytup/blob/main/docs/design.md#security-design) for details, and [Revoking access](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md#revoking-access) to sign out or remove the app.
 
 ## Documentation and feedback

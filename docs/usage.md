@@ -39,13 +39,13 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 
 | Command | What it does |
 |---|---|
-| `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting affected local sign-ins). |
-| `ytup auth login [--profile <name>] [--switch] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. On first sign-in without `--profile`, prompts for a profile name (default `default`) and makes it active. When signing into a non-active profile, `--switch` makes it active automatically; otherwise an interactive terminal asks `Switch active profile to '<name>'? [y/N] (N)`. When the active profile is already signed in without `--profile`, offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in; with `--profile`, asks `[y/N] (N)`. Requests `youtube.force-ssl` + `openid` + `email` by default, or use `--upload-only` for private uploads and thumbnails only. `--force` signs in again without prompting, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
+| `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the downloaded OAuth client file as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, offers the newest `client_secret*.json` in your Downloads folder or fixes the permissions of an installed client. `--force` replaces a different installed client without asking and deletes affected local sign-ins. |
+| `ytup auth login [--profile <name>] [--switch] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. Requests `youtube.force-ssl`, `openid`, and `email` by default; pass `--upload-only` for private uploads and thumbnails only. Prompts for a profile name on first sign-in (default: `default`), and uses `--switch` to activate the profile immediately. `--force` signs in again without asking, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). See [Profiles and multiple accounts](#profiles-and-multiple-accounts). |
 | `ytup auth switch --profile <name>` | Makes an existing profile the active one. |
 | `ytup auth list` | Lists existing profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
 | `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
-| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. Keeps profile defaults and OAuth client files. |
-| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input]` | Removes any profile (including `default`): revokes and deletes its token and deletes its profile folder (upload defaults, saved progress, and any profile-specific OAuth client). If it was active, switches to the first remaining profile or clears the active selection. |
+| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. Keeps upload defaults and OAuth client files. |
+| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input]` | Removes any profile (including `default`): revokes and deletes its token and deletes its local folder (upload defaults, saved progress, and any per-profile OAuth client). If the removed profile was active, switches to the first remaining profile or clears the active selection. |
 | `ytup defaults [show] [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
 | `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
 | `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
@@ -53,7 +53,7 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file (`-o` is short for `--output`). |
 
-Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
+Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
 
 Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
 
@@ -77,7 +77,14 @@ Profile resolution follows this order:
 
 1. `--profile <name>` on the command line
 2. `YTUP_PROFILE` environment variable
-3. Active profile saved by `ytup auth switch --profile <name>` (set automatically on your first `ytup auth login`, or `default` if an existing legacy sign-in is present)
+3. Active profile saved by `ytup auth switch --profile <name>` (set automatically on your first `ytup auth login`, or `default` when an existing legacy sign-in is present)
+
+Interactive `ytup auth login` behavior:
+
+- **First sign-in (no profiles yet)**: prompts for a profile name (default: `default`) and makes it active.
+- **Active profile expired or signed out**: signs the active profile back in directly.
+- **Active profile already signed in** (without `--profile` or `--force`): offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in. With `--profile`, asks `[y/N] (N)` before re-signing in.
+- **Signing into a non-active profile**: pass `--switch` to activate it immediately; otherwise, an interactive terminal asks `Switch active profile to '<name>'? [y/N] (N)`.
 
 ```bash
 # First sign-in: asks for a profile name (default: 'default') and makes it active
@@ -97,11 +104,11 @@ ytup auth status --profile work
 # One-off upload to another profile without switching
 ytup upload --profile work --video demo.mp4 --title "Work demo"
 
-# Sign out one profile, or every signed-in profile at once (keeps defaults/client)
+# Sign out one profile, or every signed-in profile at once (keeps defaults and client files)
 ytup auth logout --profile work
 ytup auth logout --all
 
-# Permanently remove any profile (token, defaults, state, per-profile client)
+# Permanently remove any profile (token, defaults, state, and any per-profile client)
 ytup auth remove --profile work
 ```
 
@@ -133,7 +140,10 @@ ytup defaults clear --profile work --all
 
 - Supported fields: `--description` (`-d`), `--description-file` (stored as an absolute path), `--tags`, `--category`, `--language`, `--playlist`, `--privacy` (`private`, `unlisted`, `public`), `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license`. Per-video fields (`--video`, `--title`, `--thumbnail`, `--caption`, `--publish-at`) are intentionally excluded.
 - `defaults set` merges incrementally with existing defaults and validates every field before saving. Setting `--description` replaces any saved `--description-file`, and vice versa.
-- During `ytup upload`, CLI options and `--meta` values overwrite profile defaults field by field (including `description` and `tags`). In interactive guided mode (`ytup upload`), defaults act as hints and templates: declining the editor keeps a default description, opening the editor pre-fills it with the default description or description file so you can edit it as a template, leaving tags empty keeps default tags, and the default privacy appears first in the visibility picker.
+- During `ytup upload`, CLI options and `--meta` values overwrite profile defaults field by field (including `description` and `tags`). In interactive guided mode (`ytup upload`):
+  - Declining the description editor keeps the default description; opening the editor pre-fills it with the default description or description file so you can edit it as a template.
+  - Leaving tags empty keeps the default tags.
+  - The default privacy appears first in the visibility picker.
 - Defaults are kept when you run `ytup auth logout` or `ytup auth logout --all`.
 
 ## Interactive mode
@@ -192,7 +202,7 @@ ytup upload --video demo.mp4 \
 | `--yes, -y` | | Skip the confirmation prompt. |
 | `--dry-run` | | Validate and print the plan without signing in or uploading. |
 | `--restart` | | Discard saved progress for this video file (for the selected profile) and start a new upload. |
-| `--profile <name>` | | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile, then `default`. |
+| `--profile <name>` | | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile (or `default` if none is configured). |
 | `--client-secret <path>` | | Path to the Desktop app OAuth `client_secret.json`. Defaults to `YTUP_CLIENT_SECRET`, then `~/.ytup/profiles/<name>/client_secret.json`, then `~/.ytup/client_secret.json`. |
 
 ## JSON metadata
