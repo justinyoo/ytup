@@ -157,7 +157,7 @@ internal static class UploadCommand
             var confirmPrompt = channelLabel is null
                 ? $"Upload to profile '{Markup.Escape(resolvedProfile.Name)}' with these settings?"
                 : $"Upload to '{Markup.Escape(resolvedProfile.Name)}' ({Markup.Escape(channelLabel)}) with these settings?";
-            var confirmed = await console.PromptAsync(new ConfirmationPrompt(confirmPrompt) { DefaultValue = false }, cancellationToken).ConfigureAwait(false);
+            var confirmed = await console.PromptAsync(ConfirmationPrompts.Create(confirmPrompt, defaultValue: false), cancellationToken).ConfigureAwait(false);
             if (!confirmed)
             {
                 console.MarkupLine("Aborted. Nothing was uploaded.");

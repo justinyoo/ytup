@@ -413,6 +413,7 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "init"));
 
+        Assert.Contains("Install it? [Y/n] (Y):", console.Output);
         Assert.Contains("222-new", File.ReadAllText(workspace.ClientSecretPath));
         Assert.Contains("1 older client_secret file", console.Output);
         Assert.False(File.Exists(newer));
@@ -583,13 +584,13 @@ public sealed class CliTests : IDisposable
         Assert.Contains("Use --force to sign in again.", console.Output);
         Assert.Contains("old@example.com", console.Output);
 
-        // 2. Interactive + default/no: shows current identity, asks to sign in again, keeps existing sign-in.
+        // 2. Interactive + default/no: shows current identity, asks to sign in again with [y/N] (N), keeps existing sign-in.
         connector.LoginCallCount = 0;
         console.Profile.Capabilities.Interactive = true;
-        console.Input.PushTextWithEnter("n");
+        console.Input.PushTextWithEnter("");
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
         Assert.Equal(1, connector.LoginCallCount);
-        Assert.Contains("Sign in again for profile 'default'?", console.Output);
+        Assert.Contains("Sign in again for profile 'default'? [y/N] (N):", console.Output);
 
         // 3. Interactive + yes: triggers forced re-login and displays the new account & channel.
         connector.LoginCallCount = 0;

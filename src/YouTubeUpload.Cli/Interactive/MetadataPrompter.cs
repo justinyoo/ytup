@@ -59,7 +59,7 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
                 ? "Edit the description in your editor? (pre-filled with profile default; no keeps default)"
                 : "Write a description in your editor?";
             if (current.Description is null && current.DescriptionFile is null
-                && await Console.PromptAsync(new ConfirmationPrompt(descriptionPrompt) { DefaultValue = !hasDefaultDescription }, cancellationToken).ConfigureAwait(false))
+                && await Console.PromptAsync(ConfirmationPrompts.Create(descriptionPrompt, defaultValue: !hasDefaultDescription), cancellationToken).ConfigureAwait(false))
             {
                 var initialText = ReadDefaultDescription(profileDefaults, guard);
                 description = await environment.DescriptionEditor.EditAsync(initialText, cancellationToken).ConfigureAwait(false);

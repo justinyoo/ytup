@@ -6,6 +6,7 @@ using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
+using YouTubeUpload.Cli.Interactive;
 
 namespace YouTubeUpload.Cli.Commands;
 
@@ -135,7 +136,7 @@ internal static class AuthCommands
                 $"[yellow]A different OAuth client is in use:[/] {Markup.Escape(existingLabel)}. Replacing it deletes {(targetProfile is null ? "local sign-ins using the shared client" : $"the local sign-in for profile '{Markup.Escape(targetProfile)}'")}. " +
                 $"To also revoke access at Google, answer no and run '{AppInfo.Name} auth logout{Markup.Escape(profileArg)}' first.");
             var replace = await console.PromptAsync(
-                new ConfirmationPrompt($"Replace it with {Markup.Escape(ClientSecretsLoader.DescribeClientId(source.ClientId))}?") { DefaultValue = false },
+                ConfirmationPrompts.Create($"Replace it with {Markup.Escape(ClientSecretsLoader.DescribeClientId(source.ClientId))}?", defaultValue: false),
                 cancellationToken).ConfigureAwait(false);
             if (!replace)
             {
@@ -251,7 +252,7 @@ internal static class AuthCommands
         };
         environment.Console.MarkupLine(
             $"Found {Markup.Escape(newest.FullName)}, downloaded {newest.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}.{others}");
-        var install = await environment.Console.PromptAsync(new ConfirmationPrompt("Install it?") { DefaultValue = true }, cancellationToken).ConfigureAwait(false);
+        var install = await environment.Console.PromptAsync(ConfirmationPrompts.Create("Install it?", defaultValue: true), cancellationToken).ConfigureAwait(false);
         if (!install)
         {
             environment.Console.MarkupLine($"Nothing was installed. To install another file, pass it: '{AppInfo.Name} auth init <file>{Markup.Escape(profileArg)}'.");
@@ -367,7 +368,7 @@ internal static class AuthCommands
                 if (environment.IsInteractive)
                 {
                     var signInAgain = await environment.Console.PromptAsync(
-                        new ConfirmationPrompt($"Sign in again for profile '{profileLabel}'?") { DefaultValue = false },
+                        ConfirmationPrompts.Create($"Sign in again for profile '{profileLabel}'?", defaultValue: false),
                         cancellationToken).ConfigureAwait(false);
                     if (signInAgain)
                     {
