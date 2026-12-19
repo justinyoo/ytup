@@ -271,6 +271,34 @@ public sealed class ProfileStore(AppPaths paths)
     }
 
     /// <summary>
+    /// Deletes a non-default profile's folder under <c>profiles/</c> and resets <c>activeProfile</c> to <c>default</c>
+    /// if the removed profile was active.
+    /// </summary>
+    /// <returns>Whether the active profile was reset to <c>default</c>.</returns>
+    public bool DeleteProfile(string profile)
+    {
+        var key = ProfileName.Normalize(profile);
+        if (key == ProfileName.Default)
+        {
+            throw new ProfileException($"The built-in '{ProfileName.Default}' profile can't be removed.");
+        }
+
+        var directory = Paths.ProfileDirectory(key);
+        if (Directory.Exists(directory))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+
+        if (LoadConfig()?.ActiveProfile is { } active && ProfileName.Equals(active, key))
+        {
+            SetActiveProfile(ProfileName.Default);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether <paramref name="profile"/> exists: <c>default</c> always exists; any other profile exists when it has a profile
     /// folder or a stored sign-in token.
     /// </summary>

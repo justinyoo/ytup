@@ -34,6 +34,7 @@ internal static class AuthCommands
             CreateList(environment),
             CreateStatus(environment),
             CreateLogout(environment),
+            CreateRemove(environment),
         };
         return command;
     }
@@ -506,6 +507,17 @@ internal static class AuthCommands
                 var defaults = TryLoadDefaults(profileStore, name);
 
                 var isActive = ProfileName.Equals(name, active);
+                if (profiles.Count > 1
+                    && ProfileName.Equals(name, ProfileName.Default)
+                    && !isActive
+                    && !status.SignedIn
+                    && status.TokenProblem is null
+                    && defaults is not { HasAny: true }
+                    && secret.Source != ClientSecretSourceKind.ProfileInstalled)
+                {
+                    continue;
+                }
+
                 var profileCell = isActive
                     ? $"[green]*[/] [bold]{Markup.Escape(name)}[/]"
                     : $"  {Markup.Escape(name)}";
@@ -707,6 +719,106 @@ internal static class AuthCommands
             environment.Console.MarkupLine(existed
                 ? $"Signed out of profile '{Markup.Escape(resolved.Name)}'{(revoke ? " and revoked access at Google" : string.Empty)}."
                 : $"Not signed in for profile '{Markup.Escape(resolved.Name)}'; nothing to do.");
+            return ExitCodes.Success;
+        });
+
+        return command;
+    }
+
+    private static Command CreateRemove(CliEnvironment environment)
+    {
+        var name = new Argument<string>("name")
+        {
+            Description = "The profile name (kebab-case) to remove. The built-in 'default' profile can't be removed.",
+        };
+        var force = new Option<bool>("--force")
+        {
+            Description = "Remove the profile without asking for confirmation.",
+        };
+        var noRevoke = new Option<bool>("--no-revoke")
+        {
+            Description = "Only delete the local token; don't revoke the grant at Google.",
+        };
+        var noInput = new Option<bool>("--no-input")
+        {
+            Description = "Never prompt. Requires --force.",
+        };
+        var clientSecret = CreateClientSecretOption();
+
+        var command = new Command("remove", "Remove a profile, revoking its sign-in and deleting its local token, upload defaults, saved upload progress, and profile-specific OAuth client.")
+        {
+            name,
+            force,
+            noRevoke,
+            noInput,
+            clientSecret,
+        };
+
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            var paths = environment.ResolveAppPaths();
+            var profileStore = new ProfileStore(paths);
+            var target = profileStore.GetDisplayName(parseResult.GetValue(name)!);
+
+            if (ProfileName.Equals(target, ProfileName.Default))
+            {
+                throw new CliUsageException(
+                    $"The built-in '{ProfileName.Default}' profile can't be removed. " +
+                    $"Use '{AppInfo.Name} auth logout --profile {ProfileName.Default}' and '{AppInfo.Name} defaults clear --profile {ProfileName.Default} --all' to reset it.");
+            }
+
+            if (!profileStore.Exists(target))
+            {
+                var known = string.Join(", ", profileStore.ListProfiles());
+                throw new CliUsageException($"Profile '{target}' doesn't exist. Available profiles: {known}.");
+            }
+
+            var isForce = parseResult.GetValue(force);
+            var revoke = !parseResult.GetValue(noRevoke);
+            var interactive = environment.IsInteractive && !parseResult.GetValue(noInput);
+
+            if (!isForce)
+            {
+                if (!interactive)
+                {
+                    throw new CliUsageException($"Refusing to remove profile '{target}' without confirmation because prompts are off. Run again with --force.");
+                }
+
+                environment.Console.MarkupLine(
+                    $"[yellow]Removing profile '{Markup.Escape(target)}'[/] deletes its local sign-in, upload defaults, saved upload progress, and any profile-specific OAuth client.");
+                var confirmed = await environment.Console.PromptAsync(
+                    ConfirmationPrompts.Create($"Remove profile '{Markup.Escape(target)}'?", defaultValue: false),
+                    cancellationToken).ConfigureAwait(false);
+                if (!confirmed)
+                {
+                    environment.Console.MarkupLine("Nothing was removed.");
+                    return ExitCodes.Error;
+                }
+            }
+
+            // Resolve client_secret before deleting the profile folder so a per-profile client can still revoke the token.
+            var secret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), target);
+            var authenticator = new GoogleAuthenticator(paths, secret.Path, target);
+            var signedOut = await authenticator.SignOutAsync(
+                revoke,
+                warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}"),
+                cancellationToken).ConfigureAwait(false);
+
+            var resetActive = profileStore.DeleteProfile(target);
+            environment.Console.MarkupLine(
+                $"Removed profile '[bold]{Markup.Escape(target)}[/]'{(signedOut && revoke ? " and revoked access at Google" : string.Empty)}.");
+            if (resetActive)
+            {
+                environment.Console.MarkupLine($"Active profile reset to '[bold]{ProfileName.Default}[/]'.");
+            }
+
+            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+            if (!string.IsNullOrWhiteSpace(envProfile) && ProfileName.Equals(envProfile.Trim(), target))
+            {
+                environment.ErrorConsole.MarkupLine(
+                    $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is still set to '{Markup.Escape(envProfile)}' in this shell. Unset it or point it to another profile.");
+            }
+
             return ExitCodes.Success;
         });
 

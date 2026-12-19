@@ -137,6 +137,22 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void ProfileStore_DeleteProfileRemovesFolderResetsActiveAndRejectsDefault()
+    {
+        var store = new ProfileStore(workspace.Paths);
+        store.SetDefaults("matdaAIga", new ProfileUploadDefaults { Language = "ko" });
+        store.SetActiveProfile("matdaAIga");
+
+        Assert.Throws<ProfileException>(() => store.DeleteProfile("default"));
+        Assert.Throws<ProfileException>(() => store.DeleteProfile("DEFAULT"));
+
+        Assert.True(store.DeleteProfile("matdaaiga"));
+        Assert.False(Directory.Exists(workspace.Paths.ProfileDirectory("matdaaiga")));
+        Assert.False(store.Exists("matdaAIga"));
+        Assert.Equal("default", store.GetActiveProfile());
+    }
+
+    [Fact]
     public void ProfileStore_InvalidYtupProfileThrowsNamingTheEnvironmentVariable()
     {
         var store = new ProfileStore(workspace.Paths);

@@ -42,9 +42,10 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting affected local sign-ins). |
 | `ytup auth login [--profile <name>] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for the active or specified profile. Requests `youtube.force-ssl` plus account identification (`openid`, `email`) by default so uploads, channel display, captions, playlists, and publishing work with one sign-in. Add `--upload-only` to request only `youtube.upload` (plus `youtube.readonly`, `openid`, `email`) for private uploads and thumbnails only. When already signed in, shows the current account and channel and asks whether to sign in again in an interactive terminal (default `no`), or use `--force` to sign in again without prompting. `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
 | `ytup auth switch <name>` | Makes an existing profile the active one. |
-| `ytup auth list` | Lists all profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
+| `ytup auth list` | Lists configured profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. Hides an unused, inactive `default` profile when other profiles exist. |
 | `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
-| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. |
+| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. Keeps profile defaults and OAuth client files. |
+| `ytup auth remove <name> [--force] [--no-revoke] [--no-input]` | Removes a non-default profile: revokes and deletes its token and deletes `~/.ytup/profiles/<name>/` (upload defaults, saved progress, and any profile-specific OAuth client). Resets the active profile to `default` if it was active. |
 | `ytup defaults [show] [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
 | `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
 | `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
@@ -93,9 +94,12 @@ ytup auth status --profile default
 # One-off upload to another profile without switching
 ytup upload --profile default --video demo.mp4 --title "Personal vlog"
 
-# Sign out one profile, or every signed-in profile at once
+# Sign out one profile, or every signed-in profile at once (keeps defaults/client)
 ytup auth logout --profile work
 ytup auth logout --all
+
+# Permanently remove a non-default profile (token, defaults, state, per-profile client)
+ytup auth remove work
 ```
 
 Upload progress is isolated per profile, so you can upload the same video file to multiple channels without the second channel reporting "Nothing to do". To configure a separate OAuth client for one profile, see [Optional per-profile OAuth client](google-cloud-setup.md#optional-per-profile-oauth-client).

@@ -229,6 +229,7 @@ public sealed class CliTests : IDisposable
     [InlineData("auth login")]
     [InlineData("auth status")]
     [InlineData("auth logout")]
+    [InlineData("auth remove")]
     [InlineData("upload")]
     [InlineData("validate")]
     public async Task Help_ListsClientSecretAfterTheCommandsOtherOptions(string command)
@@ -1170,6 +1171,89 @@ public sealed class CliTests : IDisposable
         await StoreSignInAsync("matdaAIga");
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--profile", "matdaaiga"));
         Assert.Contains("matdaAIga (active, from --profile)", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthList_HidesUnusedDefaultProfileWhenAnotherProfileIsActive()
+    {
+        workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("matdaAIga", new ProfileIdentity { AccountEmail = "ai@example.com", ChannelTitle = "MatdaAIga" });
+        profileStore.SetActiveProfile("matdaAIga");
+        await StoreSignInAsync("matdaAIga");
+
+        // default is inactive, not signed in, has no defaults, and has no profile-specific client -> hidden.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list"));
+        Assert.Contains("* matdaAIga", console.Output);
+        Assert.DoesNotContain("default", console.Output);
+
+        // Once default has upload defaults (or sign-in), it appears in auth list again.
+        profileStore.SetDefaults("default", new ProfileUploadDefaults { Privacy = PrivacyStatus.Unlisted });
+        using var secondConsole = CreateConsole();
+        var env = new CliEnvironment
+        {
+            Console = secondConsole,
+            ErrorConsole = errorConsole,
+            Output = output,
+            Error = error,
+            IsInteractive = false,
+            CurrentDirectory = workspace.Root,
+            TimeProvider = TestData.Clock(),
+            GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
+            ConnectorFactory = (_, _, _) => connector,
+            DescriptionEditor = descriptionEditor,
+            DownloadsDirectory = workspace.PathOf("Downloads"),
+        };
+        Assert.Equal(ExitCodes.Success, await CliApplication.RunAsync(["auth", "list"], env, TestContext.Current.CancellationToken));
+        Assert.Contains("* matdaAIga", secondConsole.Output);
+        Assert.Contains("default", secondConsole.Output);
+    }
+
+    [Fact]
+    public async Task AuthRemove_DeletesProfileResetsActiveRejectsDefaultAndHonorsConfirmation()
+    {
+        workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("matdaAIga", new ProfileIdentity { AccountEmail = "ai@example.com", ChannelTitle = "MatdaAIga" });
+        profileStore.SetDefaults("matdaAIga", new ProfileUploadDefaults { Language = "ko" });
+        profileStore.SetActiveProfile("matdaAIga");
+        await StoreSignInAsync("matdaAIga");
+        await StoreSignInAsync("default");
+
+        // Built-in 'default' can't be removed.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "default", "--force"));
+        Assert.Contains("can't be removed", errorConsole.Output);
+
+        // Unknown profile fails cleanly.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "no-such-profile", "--force"));
+        Assert.Contains("doesn't exist", errorConsole.Output);
+
+        // Non-interactive without --force refuses.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "remove", "matdaaiga"));
+        Assert.Contains("--force", errorConsole.Output);
+        Assert.True(profileStore.Exists("matdaAIga"));
+
+        // Interactive decline keeps everything intact.
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("n");
+        Assert.Equal(ExitCodes.Error, await RunAsync(interactive: true, "auth", "remove", "matdaaiga", "--no-revoke"));
+        Assert.Contains("Remove profile 'matdaAIga'? [y/N] (N):", console.Output);
+        Assert.True(profileStore.Exists("matdaAIga"));
+
+        // Interactive confirm deletes profile folder + token, keeps default token, resets active to default, warns on YTUP_PROFILE.
+        extraEnv[AppInfo.ProfileEnvironmentVariable] = "matdaAIga";
+        console.Input.PushTextWithEnter("y");
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "remove", "matdaaiga", "--no-revoke"));
+        Assert.Contains("Removed profile 'matdaAIga'.", console.Output);
+        Assert.Contains("Active profile reset to 'default'.", console.Output);
+        Assert.Contains(AppInfo.ProfileEnvironmentVariable, errorConsole.Output);
+
+        var tokenStore = new ProtectedTokenDataStore(workspace.Paths.TokensDirectory);
+        Assert.False(profileStore.Exists("matdaAIga"));
+        Assert.False(Directory.Exists(workspace.Paths.ProfileDirectory("matdaaiga")));
+        Assert.False(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("matdaaiga"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.Equal("default", profileStore.GetActiveProfile());
     }
 
     [Fact]
