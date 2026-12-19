@@ -194,8 +194,17 @@ jobs:
           dotnet tool install "$TOOL_PACKAGE" --tool-path tool --configfile smoke.nuget.config --version "$TOOL_VERSION"
           test -d "tool/.store/${TOOL_PACKAGE}/${TOOL_VERSION}/${TOOL_PACKAGE}.${EXPECTED_RID}"
 
-          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "./tool/$TOOL_COMMAND" --help
-          VERSION_OUT=$(DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "./tool/$TOOL_COMMAND" --version | tr -d '\r')
+          # On Windows, dotnet tool install creates a .cmd shim for RID-specific (Runner="executable") tools, while Git Bash
+          # only auto-resolves .exe when invoking a path without an extension.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            TOOL_BIN="./tool/${TOOL_COMMAND}.cmd"
+          else
+            TOOL_BIN="./tool/${TOOL_COMMAND}"
+          fi
+          test -f "$TOOL_BIN"
+
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --help
+          VERSION_OUT=$(DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --version | tr -d '\r')
           echo "$VERSION_OUT"
           case "$VERSION_OUT" in
             "$TOOL_VERSION" | "$TOOL_VERSION"+*) ;;
@@ -204,10 +213,10 @@ jobs:
               exit 1
               ;;
           esac
-          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "./tool/$TOOL_COMMAND" schema > schema.json
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" schema > schema.json
           diff --strip-trailing-cr schema.json "$GITHUB_WORKSPACE/schemas/$SCHEMA_FILE"
-          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "./tool/$TOOL_COMMAND" validate "$GITHUB_WORKSPACE/samples/video.json"
-          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 YTUP_HOME="$RUNNER_TEMP/ytup-empty-home" "./tool/$TOOL_COMMAND" upload --meta "$GITHUB_WORKSPACE/samples/video.json" --dry-run
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" validate "$GITHUB_WORKSPACE/samples/video.json"
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 YTUP_HOME="$RUNNER_TEMP/ytup-empty-home" "$TOOL_BIN" upload --meta "$GITHUB_WORKSPACE/samples/video.json" --dry-run
 
   attest:
     name: Attest build provenance
