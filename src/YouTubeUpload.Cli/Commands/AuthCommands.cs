@@ -93,7 +93,7 @@ internal static class AuthCommands
     {
         var console = environment.Console;
         var paths = environment.ResolveAppPaths();
-        var targetProfile = profileOption is null ? null : ProfileName.Normalize(profileOption);
+        var targetProfile = profileOption is null ? null : new ProfileStore(paths).GetDisplayName(profileOption);
         var installer = new ClientSecretsInstaller(paths, environment.GetEnvironmentVariable, targetProfile);
         var profileArg = targetProfile is null ? string.Empty : $" --profile {targetProfile}";
 
@@ -360,7 +360,7 @@ internal static class AuthCommands
 
                 if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
                 {
-                    var profileFlag = resolved.Name == ProfileName.Default ? string.Empty : $" --profile {resolved.Name}";
+                    var profileFlag = ProfileName.Equals(resolved.Name, ProfileName.Default) ? string.Empty : $" --profile {resolved.Name}";
                     environment.Console.MarkupLine(
                         $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
                 }
@@ -387,7 +387,7 @@ internal static class AuthCommands
             }
 
             var active = new ProfileStore(paths).GetActiveProfile();
-            if (resolved.Source == ProfileSource.Option && !string.Equals(resolved.Name, active, StringComparison.Ordinal))
+            if (resolved.Source == ProfileSource.Option && !ProfileName.Equals(resolved.Name, active))
             {
                 environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch {profileLabel}'.[/]");
             }
@@ -414,7 +414,7 @@ internal static class AuthCommands
         {
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var target = ProfileName.Normalize(parseResult.GetValue(name));
+            var target = profileStore.GetDisplayName(parseResult.GetValue(name)!);
 
             if (!profileStore.Exists(target))
             {
@@ -476,7 +476,7 @@ internal static class AuthCommands
                 var status = await new GoogleAuthenticator(paths, secret.Path, name).GetStatusAsync().ConfigureAwait(false);
                 var defaults = TryLoadDefaults(profileStore, name);
 
-                var isActive = string.Equals(name, active, StringComparison.Ordinal);
+                var isActive = ProfileName.Equals(name, active);
                 var profileCell = isActive
                     ? $"[green]*[/] [bold]{Markup.Escape(name)}[/]"
                     : $"  {Markup.Escape(name)}";
@@ -562,7 +562,7 @@ internal static class AuthCommands
 
             if (status.SignedIn)
             {
-                var profileFlag = resolved.Name == ProfileName.Default ? string.Empty : $" --profile {resolved.Name}";
+                var profileFlag = ProfileName.Equals(resolved.Name, ProfileName.Default) ? string.Empty : $" --profile {resolved.Name}";
                 table.AddRow("Account", !string.IsNullOrWhiteSpace(status.Identity?.AccountEmail)
                     ? Markup.Escape(status.Identity.AccountEmail)
                     : $"[grey](unknown — run '{AppInfo.Name} auth login{Markup.Escape(profileFlag)}' to refresh)[/]");
@@ -578,7 +578,7 @@ internal static class AuthCommands
             }
 
             table.AddRow("Upload defaults", defaults is { HasAny: true }
-                ? $"{Markup.Escape(string.Join(", ", defaults.ConfiguredFields()))} [grey](run '{AppInfo.Name} defaults{(resolved.Name == active && resolved.Source != ProfileSource.Option ? string.Empty : $" --profile {Markup.Escape(resolved.Name)}")}' for values)[/]"
+                ? $"{Markup.Escape(string.Join(", ", defaults.ConfiguredFields()))} [grey](run '{AppInfo.Name} defaults{(ProfileName.Equals(resolved.Name, active) && resolved.Source != ProfileSource.Option ? string.Empty : $" --profile {Markup.Escape(resolved.Name)}")}' for values)[/]"
                 : "[grey](none)[/]");
 
             environment.Console.Write(table);
@@ -634,7 +634,7 @@ internal static class AuthCommands
 
                 foreach (var name in profileStore.ListProfiles())
                 {
-                    if (!tokenStore.HasKey<TokenResponse>(name))
+                    if (!tokenStore.HasKey<TokenResponse>(ProfileName.Normalize(name)))
                     {
                         continue;
                     }
@@ -743,7 +743,7 @@ internal static class AuthCommands
     private static string DescribeProfileCell(ResolvedProfile resolved, string activeProfile)
     {
         var name = $"[bold]{Markup.Escape(resolved.Name)}[/]";
-        var isActive = string.Equals(resolved.Name, activeProfile, StringComparison.Ordinal);
+        var isActive = ProfileName.Equals(resolved.Name, activeProfile);
         return resolved.Source switch
         {
             ProfileSource.Option when isActive => $"{name} [grey](active, from --profile)[/]",

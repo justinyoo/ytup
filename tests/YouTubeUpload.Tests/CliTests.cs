@@ -535,12 +535,12 @@ public sealed class CliTests : IDisposable
             });
 
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Work-KR"));
-        Assert.Equal("work-kr", connector.LastProfile);
+        Assert.Equal("Work-KR", connector.LastProfile);
         Assert.Equal([YouTubeScopes.ForceSsl], connector.LoginRequiredScopes);
-        Assert.Contains("Signed in to profile 'work-kr'", console.Output);
+        Assert.Contains("Signed in to profile 'Work-KR'", console.Output);
         Assert.Contains("work@example.com", console.Output);
         Assert.Contains("Work Tech (@worktech)", console.Output);
-        Assert.Contains("ytup auth switch work-kr", console.Output);
+        Assert.Contains("ytup auth switch Work-KR", console.Output);
 
         // --upload-only requests only youtube.upload (plus identity scopes).
         connector.CustomLoginResult = new LoginResult(
@@ -555,8 +555,8 @@ public sealed class CliTests : IDisposable
             new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
             UsedBrowser: false,
             null);
-        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--upload-only", "--profile", "work-kr"));
-        Assert.Contains("auth logout --profile work-kr", console.Output);
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--upload-only", "--profile", "Work-KR"));
+        Assert.Contains("auth logout --profile Work-KR", console.Output);
 
         // Removed --force-ssl option is rejected.
         Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "login", "--force-ssl"));
@@ -1018,10 +1018,10 @@ public sealed class CliTests : IDisposable
         Assert.Equal("work", connector.LastProfile);
         Assert.Equal(workSecret, connector.LastClientSecretPath);
 
-        // YTUP_PROFILE overrides active profile -> env-ch.
+        // YTUP_PROFILE overrides active profile -> Env-Ch (casing preserved while matching env-ch folder).
         extraEnv[AppInfo.ProfileEnvironmentVariable] = "Env-Ch";
         Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Two", "--dry-run", "--no-input"));
-        Assert.Equal("env-ch", connector.LastProfile);
+        Assert.Equal("Env-Ch", connector.LastProfile);
         Assert.Equal(envSecret, connector.LastClientSecretPath);
 
         // --profile overrides YTUP_PROFILE -> default (falls back to shared client_secret.json).
@@ -1102,6 +1102,51 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task ProfileCasing_IsPreservedInDisplayWhileLookupsAreCaseInsensitive()
+    {
+        workspace.CreateClientSecret();
+        workspace.CreateVideo();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("matdaAIga", new ProfileIdentity
+        {
+            AccountEmail = "matda@example.com",
+            ChannelId = "UCmatda",
+            ChannelTitle = "MatdaAIga Channel",
+            ChannelHandle = "@matdaaiga",
+        });
+        await StoreSignInAsync("matdaAIga");
+
+        // Lookup with lowercase displays 'matdaAIga' in auth status.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--profile", "matdaaiga"));
+        Assert.Contains("matdaAIga (from --profile)", console.Output);
+        Assert.DoesNotContain("matdaaiga (from --profile)", console.Output);
+        Assert.Contains("matda@example.com", console.Output);
+
+        // auth list displays 'matdaAIga'.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list"));
+        Assert.Contains("matdaAIga", console.Output);
+
+        // auth switch with lowercase activates and displays 'matdaAIga'.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "matdaaiga"));
+        Assert.Contains("Active profile is now 'matdaAIga'", console.Output);
+
+        // defaults set/show with lowercase preserves 'matdaAIga'.
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--profile", "matdaaiga", "--language", "ko"));
+        Assert.Contains("Saved upload defaults for profile 'matdaAIga'.", console.Output);
+        Assert.Equal("matdaAIga", profileStore.LoadProfile("matdaaiga")!.Name);
+
+        // upload with lowercase resolves and displays 'matdaAIga' and shares the same state.
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--profile", "MATDAAIGA", "--video", "talk.mp4", "--title", "Case test", "--yes", "--no-input"));
+        Assert.Equal("matdaAIga", connector.LastProfile);
+        Assert.Contains("matdaAIga", console.Output);
+
+        // auth logout --all reports 'matdaAIga' and removes the token stored under 'matdaaiga'.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--all", "--no-revoke"));
+        Assert.Contains("Signed out of 1 profile (matdaAIga)", console.Output);
+        Assert.Empty(Directory.GetFiles(workspace.Paths.TokensDirectory));
+    }
+
+    [Fact]
     public async Task AuthStatus_NeverPrintsIdTokenOrClientSecret()
     {
         workspace.CreateClientSecret("GOCSPX-super-secret");
@@ -1117,7 +1162,7 @@ public sealed class CliTests : IDisposable
     }
 
     private Task StoreSignInAsync(string profile = ProfileName.Default, string scope = YouTubeScopes.Upload, string? idToken = null) =>
-        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(profile, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
+        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(ProfileName.Normalize(profile), new Google.Apis.Auth.OAuth2.Responses.TokenResponse
         {
             AccessToken = "ya29.secret-access",
             RefreshToken = "1//secret-refresh-token",

@@ -10,7 +10,10 @@ public enum ProfileSource
     Default,
 }
 
-public sealed record ResolvedProfile(string Name, ProfileSource Source);
+public sealed record ResolvedProfile(string Name, ProfileSource Source)
+{
+    public string Key => ProfileName.Normalize(Name);
+}
 
 public sealed record AppConfig
 {
@@ -196,6 +199,9 @@ public sealed record ProfileUploadDefaults
 public sealed record ProfileRecord
 {
     public int Version { get; init; } = 1;
+
+    /// <summary>The profile name as originally entered by the user (case-preserved).</summary>
+    public string? Name { get; init; }
 
     public ProfileIdentity? Identity { get; init; }
 

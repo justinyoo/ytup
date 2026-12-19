@@ -62,10 +62,11 @@ A **profile** is a named sign-in representing one Google account and one YouTube
 
 ### Naming rules
 
-Profile names use **kebab-case** and are **case-insensitive** (normalized to lowercase):
+Profile names use **kebab-case** with **case-insensitive matching** and **case-preserving display**:
 
-- Allowed characters: ASCII letters (`a`–`z`), digits (`0`–`9`), and single hyphens (`-`).
-- Leading digits are allowed (for example `2nd-channel`, `work`, `team-2026`).
+- Allowed characters: ASCII letters (`a`–`z`, `A`–`Z`), digits (`0`–`9`), and single hyphens (`-`).
+- Leading digits are allowed (for example `2nd-channel`, `work`, `matdaAIga`, `team-2026`).
+- Matching ignores case (`--profile matdaaiga` finds `matdaAIga`), while the original casing you entered is preserved when displaying the profile name (the built-in `default` profile is always lowercase).
 - Leading/trailing hyphens (`-work`, `work-`), consecutive hyphens (`work--2`), spaces, path characters, names longer than 64 characters, and reserved OS device names (`con`, `nul`, `com1`, etc.) are rejected.
 
 ### Choosing a profile

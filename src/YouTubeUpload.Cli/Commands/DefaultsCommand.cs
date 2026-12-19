@@ -46,7 +46,7 @@ internal static class DefaultsCommand
 
         if (defaults is not { HasAny: true })
         {
-            var profileArg = resolved.Name == ProfileName.Default && resolved.Source != ProfileSource.Option
+            var profileArg = ProfileName.Equals(resolved.Name, ProfileName.Default) && resolved.Source != ProfileSource.Option
                 ? string.Empty
                 : $" --profile {resolved.Name}";
             environment.Console.MarkupLine($"No upload defaults configured for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");

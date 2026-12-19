@@ -88,10 +88,13 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         ? " If macOS blocked access, allow your terminal app in System Settings > Privacy & Security > Files and Folders."
         : string.Empty;
 
-    /// <summary>The profile being configured, or <see langword="null"/> for the shared OAuth client.</summary>
-    public string? Profile { get; } = profile is null ? null : ProfileName.Normalize(profile);
+    /// <summary>The profile display name being configured, or <see langword="null"/> for the shared OAuth client.</summary>
+    public string? Profile { get; } = profile is null ? null : new ProfileStore(paths).GetDisplayName(profile);
 
-    public string InstalledPath => Profile is null ? paths.DefaultClientSecretPath : paths.ProfileClientSecretPath(Profile);
+    /// <summary>The canonical lowercase profile key, or <see langword="null"/> for the shared OAuth client.</summary>
+    public string? ProfileKey { get; } = profile is null ? null : ProfileName.Normalize(profile);
+
+    public string InstalledPath => ProfileKey is null ? paths.DefaultClientSecretPath : paths.ProfileClientSecretPath(ProfileKey);
 
     public bool IsInstalled => File.Exists(InstalledPath);
 
@@ -238,12 +241,12 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
     public bool WouldInvalidateProfileSharedSignIn(ClientSecretsSource source, ClientSecretsChange change, out string? sharedClientId)
     {
         sharedClientId = null;
-        if (Profile is null || change != ClientSecretsChange.Installed)
+        if (ProfileKey is null || change != ClientSecretsChange.Installed)
         {
             return false;
         }
 
-        if (!new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(Profile))
+        if (!new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(ProfileKey))
         {
             return false;
         }
@@ -288,10 +291,14 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
             if (Profile is not null)
             {
                 AppPaths.EnsurePrivateDirectory(paths.ProfilesDirectory);
-                AppPaths.EnsurePrivateDirectory(paths.ProfileDirectory(Profile));
+                AppPaths.EnsurePrivateDirectory(paths.ProfileDirectory(ProfileKey!));
             }
 
             PrivateFile.WriteAtomic(InstalledPath, source.Content);
+            if (Profile is not null)
+            {
+                new ProfileStore(paths).EnsureRegistered(Profile);
+            }
         }
 
         var removedProfiles = RemoveInvalidatedSignIns(change, invalidatesSharedSignIn);
@@ -388,13 +395,13 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         var tokenStore = new ProtectedTokenDataStore(paths.TokensDirectory);
         var profileStore = new ProfileStore(paths);
 
-        if (Profile is not null)
+        if (ProfileKey is not null)
         {
-            if ((change == ClientSecretsChange.Replaced || invalidatesSharedSignIn) && tokenStore.HasKey<TokenResponse>(Profile))
+            if ((change == ClientSecretsChange.Replaced || invalidatesSharedSignIn) && tokenStore.HasKey<TokenResponse>(ProfileKey))
             {
-                tokenStore.DeleteAsync<TokenResponse>(Profile).GetAwaiter().GetResult();
-                profileStore.ClearIdentity(Profile);
-                removed.Add(Profile);
+                tokenStore.DeleteAsync<TokenResponse>(ProfileKey).GetAwaiter().GetResult();
+                profileStore.ClearIdentity(ProfileKey);
+                removed.Add(Profile!);
             }
 
             return removed;
@@ -409,16 +416,17 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         var anyPerProfileClient = false;
         foreach (var candidate in profiles)
         {
-            if (File.Exists(paths.ProfileClientSecretPath(candidate)))
+            var candidateKey = ProfileName.Normalize(candidate);
+            if (File.Exists(paths.ProfileClientSecretPath(candidateKey)))
             {
                 anyPerProfileClient = true;
                 continue;
             }
 
-            if (tokenStore.HasKey<TokenResponse>(candidate))
+            if (tokenStore.HasKey<TokenResponse>(candidateKey))
             {
-                tokenStore.DeleteAsync<TokenResponse>(candidate).GetAwaiter().GetResult();
-                profileStore.ClearIdentity(candidate);
+                tokenStore.DeleteAsync<TokenResponse>(candidateKey).GetAwaiter().GetResult();
+                profileStore.ClearIdentity(candidateKey);
                 removed.Add(candidate);
             }
         }

@@ -31,7 +31,7 @@ public sealed class ProfileStore(AppPaths paths)
 
             if (config.ActiveProfile is not null)
             {
-                config = config with { ActiveProfile = ProfileName.Normalize(config.ActiveProfile) };
+                config = config with { ActiveProfile = ProfileName.Validate(config.ActiveProfile) };
             }
 
             return config;
@@ -46,20 +46,51 @@ public sealed class ProfileStore(AppPaths paths)
         }
     }
 
-    public string GetActiveProfile() => LoadConfig()?.ActiveProfile ?? ProfileName.Default;
+    public string GetActiveProfile()
+    {
+        var active = LoadConfig()?.ActiveProfile;
+        return active is null ? ProfileName.Default : GetDisplayName(active);
+    }
 
     public void SetActiveProfile(string profile)
     {
-        var normalized = ProfileName.Normalize(profile);
+        var displayName = GetDisplayName(profile);
         EnsureRootExists();
-        var config = new AppConfig { ActiveProfile = normalized };
+        var config = new AppConfig { ActiveProfile = displayName };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(config, ProfileJsonContext.Default.AppConfig);
         PrivateFile.WriteAtomic(Paths.ConfigPath, bytes);
     }
 
     /// <summary>
+    /// Returns the stored display name for <paramref name="profile"/> when known, otherwise the validated input casing.
+    /// </summary>
+    public string GetDisplayName(string profile)
+    {
+        var validated = ProfileName.Validate(profile);
+        if (ProfileName.Equals(validated, ProfileName.Default))
+        {
+            return ProfileName.Default;
+        }
+
+        try
+        {
+            if (LoadProfile(validated)?.Name is { } stored && ProfileName.TryValidate(stored, out var storedDisplay, out var storedKey, out _)
+                && storedKey == ProfileName.Normalize(validated))
+            {
+                return storedDisplay;
+            }
+        }
+        catch (ProfileException)
+        {
+            // Fall back to validated input if profile.json can't be read.
+        }
+
+        return validated;
+    }
+
+    /// <summary>
     /// Resolves the profile to use: <c>--profile</c>, then <c>YTUP_PROFILE</c>, then the active profile from <c>config.json</c>,
-    /// then <c>default</c>.
+    /// then <c>default</c>. Matching is case-insensitive while preserving the profile's stored or user-entered casing.
     /// </summary>
     public ResolvedProfile ResolveProfile(string? optionValue, Func<string, string?>? getEnvironmentVariable = null)
     {
@@ -67,23 +98,23 @@ public sealed class ProfileStore(AppPaths paths)
 
         if (optionValue is not null)
         {
-            return new ResolvedProfile(ProfileName.Normalize(optionValue), ProfileSource.Option);
+            return new ResolvedProfile(GetDisplayName(optionValue), ProfileSource.Option);
         }
 
         var fromEnv = getEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(fromEnv))
         {
-            if (!ProfileName.TryNormalize(fromEnv, out var normalized, out var error))
+            if (!ProfileName.TryValidate(fromEnv, out var displayName, out _, out var error))
             {
                 throw new ProfileException($"{AppInfo.ProfileEnvironmentVariable}: {error}");
             }
 
-            return new ResolvedProfile(normalized, ProfileSource.EnvironmentVariable);
+            return new ResolvedProfile(GetDisplayName(displayName), ProfileSource.EnvironmentVariable);
         }
 
         if (LoadConfig()?.ActiveProfile is { } active)
         {
-            return new ResolvedProfile(active, ProfileSource.ActiveConfig);
+            return new ResolvedProfile(GetDisplayName(active), ProfileSource.ActiveConfig);
         }
 
         return new ResolvedProfile(ProfileName.Default, ProfileSource.Default);
@@ -115,39 +146,52 @@ public sealed class ProfileStore(AppPaths paths)
 
     public void SaveProfile(string profile, ProfileRecord record)
     {
-        var normalized = ProfileName.Normalize(profile);
-        EnsureProfileDirectory(normalized);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(record, ProfileJsonContext.Default.ProfileRecord);
-        PrivateFile.WriteAtomic(Paths.ProfileMetadataPath(normalized), bytes);
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        var storedName = key == ProfileName.Default
+            ? null
+            : !string.IsNullOrWhiteSpace(record.Name) ? ProfileName.Validate(record.Name) : validated;
+
+        EnsureProfileDirectory(key);
+        var toWrite = record with { Name = storedName };
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(toWrite, ProfileJsonContext.Default.ProfileRecord);
+        PrivateFile.WriteAtomic(Paths.ProfileMetadataPath(key), bytes);
     }
 
-    /// <summary>Ensures a non-default profile has a directory so <see cref="ListProfiles"/> and <see cref="Exists"/> can find it.</summary>
+    /// <summary>Ensures a non-default profile has a directory and stored display name so <see cref="ListProfiles"/> and <see cref="Exists"/> can find it.</summary>
     public void EnsureRegistered(string profile)
     {
-        var normalized = ProfileName.Normalize(profile);
-        if (normalized != ProfileName.Default && !File.Exists(Paths.ProfileMetadataPath(normalized)))
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        if (key == ProfileName.Default)
         {
-            SaveProfile(normalized, new ProfileRecord());
+            return;
+        }
+
+        var existing = LoadProfile(key);
+        if (existing is null)
+        {
+            SaveProfile(validated, new ProfileRecord { Name = validated });
+        }
+        else if (string.IsNullOrWhiteSpace(existing.Name))
+        {
+            SaveProfile(validated, existing with { Name = validated });
         }
     }
 
     public void SetIdentity(string profile, ProfileIdentity? identity)
     {
-        var normalized = ProfileName.Normalize(profile);
-        var existing = LoadProfile(normalized);
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        var existing = LoadProfile(key);
         var cleaned = identity is { HasAny: true } ? identity : null;
 
         if (existing is null && cleaned is null)
         {
-            if (normalized != ProfileName.Default && Directory.Exists(Paths.ProfileDirectory(normalized)))
-            {
-                return;
-            }
-
             return;
         }
 
-        SaveProfile(normalized, (existing ?? new ProfileRecord()) with { Identity = cleaned });
+        SaveProfile(validated, (existing ?? new ProfileRecord { Name = key == ProfileName.Default ? null : validated }) with { Identity = cleaned });
     }
 
     /// <summary>
@@ -161,8 +205,9 @@ public sealed class ProfileStore(AppPaths paths)
             return;
         }
 
-        var normalized = ProfileName.Normalize(profile);
-        var existing = LoadProfile(normalized) ?? new ProfileRecord();
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        var existing = LoadProfile(key) ?? new ProfileRecord { Name = key == ProfileName.Default ? null : validated };
         var current = existing.Identity ?? new ProfileIdentity();
         var merged = new ProfileIdentity
         {
@@ -172,30 +217,31 @@ public sealed class ProfileStore(AppPaths paths)
             ChannelHandle = updates.ChannelHandle ?? current.ChannelHandle,
         };
 
-        if (merged != current || !File.Exists(Paths.ProfileMetadataPath(normalized)))
+        if (merged != current || !File.Exists(Paths.ProfileMetadataPath(key)))
         {
-            SaveProfile(normalized, existing with { Identity = merged });
+            SaveProfile(validated, existing with { Identity = merged });
         }
     }
 
     public void ClearIdentity(string profile)
     {
-        var normalized = ProfileName.Normalize(profile);
-        var existing = LoadProfile(normalized);
+        var key = ProfileName.Normalize(profile);
+        var existing = LoadProfile(key);
         if (existing?.Identity is null)
         {
             return;
         }
 
-        SaveProfile(normalized, existing with { Identity = null });
+        SaveProfile(existing.Name ?? profile, existing with { Identity = null });
     }
 
     public void SetDefaults(string profile, ProfileUploadDefaults? defaults)
     {
-        var normalized = ProfileName.Normalize(profile);
-        var existing = LoadProfile(normalized) ?? new ProfileRecord();
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        var existing = LoadProfile(key) ?? new ProfileRecord { Name = key == ProfileName.Default ? null : validated };
         var cleaned = defaults is { HasAny: true } ? defaults : null;
-        SaveProfile(normalized, existing with { Defaults = cleaned });
+        SaveProfile(validated, existing with { Defaults = cleaned });
     }
 
     /// <summary>
@@ -204,28 +250,32 @@ public sealed class ProfileStore(AppPaths paths)
     /// </summary>
     public bool Exists(string profile)
     {
-        var normalized = ProfileName.Normalize(profile);
-        if (normalized == ProfileName.Default)
+        var key = ProfileName.Normalize(profile);
+        if (key == ProfileName.Default)
         {
             return true;
         }
 
-        if (Directory.Exists(Paths.ProfileDirectory(normalized)))
+        if (Directory.Exists(Paths.ProfileDirectory(key)))
         {
             return true;
         }
 
-        return new ProtectedTokenDataStore(Paths.TokensDirectory).HasKey<TokenResponse>(normalized);
+        return new ProtectedTokenDataStore(Paths.TokensDirectory).HasKey<TokenResponse>(key);
     }
 
-    /// <summary>All known profiles: <c>default</c> first, then every other profile in alphabetical order.</summary>
+    /// <summary>All known profiles with their preserved display names: <c>default</c> first, then every other profile in alphabetical order.</summary>
     public IReadOnlyList<string> ListProfiles()
     {
-        var names = new HashSet<string>(StringComparer.Ordinal) { ProfileName.Default };
+        var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
 
         if (LoadConfig()?.ActiveProfile is { } active)
         {
-            names.Add(active);
+            var key = ProfileName.Normalize(active);
+            if (key != ProfileName.Default)
+            {
+                byKey[key] = GetDisplayName(active);
+            }
         }
 
         if (Directory.Exists(Paths.ProfilesDirectory))
@@ -233,15 +283,16 @@ public sealed class ProfileStore(AppPaths paths)
             foreach (var directory in Directory.EnumerateDirectories(Paths.ProfilesDirectory))
             {
                 var name = Path.GetFileName(directory);
-                if (ProfileName.TryNormalize(name, out var normalized, out _) && string.Equals(name, normalized, StringComparison.Ordinal))
+                if (ProfileName.TryNormalize(name, out var key, out _)
+                    && string.Equals(name, key, StringComparison.Ordinal)
+                    && key != ProfileName.Default)
                 {
-                    names.Add(normalized);
+                    byKey[key] = GetDisplayName(key);
                 }
             }
         }
 
-        names.Remove(ProfileName.Default);
-        return [ProfileName.Default, .. names.Order(StringComparer.Ordinal)];
+        return [ProfileName.Default, .. byKey.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value)];
     }
 
     private void EnsureRootExists()

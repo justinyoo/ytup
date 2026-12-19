@@ -14,20 +14,23 @@ public sealed class ProfileTests : IDisposable
     public void Dispose() => workspace.Dispose();
 
     [Theory]
-    [InlineData("default", "default")]
-    [InlineData("DEFAULT", "default")]
-    [InlineData("work", "work")]
-    [InlineData("Work-KR", "work-kr")]
-    [InlineData("2nd-channel", "2nd-channel")]
-    [InlineData("123", "123")]
-    [InlineData("a", "a")]
-    [InlineData("team-2026-main", "team-2026-main")]
-    public void ProfileName_AcceptsCaseInsensitiveKebabCaseIncludingLeadingDigits(string input, string expected)
+    [InlineData("default", "default", "default")]
+    [InlineData("DEFAULT", "default", "default")]
+    [InlineData("work", "work", "work")]
+    [InlineData("Work-KR", "Work-KR", "work-kr")]
+    [InlineData("matdaAIga", "matdaAIga", "matdaaiga")]
+    [InlineData("2nd-channel", "2nd-channel", "2nd-channel")]
+    [InlineData("123", "123", "123")]
+    [InlineData("a", "a", "a")]
+    [InlineData("team-2026-main", "team-2026-main", "team-2026-main")]
+    public void ProfileName_AcceptsCaseInsensitiveKebabCaseAndPreservesDisplayCasing(string input, string expectedDisplay, string expectedKey)
     {
-        Assert.True(ProfileName.TryNormalize(input, out var normalized, out var error));
-        Assert.Equal(expected, normalized);
+        Assert.True(ProfileName.TryValidate(input, out var displayName, out var key, out var error));
+        Assert.Equal(expectedDisplay, displayName);
+        Assert.Equal(expectedKey, key);
         Assert.Equal(string.Empty, error);
-        Assert.Equal(expected, ProfileName.Normalize(input));
+        Assert.Equal(expectedDisplay, ProfileName.Validate(input));
+        Assert.Equal(expectedKey, ProfileName.Normalize(input));
     }
 
     [Theory]
@@ -70,15 +73,43 @@ public sealed class ProfileTests : IDisposable
         Assert.Equal(new ResolvedProfile("default", ProfileSource.Default), store.ResolveProfile(null, _ => null));
 
         store.SetActiveProfile("Work-Main");
-        Assert.Equal(new ResolvedProfile("work-main", ProfileSource.ActiveConfig), store.ResolveProfile(null, _ => null));
+        Assert.Equal(new ResolvedProfile("Work-Main", ProfileSource.ActiveConfig), store.ResolveProfile(null, _ => null));
 
         Assert.Equal(
-            new ResolvedProfile("env-chan", ProfileSource.EnvironmentVariable),
+            new ResolvedProfile("Env-Chan", ProfileSource.EnvironmentVariable),
             store.ResolveProfile(null, name => name == AppInfo.ProfileEnvironmentVariable ? "Env-Chan" : null));
 
         Assert.Equal(
-            new ResolvedProfile("cli-chan", ProfileSource.Option),
+            new ResolvedProfile("CLI-Chan", ProfileSource.Option),
             store.ResolveProfile("CLI-Chan", name => name == AppInfo.ProfileEnvironmentVariable ? "Env-Chan" : null));
+    }
+
+    [Fact]
+    public void ProfileStore_PreservesOriginalCasingAcrossCaseInsensitiveLookups()
+    {
+        var store = new ProfileStore(workspace.Paths);
+        store.SetIdentity("matdaAIga", new ProfileIdentity { AccountEmail = "ai@example.com", ChannelTitle = "MatdaAIga" });
+
+        // Stored on disk under canonical lowercase directory, but display name stays 'matdaAIga'.
+        Assert.True(File.Exists(Path.Combine(workspace.Paths.ProfilesDirectory, "matdaaiga", "profile.json")));
+        Assert.Equal(["default", "matdaAIga"], store.ListProfiles());
+        Assert.True(store.Exists("matdaaiga"));
+        Assert.True(store.Exists("MATDAAIGA"));
+
+        // Looking up with any casing returns the stored display name 'matdaAIga'.
+        Assert.Equal(new ResolvedProfile("matdaAIga", ProfileSource.Option), store.ResolveProfile("matdaaiga", _ => null));
+        Assert.Equal(
+            new ResolvedProfile("matdaAIga", ProfileSource.EnvironmentVariable),
+            store.ResolveProfile(null, name => name == AppInfo.ProfileEnvironmentVariable ? "MATDAAIGA" : null));
+
+        // Switching with lowercase saves and reports 'matdaAIga'.
+        store.SetActiveProfile("matdaaiga");
+        Assert.Equal("matdaAIga", store.GetActiveProfile());
+        Assert.Equal(new ResolvedProfile("matdaAIga", ProfileSource.ActiveConfig), store.ResolveProfile(null, _ => null));
+
+        // Updating defaults with lowercase preserves 'matdaAIga'.
+        store.SetDefaults("matdaaiga", new ProfileUploadDefaults { Language = "ko" });
+        Assert.Equal("matdaAIga", store.LoadProfile("matdaaiga")!.Name);
     }
 
     [Fact]

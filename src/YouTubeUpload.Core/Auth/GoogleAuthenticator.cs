@@ -45,15 +45,21 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 {
     public const string UserId = ProfileName.Default;
 
-    public string Profile { get; } = ProfileName.Normalize(profile);
+    private readonly ProfileStore profiles = new(paths);
+
+    /// <summary>The profile display name (case-preserved).</summary>
+    public string Profile { get; } = new ProfileStore(paths).GetDisplayName(profile);
+
+    /// <summary>The canonical lowercase storage key for tokens and directories.</summary>
+    public string ProfileKey { get; } = ProfileName.Normalize(profile);
 
     public string ClientSecretPath { get; } = clientSecretPath;
 
     private ProtectedTokenDataStore Store { get; } = new(paths.TokensDirectory);
 
-    private ProfileStore Profiles { get; } = new(paths);
+    private ProfileStore Profiles => profiles;
 
-    private string ProfileFlagHint => Profile == ProfileName.Default ? string.Empty : $" --profile {Profile}";
+    private string ProfileFlagHint => ProfileKey == ProfileName.Default ? string.Empty : $" --profile {Profile}";
 
     /// <summary>Reads the local sign-in state without contacting Google.</summary>
     public async Task<AuthStatus> GetStatusAsync()
@@ -77,7 +83,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
         string? tokenProblem = null;
         try
         {
-            token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
+            token = await Store.GetAsync<TokenResponse>(ProfileKey).ConfigureAwait(false);
         }
         catch (CredentialStoreException ex)
         {
@@ -93,7 +99,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
         {
             try
             {
-                identity = Profiles.LoadProfile(Profile)?.Identity;
+                identity = Profiles.LoadProfile(ProfileKey)?.Identity;
             }
             catch (ProfileException)
             {
@@ -160,7 +166,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
         {
             try
             {
-                token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
+                token = await Store.GetAsync<TokenResponse>(ProfileKey).ConfigureAwait(false);
             }
             catch (CredentialStoreException) when (interaction is not null)
             {
@@ -174,7 +180,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 
         if (token is not null && hasRequired && !needsOptionalUpgrade)
         {
-            var credential = new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), Profile, token);
+            var credential = new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), ProfileKey, token);
             try
             {
                 // Refreshes the access token now if it's stale, so an expired or revoked grant is detected before any work starts.
@@ -183,8 +189,8 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
             }
             catch (TokenResponseException ex) when (ex.Error?.Error == "invalid_grant")
             {
-                await Store.DeleteAsync<TokenResponse>(Profile).ConfigureAwait(false);
-                Profiles.ClearIdentity(Profile);
+                await Store.DeleteAsync<TokenResponse>(ProfileKey).ConfigureAwait(false);
+                Profiles.ClearIdentity(ProfileKey);
                 if (interaction is null)
                 {
                     throw new AuthenticationRequiredException(
@@ -225,11 +231,11 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
     /// <returns>Whether a stored sign-in existed for this profile.</returns>
     public async Task<bool> SignOutAsync(bool revoke, Action<string> warn, CancellationToken cancellationToken)
     {
-        var hadTokenFile = Store.HasKey<TokenResponse>(Profile);
+        var hadTokenFile = Store.HasKey<TokenResponse>(ProfileKey);
         TokenResponse? token = null;
         try
         {
-            token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
+            token = await Store.GetAsync<TokenResponse>(ProfileKey).ConfigureAwait(false);
         }
         catch (CredentialStoreException)
         {
@@ -242,7 +248,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
             {
                 var secrets = ClientSecretsLoader.Load(ClientSecretPath);
                 using var flow = CreateFlow(secrets, Store, YouTubeScopes.All, forSignIn: false);
-                await flow.RevokeTokenAsync(Profile, token.RefreshToken ?? token.AccessToken, cancellationToken).ConfigureAwait(false);
+                await flow.RevokeTokenAsync(ProfileKey, token.RefreshToken ?? token.AccessToken, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -251,8 +257,8 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
             }
         }
 
-        await Store.DeleteAsync<TokenResponse>(Profile).ConfigureAwait(false);
-        Profiles.ClearIdentity(Profile);
+        await Store.DeleteAsync<TokenResponse>(ProfileKey).ConfigureAwait(false);
+        Profiles.ClearIdentity(ProfileKey);
         return token is not null || hadTokenFile;
     }
 
@@ -277,7 +283,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
         TokenResponse token;
         try
         {
-            var signedIn = await new AuthorizationCodeInstalledApp(signInFlow, receiver).AuthorizeAsync(Profile, timeout.Token).ConfigureAwait(false);
+            var signedIn = await new AuthorizationCodeInstalledApp(signInFlow, receiver).AuthorizeAsync(ProfileKey, timeout.Token).ConfigureAwait(false);
             token = signedIn.Token;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -289,7 +295,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
             throw new AuthenticationFailedException(Describe(ex.Error));
         }
 
-        await Store.StoreAsync(Profile, token).ConfigureAwait(false);
+        await Store.StoreAsync(ProfileKey, token).ConfigureAwait(false);
         Profiles.EnsureRegistered(Profile);
         var email = IdTokenReader.TryGetEmail(token.IdToken);
         if (!extends)
@@ -310,7 +316,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
                 $"Google didn't grant the {string.Join(", ", missing)} permission. Sign in again and leave it checked on the consent screen.");
         }
 
-        return new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), Profile, token);
+        return new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), ProfileKey, token);
     }
 
     /// <summary>Creates the PKCE flow. Sign-in flows ask for consent (so a refresh token is issued) and include granted scopes.</summary>
