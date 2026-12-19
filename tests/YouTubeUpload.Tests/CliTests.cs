@@ -741,9 +741,10 @@ public sealed class CliTests : IDisposable
     [Fact]
     public async Task Defaults_ShowSetMergeValidateAndClearPerProfile()
     {
-        // Fresh profile: read-only, creates nothing.
+        // Fresh profile: read-only, creates nothing (both bare 'defaults' and 'defaults show').
         Assert.Equal(ExitCodes.Success, await RunAsync("defaults"));
         Assert.Contains("No upload defaults configured", console.Output);
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "show"));
         Assert.False(Directory.Exists(workspace.Paths.Root));
 
         // Invalid defaults rejected without saving.
@@ -778,11 +779,31 @@ public sealed class CliTests : IDisposable
         Assert.Equal(PrivacyStatus.Unlisted, saved.Privacy);
         Assert.Equal(VideoLicense.CreativeCommon, saved.License);
 
-        // Show defaults
+        // Show defaults (both bare 'defaults' and 'defaults show')
         Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "--profile", "work"));
         Assert.Contains("Updated inline footer", console.Output);
         Assert.Contains("28 (Science & Technology)", console.Output);
         Assert.Contains("creativeCommon", console.Output);
+
+        using var showConsole = CreateConsole();
+        var showEnv = new CliEnvironment
+        {
+            Console = showConsole,
+            ErrorConsole = errorConsole,
+            Output = output,
+            Error = error,
+            IsInteractive = false,
+            CurrentDirectory = workspace.Root,
+            TimeProvider = TestData.Clock(),
+            GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
+            ConnectorFactory = (_, _, _) => connector,
+            DescriptionEditor = descriptionEditor,
+            DownloadsDirectory = workspace.PathOf("Downloads"),
+        };
+        Assert.Equal(ExitCodes.Success, await CliApplication.RunAsync(["defaults", "show", "--profile", "work"], showEnv, TestContext.Current.CancellationToken));
+        Assert.Contains("Updated inline footer", showConsole.Output);
+        Assert.Contains("28 (Science & Technology)", showConsole.Output);
+        Assert.Contains("creativeCommon", showConsole.Output);
 
         // Clear specific fields
         Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "clear", "--profile", "work", "--description", "--tags"));

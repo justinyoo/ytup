@@ -16,8 +16,21 @@ internal static class DefaultsCommand
         var command = new Command("defaults", "Show, set, or clear per-profile upload defaults.")
         {
             profile,
+            CreateShow(environment),
             CreateSet(environment),
             CreateClear(environment),
+        };
+
+        command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile)));
+        return command;
+    }
+
+    private static Command CreateShow(CliEnvironment environment)
+    {
+        var profile = AuthCommands.CreateProfileOption();
+        var command = new Command("show", "Show the upload defaults configured for the active or specified profile.")
+        {
+            profile,
         };
 
         command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile)));

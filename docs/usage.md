@@ -45,7 +45,7 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | `ytup auth list` | Lists all profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
 | `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
 | `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. |
-| `ytup defaults [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
+| `ytup defaults [show] [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
 | `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
 | `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
 | `ytup upload [options]` | Validates, shows a summary (with profile, account, and channel), uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [`upload` options](#upload-options). |
@@ -114,9 +114,9 @@ ytup defaults set --profile work \
   --made-for-kids false \
   --description-file ./channel-footer.md
 
-# View defaults for the active or named profile
+# View defaults for the active or named profile ('show' is optional)
 ytup defaults
-ytup defaults --profile work
+ytup defaults show --profile work
 
 # Clear individual fields or every default
 ytup defaults clear --profile work --description --tags
