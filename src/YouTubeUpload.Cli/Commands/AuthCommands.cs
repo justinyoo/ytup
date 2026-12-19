@@ -337,19 +337,38 @@ internal static class AuthCommands
         command.SetAction(async (parseResult, cancellationToken) =>
         {
             var paths = environment.ResolveAppPaths();
-            var resolved = environment.ResolveProfile(paths, parseResult.GetValue(profile));
-            var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), resolved.Name);
-            var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, resolved.Name);
+            var profileStore = new ProfileStore(paths);
+            var profileOption = parseResult.GetValue(profile);
+            var explicitDisplayName = profileOption is null ? null : ProfileName.Validate(profileOption);
+            var resolved = environment.ResolveProfile(paths, profileOption);
 
             var isUploadOnly = parseResult.GetValue(uploadOnly);
             var forceSignIn = parseResult.GetValue(force);
+            var hasExistingToken = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(resolved.Key);
+
+            // On a fresh sign-in or --force with an explicit --profile, honor the exact casing the user typed.
+            var loginProfileName = explicitDisplayName is not null && (!hasExistingToken || forceSignIn)
+                ? explicitDisplayName
+                : resolved.Name;
+
+            var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), loginProfileName);
+            var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, loginProfileName);
+
             IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
 
-            var interaction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), resolved.Name);
+            var interaction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), loginProfileName);
             Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
             var result = await connector.LoginAsync(scopes, interaction, forceSignIn, warn, cancellationToken).ConfigureAwait(false);
 
-            var profileLabel = Markup.Escape(resolved.Name);
+            var displayName = result.UsedBrowser && explicitDisplayName is not null
+                ? explicitDisplayName
+                : profileStore.GetDisplayName(loginProfileName);
+            if (result.UsedBrowser && explicitDisplayName is not null)
+            {
+                profileStore.SetDisplayName(explicitDisplayName);
+            }
+
+            var profileLabel = Markup.Escape(displayName);
             if (!result.UsedBrowser)
             {
                 environment.Console.MarkupLine(environment.IsInteractive
@@ -360,7 +379,7 @@ internal static class AuthCommands
 
                 if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
                 {
-                    var profileFlag = ProfileName.Equals(resolved.Name, ProfileName.Default) ? string.Empty : $" --profile {resolved.Name}";
+                    var profileFlag = ProfileName.Equals(displayName, ProfileName.Default) ? string.Empty : $" --profile {displayName}";
                     environment.Console.MarkupLine(
                         $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
                 }
@@ -372,7 +391,17 @@ internal static class AuthCommands
                         cancellationToken).ConfigureAwait(false);
                     if (signInAgain)
                     {
-                        result = await connector.LoginAsync(scopes, interaction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
+                        var reSignInName = explicitDisplayName ?? displayName;
+                        var reSignInConnector = environment.ConnectorFactory(paths, resolvedSecret.Path, reSignInName);
+                        var reSignInInteraction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), reSignInName);
+                        result = await reSignInConnector.LoginAsync(scopes, reSignInInteraction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
+                        if (explicitDisplayName is not null)
+                        {
+                            profileStore.SetDisplayName(explicitDisplayName);
+                            displayName = explicitDisplayName;
+                            profileLabel = Markup.Escape(displayName);
+                        }
+
                         environment.Console.MarkupLine(
                             $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
                         RenderLoginIdentity(environment.Console, result.Identity);
@@ -386,8 +415,8 @@ internal static class AuthCommands
                 RenderLoginIdentity(environment.Console, result.Identity);
             }
 
-            var active = new ProfileStore(paths).GetActiveProfile();
-            if (resolved.Source == ProfileSource.Option && !ProfileName.Equals(resolved.Name, active))
+            var active = profileStore.GetActiveProfile();
+            if (resolved.Source == ProfileSource.Option && !ProfileName.Equals(displayName, active))
             {
                 environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch {profileLabel}'.[/]");
             }

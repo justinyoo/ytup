@@ -223,6 +223,29 @@ public sealed class ProfileStore(AppPaths paths)
         }
     }
 
+    public void SetDisplayName(string profile)
+    {
+        var validated = ProfileName.Validate(profile);
+        var key = ProfileName.Normalize(validated);
+        if (key == ProfileName.Default)
+        {
+            return;
+        }
+
+        var existing = LoadProfile(key) ?? new ProfileRecord();
+        if (!string.Equals(existing.Name, validated, StringComparison.Ordinal))
+        {
+            SaveProfile(validated, existing with { Name = validated });
+        }
+
+        if (LoadConfig()?.ActiveProfile is { } active
+            && ProfileName.Equals(active, validated)
+            && !string.Equals(active, validated, StringComparison.Ordinal))
+        {
+            SetActiveProfile(validated);
+        }
+    }
+
     public void ClearIdentity(string profile)
     {
         var key = ProfileName.Normalize(profile);
@@ -232,7 +255,10 @@ public sealed class ProfileStore(AppPaths paths)
             return;
         }
 
-        SaveProfile(existing.Name ?? profile, existing with { Identity = null });
+        // Preserve existing.Name as-is (including null) so logout never invents a lowercase display name.
+        EnsureProfileDirectory(key);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(existing with { Identity = null }, ProfileJsonContext.Default.ProfileRecord);
+        PrivateFile.WriteAtomic(Paths.ProfileMetadataPath(key), bytes);
     }
 
     public void SetDefaults(string profile, ProfileUploadDefaults? defaults)
@@ -287,7 +313,8 @@ public sealed class ProfileStore(AppPaths paths)
                     && string.Equals(name, key, StringComparison.Ordinal)
                     && key != ProfileName.Default)
                 {
-                    byKey[key] = GetDisplayName(key);
+                    var fallback = byKey.TryGetValue(key, out var existingDisplay) ? existingDisplay : key;
+                    byKey[key] = GetDisplayName(fallback);
                 }
             }
         }

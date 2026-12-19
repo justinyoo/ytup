@@ -1147,6 +1147,32 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task AuthLogin_ExplicitProfileUpdatesStaleLowercaseNameOnFreshOrForcedLogin()
+    {
+        workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetDefaults("matdaaiga", new ProfileUploadDefaults { Language = "ko" });
+        profileStore.SetActiveProfile("matdaaiga");
+
+        // Fresh login (no stored token) with explicit mixed casing updates stale lowercase name in profile.json and config.json.
+        connector.CustomLoginResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: true,
+            new ProfileIdentity { AccountEmail = "matda@example.com", ChannelTitle = "MatdaAIga" });
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "matdaAIga"));
+        Assert.Equal("matdaAIga", connector.LastProfile);
+        Assert.Contains("Signed in to profile 'matdaAIga'", console.Output);
+        Assert.Equal("matdaAIga", profileStore.LoadProfile("matdaaiga")!.Name);
+        Assert.Equal("matdaAIga", profileStore.GetActiveProfile());
+
+        // Subsequent lowercase status lookup displays 'matdaAIga'.
+        await StoreSignInAsync("matdaAIga");
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--profile", "matdaaiga"));
+        Assert.Contains("matdaAIga (active, from --profile)", console.Output);
+    }
+
+    [Fact]
     public async Task AuthStatus_NeverPrintsIdTokenOrClientSecret()
     {
         workspace.CreateClientSecret("GOCSPX-super-secret");

@@ -67,6 +67,10 @@ internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator
 
         var granted = YouTubeScopes.Parse(credential.Token.Scope);
         profileStore.EnsureRegistered(authenticator.Profile);
+        if (usedBrowser)
+        {
+            profileStore.SetDisplayName(authenticator.Profile);
+        }
 
         var email = IdTokenReader.TryGetEmail(credential.Token.IdToken);
         var existingIdentity = profileStore.LoadProfile(authenticator.Profile)?.Identity;

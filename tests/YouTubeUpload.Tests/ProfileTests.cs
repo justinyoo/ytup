@@ -113,6 +113,30 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void ProfileStore_ClearIdentityDoesNotInventLowercaseNameAndSetDisplayNameUpdatesStaleCasing()
+    {
+        // Simulate a legacy profile.json created without a stored "name" field.
+        var profilePath = workspace.Paths.ProfileMetadataPath("matdaaiga");
+        Directory.CreateDirectory(Path.GetDirectoryName(profilePath)!);
+        File.WriteAllText(profilePath, """{"version":1,"identity":{"accountEmail":"ai@example.com"}}""");
+
+        var store = new ProfileStore(workspace.Paths);
+        store.ClearIdentity("matdaaiga");
+
+        Assert.Null(store.LoadProfile("matdaaiga")!.Name);
+        Assert.Equal("matdaAIga", store.GetDisplayName("matdaAIga"));
+
+        // Even if a stale lowercase name was stored, SetDisplayName updates both profile.json and config.json.
+        store.SetDefaults("matdaaiga", new ProfileUploadDefaults { Language = "ko" });
+        store.SetActiveProfile("matdaaiga");
+        Assert.Equal("matdaaiga", store.GetActiveProfile());
+
+        store.SetDisplayName("matdaAIga");
+        Assert.Equal("matdaAIga", store.LoadProfile("matdaaiga")!.Name);
+        Assert.Equal("matdaAIga", store.GetActiveProfile());
+    }
+
+    [Fact]
     public void ProfileStore_InvalidYtupProfileThrowsNamingTheEnvironmentVariable()
     {
         var store = new ProfileStore(workspace.Paths);

@@ -48,7 +48,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
     private readonly ProfileStore profiles = new(paths);
 
     /// <summary>The profile display name (case-preserved).</summary>
-    public string Profile { get; } = new ProfileStore(paths).GetDisplayName(profile);
+    public string Profile { get; } = ProfileName.Validate(profile);
 
     /// <summary>The canonical lowercase storage key for tokens and directories.</summary>
     public string ProfileKey { get; } = ProfileName.Normalize(profile);
@@ -297,6 +297,11 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 
         await Store.StoreAsync(ProfileKey, token).ConfigureAwait(false);
         Profiles.EnsureRegistered(Profile);
+        if (!extends)
+        {
+            Profiles.SetDisplayName(Profile);
+        }
+
         var email = IdTokenReader.TryGetEmail(token.IdToken);
         if (!extends)
         {
