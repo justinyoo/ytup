@@ -22,7 +22,19 @@ internal sealed class FakeYouTubeClient : IYouTubeClient
 
     public bool SessionExpired { get; set; }
 
-    public Task<string> InsertVideoAsync(
+    public ChannelInfo? Channel { get; set; }
+
+    public string? InsertedChannelId { get; set; }
+
+    public string? InsertedChannelTitle { get; set; }
+
+    public Task<ChannelInfo?> GetMyChannelAsync(CancellationToken cancellationToken)
+    {
+        Record("channels.list");
+        return Task.FromResult(Channel);
+    }
+
+    public Task<VideoInsertResult> InsertVideoAsync(
         VideoInsertRequest request,
         Stream content,
         Uri? resumeSessionUri,
@@ -54,7 +66,7 @@ internal sealed class FakeYouTubeClient : IYouTubeClient
 
         content.Seek(0, SeekOrigin.End);
         progress.Report(content.Length);
-        return Task.FromResult("video-123");
+        return Task.FromResult(new VideoInsertResult("video-123", InsertedChannelId, InsertedChannelTitle));
     }
 
     public Task SetThumbnailAsync(string videoId, Stream content, string contentType, CancellationToken cancellationToken)

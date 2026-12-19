@@ -2,6 +2,7 @@ using System.CommandLine;
 using Spectre.Console;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 using YouTubeUpload.Cli.Interactive;
@@ -27,8 +28,10 @@ internal static class UploadCommand
     {
         var console = environment.Console;
         var paths = environment.ResolveAppPaths();
-        var clientSecretPath = environment.ResolveClientSecretPath(paths, parseResult.GetValue(options.ClientSecret));
-        var guard = new InputFileGuard(paths, clientSecretPath);
+        var profileStore = new ProfileStore(paths);
+        var resolvedProfile = environment.ResolveProfile(paths, parseResult.GetValue(options.Profile));
+        var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(options.ClientSecret), resolvedProfile.Name);
+        var guard = new InputFileGuard(paths, resolvedSecret.Path);
         var interactive = environment.IsInteractive && !parseResult.GetValue(options.NoInput);
 
         // 1. Options, then the metadata file; options win.
@@ -53,14 +56,20 @@ internal static class UploadCommand
             return ExitCodes.InvalidInput;
         }
 
+        var profileDefaults = profileStore.LoadProfile(resolvedProfile.Name)?.Defaults;
         var metadata = MetadataMerger.Merge(fromOptions, fromFile);
 
-        // 2. Prompts fill what's still missing.
+        // 2. Prompts fill what's still missing; profile upload defaults fill what remains unset.
         if (interactive)
         {
             var guided = metaPath is null && !MetadataMerger.HasAnyValue(fromOptions with { Video = null });
-            var prompted = await new MetadataPrompter(environment).PromptAsync(metadata, guided, cancellationToken).ConfigureAwait(false);
+            var prompted = await new MetadataPrompter(environment).PromptAsync(metadata, guided, cancellationToken, profileDefaults, guard).ConfigureAwait(false);
             metadata = MetadataMerger.Merge(metadata, prompted);
+        }
+
+        if (profileDefaults is { HasAny: true })
+        {
+            metadata = MetadataMerger.Merge(metadata, profileDefaults.ToVideoMetadata());
         }
 
         // 3. Validate everything before anything is uploaded.
@@ -79,10 +88,10 @@ internal static class UploadCommand
         IssueRenderer.Render(console, validation.Issues);
         var request = validation.Request!;
 
-        // 4. Plan against saved progress. With --restart, saved progress is ignored now and discarded only right before the upload,
-        //    so a dry run or a declined confirmation keeps it.
-        var stateStore = new ProtectedUploadStateStore(paths);
-        var stateKey = UploadState.KeyFor(request.Video);
+        // 4. Plan against saved progress (isolated per profile). With --restart, saved progress is ignored now and discarded only
+        //    right before the upload, so a dry run or a declined confirmation keeps it.
+        var stateStore = new ProtectedUploadStateStore(paths, resolvedProfile.Name);
+        var stateKey = UploadState.KeyFor(request.Video, resolvedProfile.Name);
         var restart = parseResult.GetValue(options.Restart);
         UploadState? savedState = null;
         try
@@ -94,23 +103,24 @@ internal static class UploadCommand
             // Unreadable progress is discarded anyway.
         }
 
-        var plan = UploadPlanner.Create(request, restart ? null : savedState);
+        var plan = UploadPlanner.Create(request, restart ? null : savedState, resolvedProfile.Name);
         if (verbose)
         {
+            console.MarkupLine($"[grey]Profile: {Markup.Escape(resolvedProfile.Name)}[/]");
             console.MarkupLine($"[grey]Progress file: {Markup.Escape(stateStore.Describe(stateKey))}[/]");
         }
 
         if (plan.IsComplete)
         {
             var done = new UploadResult(plan.ExistingVideoId!, request.Privacy, request.PublishAt);
-            console.MarkupLine($"[green]Nothing to do:[/] this file was already uploaded as {Markup.Escape(done.WatchUrl)} " +
+            console.MarkupLine($"[green]Nothing to do:[/] this file was already uploaded to profile '[bold]{Markup.Escape(resolvedProfile.Name)}[/]' as {Markup.Escape(done.WatchUrl)} " +
                 $"({Markup.Escape(UploadPlanner.DescribeVisibility(done.Privacy, done.PublishAt, asAction: false))}).");
             console.MarkupLine("[grey]Use --restart to upload it again as a new video.[/]");
             return ExitCodes.Success;
         }
 
         // 5. Summary and confirmation.
-        var connector = environment.ConnectorFactory(paths, clientSecretPath);
+        var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, resolvedProfile.Name);
         AuthStatus? authStatus = null;
         try
         {
@@ -121,7 +131,7 @@ internal static class UploadCommand
             // Reported when connecting.
         }
 
-        SummaryRenderer.Render(console, plan, authStatus);
+        SummaryRenderer.Render(console, plan, authStatus, resolvedProfile.Name);
         if (restart && savedState is not null)
         {
             console.MarkupLine(savedState.VideoId is { } earlierVideoId
@@ -143,7 +153,11 @@ internal static class UploadCommand
                 return ExitCodes.InvalidInput;
             }
 
-            var confirmed = await console.PromptAsync(new ConfirmationPrompt("Upload with these settings?") { DefaultValue = false }, cancellationToken).ConfigureAwait(false);
+            var channelLabel = authStatus is { SignedIn: true } ? authStatus.Identity?.FormatChannel() : null;
+            var confirmPrompt = channelLabel is null
+                ? $"Upload to profile '{Markup.Escape(resolvedProfile.Name)}' with these settings?"
+                : $"Upload to '{Markup.Escape(resolvedProfile.Name)}' ({Markup.Escape(channelLabel)}) with these settings?";
+            var confirmed = await console.PromptAsync(ConfirmationPrompts.Create(confirmPrompt, defaultValue: false), cancellationToken).ConfigureAwait(false);
             if (!confirmed)
             {
                 console.MarkupLine("Aborted. Nothing was uploaded.");
@@ -152,7 +166,7 @@ internal static class UploadCommand
         }
 
         // 6. Sign in with exactly the scopes the remaining steps need.
-        var login = interactive ? AuthCommands.CreateLoginInteraction(environment, LoginInteraction.DefaultTimeout) : null;
+        var login = interactive ? AuthCommands.CreateLoginInteraction(environment, LoginInteraction.DefaultTimeout, resolvedProfile.Name) : null;
         var client = await connector.ConnectAsync(plan.RequiredScopes, login, cancellationToken).ConfigureAwait(false);
         if (restart)
         {
@@ -177,15 +191,50 @@ internal static class UploadCommand
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
+            TryRecordChannelFromState(profileStore, stateStore, stateKey, resolvedProfile.Name);
             // Not an error: CliApplication ends the run quietly. Say how to continue, since steps may have finished.
             console.MarkupLine("[grey]Stopped. Progress is saved; run the same command again to resume.[/]");
             throw;
+        }
+        catch (UploadStepFailedException)
+        {
+            TryRecordChannelFromState(profileStore, stateStore, stateKey, resolvedProfile.Name);
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.ChannelId) || !string.IsNullOrWhiteSpace(result.ChannelTitle))
+        {
+            profileStore.MergeIdentity(resolvedProfile.Name, new ProfileIdentity
+            {
+                ChannelId = result.ChannelId,
+                ChannelTitle = result.ChannelTitle,
+            });
         }
 
         console.MarkupLine($"[green]Done.[/] Visibility: [bold]{Markup.Escape(UploadPlanner.DescribeVisibility(result.Privacy, result.PublishAt, asAction: false))}[/]");
         console.MarkupLine($"Watch:  {Markup.Escape(result.WatchUrl)}");
         console.MarkupLine($"Studio: {Markup.Escape(result.StudioUrl)}");
         return ExitCodes.Success;
+    }
+
+    private static void TryRecordChannelFromState(ProfileStore profileStore, ProtectedUploadStateStore stateStore, string stateKey, string profile)
+    {
+        try
+        {
+            if (stateStore.Load(stateKey) is { } state
+                && (!string.IsNullOrWhiteSpace(state.ChannelId) || !string.IsNullOrWhiteSpace(state.ChannelTitle)))
+            {
+                profileStore.MergeIdentity(profile, new ProfileIdentity
+                {
+                    ChannelId = state.ChannelId,
+                    ChannelTitle = state.ChannelTitle,
+                });
+            }
+        }
+        catch (Exception ex) when (ex is UploadStateException or ProfileException)
+        {
+            // Best-effort recording; don't mask the original failure or cancellation.
+        }
     }
 
     /// <summary>The upload command's options and how they map to metadata.</summary>
@@ -300,6 +349,8 @@ internal static class UploadCommand
             Description = "Discard saved progress for this video file and upload it as a new video.",
         };
 
+        public Option<string?> Profile { get; } = AuthCommands.CreateProfileOption();
+
         public Option<string?> ClientSecret { get; } = AuthCommands.CreateClientSecretOption();
 
         public void AddTo(Command command)
@@ -307,7 +358,7 @@ internal static class UploadCommand
             foreach (var option in new Option[]
             {
                 Video, Meta, Title, Description, DescriptionFile, Tags, Category, Language, Thumbnail, Captions, Playlist, Privacy, PublishAt,
-                MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, ClientSecret,
+                MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, Profile, ClientSecret,
             })
             {
                 command.Add(option);

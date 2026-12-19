@@ -31,7 +31,23 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
         return new GoogleYouTubeClient(service);
     }
 
-    public async Task<string> InsertVideoAsync(
+    public async Task<ChannelInfo?> GetMyChannelAsync(CancellationToken cancellationToken)
+    {
+        var list = service.Channels.List("snippet");
+        list.Mine = true;
+        var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "channels.list").ConfigureAwait(false);
+        var channel = response.Items?.FirstOrDefault();
+        if (channel is null || string.IsNullOrWhiteSpace(channel.Id))
+        {
+            return null;
+        }
+
+        var title = string.IsNullOrWhiteSpace(channel.Snippet?.Title) ? channel.Id : channel.Snippet.Title;
+        var handle = string.IsNullOrWhiteSpace(channel.Snippet?.CustomUrl) ? null : channel.Snippet.CustomUrl;
+        return new ChannelInfo(channel.Id, title, handle);
+    }
+
+    public async Task<VideoInsertResult> InsertVideoAsync(
         VideoInsertRequest request,
         Stream content,
         Uri? resumeSessionUri,
@@ -76,7 +92,8 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             throw Translate(result.Exception, "videos.insert");
         }
 
-        return uploaded?.Id ?? throw new YouTubeApiException("YouTube didn't return the new video's ID.", null, null);
+        var videoId = uploaded?.Id ?? throw new YouTubeApiException("YouTube didn't return the new video's ID.", null, null);
+        return new VideoInsertResult(videoId, uploaded.Snippet?.ChannelId, uploaded.Snippet?.ChannelTitle);
     }
 
     public async Task SetThumbnailAsync(string videoId, Stream content, string contentType, CancellationToken cancellationToken)
@@ -197,7 +214,7 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
                 " The YouTube Data API quota is used up for now (videos.insert has its own daily limit). Try again after the quota resets; saved progress lets you resume.",
             ("uploadLimitExceeded", _) => " The channel has reached its upload limit for now.",
             ("insufficientPermissions" or "ACCESS_TOKEN_SCOPE_INSUFFICIENT", _) =>
-                $" The sign-in lacks a needed permission. Run '{AppInfo.Name} auth login --force-ssl'.",
+                $" The sign-in lacks a needed permission. Run '{AppInfo.Name} auth login'.",
             (_, "thumbnails.set") when status == 403 =>
                 " Custom thumbnails need a verified channel (https://www.youtube.com/verify). Verify the channel, or remove the thumbnail and run the command again.",
             ("playlistNotFound", _) => " Check the playlist ID and that the playlist belongs to the signed-in channel.",

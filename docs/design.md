@@ -24,7 +24,9 @@ Out of scope for the MVP: an `update` command for existing videos, localizations
 
 Each command runs as `ytup <command>`, for example `ytup auth login`. See [Usage](usage.md#commands) for the full command list.
 
-`auth login`, `auth status`, `auth logout`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it always installs into the app folder. Every command accepts `--verbose`.
+`auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it installs either the shared `~/.ytup/client_secret.json` or, with `--profile <name>`, a per-profile `~/.ytup/profiles/<name>/client_secret.json`. Profile-aware commands (`auth init`, `auth login`, `auth switch`, `auth status`, `auth logout`, `auth remove`, `defaults`, `defaults show`, `defaults set`, `defaults clear`, and `upload`) accept `--profile <name>` (required on `auth switch` and `auth remove`), and `YTUP_PROFILE` sets it for a shell. Precedence is `--profile` > `YTUP_PROFILE` > active profile in `config.json` (set automatically on first `auth login` or changed via `auth switch`, falling back to `default` when a legacy `default` sign-in exists). Every command accepts `--verbose`.
+
+Profile names are case-insensitive, case-preserving kebab-case identifiers (`^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$`, up to 64 characters; leading digits allowed; reserved OS device names rejected). Internal storage paths, token keys, and state keys use the lowercase canonical key for cross-platform consistency, while `profile.json` stores the original user-entered display name (`default` is always lowercase). `default` is not a permanent built-in profile: it is simply the suggested default name on first sign-in (`default`, then `default-1`, `default-2`, … when adding profiles) and is auto-detected for existing legacy tokens without migration. On first `auth login` without `--profile`, interactive runs prompt for a profile name and make it active; when the active profile is expired or signed out, `auth login` signs it back in directly; when it is already signed in, interactive runs offer a 3-choice menu (cancel, add a new profile, or re-sign in). `auth switch --profile <name>` rejects unknown profiles to prevent typos. `auth list` lists only profiles that exist on disk. `auth status` without `--profile` shows only the active profile and prints guidance pointing to `auth list` and `auth status --profile <name>`. `auth logout --all` revokes (best-effort) and deletes local tokens for every signed-in profile and is mutually exclusive with `--profile`. `auth remove --profile <name>` revokes and deletes any profile (including `default` and its `state/`), switching the active profile to the first remaining profile or clearing `config.json` when none remain.
 
 ### Option order
 
@@ -39,7 +41,7 @@ The order follows the task, not the alphabet. POSIX lists options alphabetically
 5. Overrides of the setup, such as `--client-secret`.
 6. Common options, added automatically: `-h` and `--verbose`.
 
-In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options. Commands are listed in the order you use them: `auth`, `upload`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0.0 keeps its `HelpBuilder` internal.
+In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options, followed by run controls, `--profile`, and `--client-secret`. Commands are listed in the order you use them: `auth`, `defaults`, `upload`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0.0 keeps its `HelpBuilder` internal.
 
 ### `upload` options
 
@@ -84,17 +86,19 @@ Other fields: `video`, `description`, `descriptionFile`, `category`, `language`,
 
 ## Value precedence and prompts
 
-Values are merged field by field: **CLI options > JSON metadata > interactive prompts > defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others. The publish decision is taken as a whole from one source, so `--privacy` or `--publish-at` replaces the JSON `publish` object instead of mixing, for example, `--privacy private` with a JSON schedule.
+Values are merged field by field: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON or profile-default `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others. The publish decision is taken as a whole from one source, so `--privacy` or `--publish-at` replaces the JSON or profile-default `publish` setting instead of mixing, for example, `--privacy private` with a JSON schedule.
+
+Per-profile upload defaults live in `~/.ytup/profiles/<name>/profile.json` and are managed with `ytup defaults` (or `ytup defaults show`), `ytup defaults set`, and `ytup defaults clear`. They cover reusable channel-level fields (`description`, `descriptionFile`, `tags`, `category`, `language`, `playlist`, `privacy`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable`, `license`), validated before saving, and leave `VideoMetadata` / `schemas/ytup.schema.json` unchanged.
 
 The tool prompts only when standard input and output are an interactive terminal and `--no-input` isn't set.
 
-- **Guided mode**: if you pass no metadata (no `--meta` and no metadata options other than `--video`), the tool walks you through the file (unless `--video` gave it), title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer.
+- **Guided mode**: if you pass no metadata (no `--meta` and no metadata options other than `--video`), the tool walks you through the file (unless `--video` gave it), title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer; when the profile has upload defaults, declining the editor keeps the default description, opening the editor pre-fills it with the default description or description file as an editable template, leaving tags empty keeps default tags, and the default privacy appears first in the visibility picker.
 - Otherwise it prompts only for required values that are still missing (the video file and the title).
 - Without prompts, a missing required value is an error (exit code 2).
 
 The description editor is `$VISUAL`, then `$EDITOR`, then Notepad on Windows (`nano`, then `vi`, elsewhere). The temporary file lives in the user's temp folder and is deleted afterwards. Editors start by absolute path from the temp folder: Notepad and `cmd.exe` (which runs a `$VISUAL` or `$EDITOR` command line) come from the system folder, `cmd.exe` runs with `NoDefaultCurrentDirectoryInExePath` so it doesn't look in the current folder, and `nano` or `vi` are found only in absolute `PATH` entries, so a planted `cmd.exe` or `notepad.exe` in a project folder never runs. If the editor returns within 2 seconds (it handed the file to an already open window, such as tabbed Notepad or VS Code without `--wait`), the tool waits for you to press Enter.
 
-Defaults: privacy `private`. Every other optional field is left unset, so YouTube applies its own defaults.
+Built-in defaults: privacy `private`. Every other optional field is left unset unless given by CLI options, JSON metadata, prompts, or profile upload defaults, so YouTube applies its own defaults.
 
 ## Validation
 
@@ -150,7 +154,7 @@ Any failure stops the run before the publish step, so the video stays private.
 
 ### Resume
 
-Progress is saved after every step in a state file under the per-user app folder (`state/`), not next to the video, because it can hold the resumable upload session URI, which works like a capability. The file is protected the same way as tokens. The state key is a SHA-256 hash of the video's canonical path, size, and last-write time, so editing the video starts a new upload.
+Progress is saved after every step in a state file under the per-user app folder, not next to the video, because it can hold the resumable upload session URI, which works like a capability. The file is protected the same way as tokens. Progress is isolated per profile: the `default` profile keeps `state/` and the legacy SHA-256 hash of the video's canonical path, size, and last-write time (so existing saved progress resumes without migration); other profiles store state under `profiles/<name>/state/` with the profile name included in the hash, so the same video can be uploaded to multiple channels independently. Editing the video starts a new upload.
 
 - If the upload session URI is saved but the upload didn't finish, the next run resumes that session. If the session has expired, it starts a new upload.
 - Completed steps are skipped. The thumbnail step reruns if the thumbnail file changed; caption tracks are tracked by language and name; the publish step reruns if the requested privacy or schedule changed.
@@ -172,22 +176,24 @@ The design avoids problems found in security reviews of porjo/youtubeuploader an
 
 ### Least privilege
 
-- By default only `https://www.googleapis.com/auth/youtube.upload` is requested. It covers `videos.insert` and `thumbnails.set`.
-- `https://www.googleapis.com/auth/youtube.force-ssl` is requested only when a run still needs captions, a playlist, or the publish/schedule update (or `auth login --force-ssl`). The summary shows which steps need it, and the tool says so before opening the browser.
+- By default, `auth login` requests `https://www.googleapis.com/auth/youtube.force-ssl` together with OIDC account identity scopes (`openid` and `https://www.googleapis.com/auth/userinfo.email`). That single YouTube scope covers uploading videos, setting thumbnails, reading channel details (`channels.list`, 1 quota unit), adding captions and playlists, and publishing or scheduling, so most users sign in once per profile without repeated consent prompts (and without a redundant `youtube.readonly` checkbox). Account email is parsed locally from `id_token` without an extra network call.
+- Users who want narrower permissions for private uploads and thumbnails only can opt in with `auth login --upload-only`, which requests `https://www.googleapis.com/auth/youtube.upload` plus read-only account/channel identification (`https://www.googleapis.com/auth/youtube.readonly`, `openid`, `email`).
+- `upload` still tracks per-step scope requirements (`youtube.upload` for `videos.insert` and `thumbnails.set`, `youtube.force-ssl` for captions, playlists, and publishing/scheduling) and treats `youtube.force-ssl` as satisfying both `youtube.upload` and `youtube.readonly`. Existing `--upload-only` or legacy `youtube.upload`-only tokens continue to work for private uploads without re-login, escalate incrementally if a run needs `youtube.force-ssl`, and opportunistically record `snippet.channelId` and `snippet.channelTitle` from `videos.insert`.
 - The tool never requests the `youtube` or `youtubepartner` scopes.
-- Google's consent screen lets you untick scopes, so after sign-in the tool checks the granted scopes and fails clearly if a needed one is missing.
+- Google's consent screen lets you untick scopes, so after sign-in the tool checks the required scopes and fails clearly if a needed one is missing (optional identity scopes degrade gracefully with a warning).
 - In `--no-input` mode the tool never opens a browser; it fails with exit code 3 and tells you to run `auth login`.
 
 ### Token and state storage
 
 - Everything lives in one per-user app folder, `.ytup` in the home directory, on every platform: `%USERPROFILE%\.ytup` on Windows and `$HOME/.ytup` on macOS and Linux. One location means the same setup instructions and scripts everywhere, so the tool deliberately doesn't use `%APPDATA%` or `XDG_CONFIG_HOME`. On Windows the folder inherits the profile's ACL (the user, SYSTEM, and Administrators). `YTUP_HOME` (an absolute path) overrides the location.
-- Tokens are stored through a custom `IDataStore` in `tokens/`, encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used.
-- The default `client_secret.json` location is the same app folder, `~/.ytup/client_secret.json`. `--client-secret` or `YTUP_CLIENT_SECRET` overrides it.
-- `auth init` installs the client secret. It reads the downloaded file once (at most 64 KB), checks that it's a Desktop app client, and writes the same bytes atomically (a new `0600` temporary file, then a rename). Without a file argument, it offers the newest `client_secret*.json` in the Downloads folder: the Downloads known folder on Windows, which follows OneDrive or a moved folder, and `XDG_DOWNLOAD_DIR` or `~/Downloads` elsewhere.
+- Tokens are stored through a custom `IDataStore` in `tokens/`, keyed by normalized profile name (`default` for existing sign-ins without migration), encrypted with DPAPI (`CurrentUser`, with app-specific entropy) on Windows, and written with mode `0600` in a `0700` folder elsewhere. Writes are atomic (temporary file, then rename). Nothing is written to the current directory, and the library's default `FileDataStore` is never used. `auth logout` deletes only the target profile's token (and clears its cached account/channel identity while preserving upload defaults); `auth logout --all` revokes (best-effort) and deletes every signed-in profile's token.
+- Active profile selection lives in `~/.ytup/config.json`, and per-profile cached identity (`accountEmail`, `channelId`, `channelTitle`, `channelHandle`) and upload defaults live in `~/.ytup/profiles/<name>/profile.json`, both written atomically with mode `0600` in `0700` directories on Unix. Reads never create files or folders, preserving `--dry-run` and `auth status` zero-write guarantees.
+- The default shared `client_secret.json` location is `~/.ytup/client_secret.json`, with optional per-profile overrides at `~/.ytup/profiles/<name>/client_secret.json`. Resolution order is `--client-secret` > `YTUP_CLIENT_SECRET` > profile file > shared file.
+- `auth init` installs the shared client secret (or a per-profile client with `--profile <name>`). It reads the downloaded file once (at most 64 KB), checks that it's a Desktop app client, and writes the same bytes atomically (a new `0600` temporary file, then a rename). Without a file argument, it offers the newest `client_secret*.json` in the Downloads folder: the Downloads known folder on Windows, which follows OneDrive or a moved folder, and `XDG_DOWNLOAD_DIR` or `~/Downloads` elsewhere.
   - The file stays plain JSON, because Google's client library reads it and a Desktop app's client secret isn't confidential. On Windows it relies on the profile's ACL.
-  - On macOS and Linux, `auth init` removes group and other access from the file and from the app folder. It always tightens `~/.ytup`, but a `YTUP_HOME` folder only when it holds nothing but ytup's files, since that variable could point to a shared folder; otherwise it warns.
-  - Replacing a client with a different client ID needs confirmation or `--force`, and deletes the local tokens, which the new client can't refresh. A new secret for the same client ID keeps them.
-  - `auth status` reports group or other access to the client secret file and, for the installed file, to the app folder.
+  - On macOS and Linux, `auth init` removes group and other access from the file, any profile folders, and the app folder. It always tightens `~/.ytup`, but a `YTUP_HOME` folder only when it holds nothing but ytup's own entries (`client_secret.json`, `config.json`, `profiles`, `tokens`, `state`, `.DS_Store`), since that variable could point to a shared folder; otherwise it warns.
+  - Replacing a client with a different client ID needs confirmation or `--force`, and deletes only the local sign-ins that depended on that client (profiles with their own per-profile client keep their tokens when the shared client is replaced, and replacing a per-profile client deletes only that profile's token). A new secret for the same client ID keeps existing sign-ins.
+  - `auth status` reports group or other access to the active/selected profile's client secret file and, for an installed file, to the app and profile folders.
 - The folder's location doesn't affect decryption (the DPAPI entropy comes from `AppName`, and file names don't depend on the folder), so moving the folder keeps sign-ins and saved progress.
 
 ### No secrets in output
@@ -240,7 +246,7 @@ flowchart TB
     Api --> Up
 ```
 
-- `src/YouTubeUpload.Core`: the metadata model and its JSON context and schema, merging and validation, the upload planner and orchestrator, the `IYouTubeClient` abstraction and its Google implementation, OAuth, and the security primitives.
+- `src/YouTubeUpload.Core`: the metadata model and its JSON context and schema, merging and validation, profile naming/config/defaults storage, the upload planner and orchestrator, the `IYouTubeClient` abstraction and its Google implementation, OAuth, and the security primitives.
 - `src/YouTubeUpload.Cli`: commands, prompts, rendering, and packaging as the dotnet tool.
 - `tests/YouTubeUpload.Tests`: xUnit v3 tests on Microsoft.Testing.Platform. The orchestrator is tested against a fake `IYouTubeClient`; no test signs in or calls YouTube.
 
@@ -248,7 +254,7 @@ The tool's name, `ytup`, is defined once, as `AppName` in `Directory.Build.props
 
 - the package ID, `ToolCommandName`, and the CLI's assembly name, so `dotnet build` produces `ytup.exe` and `ytup.dll`;
 - the name in the help's usage line and the command in hints such as "Run 'ytup auth login'";
-- the settings folder `~/.ytup` and the environment variable prefix (`YTUP_HOME`, `YTUP_CLIENT_SECRET`);
+- the settings folder `~/.ytup` and the environment variable prefix (`YTUP_HOME`, `YTUP_CLIENT_SECRET`, `YTUP_PROFILE`);
 - the schema file name (`ytup.schema.json`), the DPAPI entropy, and the API client's application name.
 
 `ytup` wasn't taken on NuGet, npm, PyPI, crates.io, or Homebrew in December 2026. Changing `AppName` moves the settings folder and changes the DPAPI entropy, so existing sign-ins and saved progress become unreadable.
@@ -257,6 +263,7 @@ The tool's name, `ytup`, is defined once, as `AppName` in `Directory.Build.props
 
 | Call | Scope used | Quota |
 |---|---|---|
+| `channels.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit (run once at sign-in to cache channel title and handle) |
 | `videos.insert` | `youtube.upload` | Own bucket since June 2026: 100 calls a day by default |
 | `thumbnails.set` | `youtube.upload` | 50 units |
 | `captions.insert` | `youtube.force-ssl` | 400 units |

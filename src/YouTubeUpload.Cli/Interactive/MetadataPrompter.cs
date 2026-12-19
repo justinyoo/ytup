@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text;
 using Spectre.Console;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using ValidationResult = Spectre.Console.ValidationResult;
 
@@ -20,7 +22,12 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
     private IAnsiConsole Console => environment.Console;
 
     /// <returns>A metadata layer with only the prompted values.</returns>
-    public async Task<VideoMetadata> PromptAsync(VideoMetadata current, bool guided, CancellationToken cancellationToken)
+    public async Task<VideoMetadata> PromptAsync(
+        VideoMetadata current,
+        bool guided,
+        CancellationToken cancellationToken,
+        ProfileUploadDefaults? profileDefaults = null,
+        InputFileGuard? guard = null)
     {
         string? video = null;
         string? title = null;
@@ -47,19 +54,29 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
         if (guided)
         {
+            var hasDefaultDescription = profileDefaults?.Description is not null || profileDefaults?.DescriptionFile is not null;
+            var descriptionPrompt = hasDefaultDescription
+                ? "Edit the description in your editor? (pre-filled with profile default; no keeps default)"
+                : "Write a description in your editor?";
             if (current.Description is null && current.DescriptionFile is null
-                && await Console.PromptAsync(new ConfirmationPrompt("Write a description in your editor?") { DefaultValue = true }, cancellationToken).ConfigureAwait(false))
+                && await Console.PromptAsync(ConfirmationPrompts.Create(descriptionPrompt, defaultValue: !hasDefaultDescription), cancellationToken).ConfigureAwait(false))
             {
-                description = await environment.DescriptionEditor.EditAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+                var initialText = ReadDefaultDescription(profileDefaults, guard);
+                description = await environment.DescriptionEditor.EditAsync(initialText, cancellationToken).ConfigureAwait(false);
                 if (description is null)
                 {
-                    Console.MarkupLine("[yellow]The editor didn't finish; continuing without a description.[/]");
+                    Console.MarkupLine(hasDefaultDescription
+                        ? "[yellow]The editor didn't finish; keeping the profile default description.[/]"
+                        : "[yellow]The editor didn't finish; continuing without a description.[/]");
                 }
             }
 
             if (current.Tags is null)
             {
-                var answer = await Console.PromptAsync(new TextPrompt<string>("Tags (comma-separated, optional):") { AllowEmpty = true }, cancellationToken).ConfigureAwait(false);
+                var tagsPrompt = profileDefaults?.Tags is { Count: > 0 } defaultTags
+                    ? $"Tags (comma-separated, optional; empty keeps profile default: {Markup.Escape(string.Join(", ", defaultTags))}):"
+                    : "Tags (comma-separated, optional):";
+                var answer = await Console.PromptAsync(new TextPrompt<string>(tagsPrompt) { AllowEmpty = true }, cancellationToken).ConfigureAwait(false);
                 tags = UploadOptionParser.SplitTags([answer]);
                 if (tags.Count == 0)
                 {
@@ -79,7 +96,7 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
             if (current.Publish is null)
             {
-                publish = await AskPublishAsync(cancellationToken).ConfigureAwait(false);
+                publish = await AskPublishAsync(profileDefaults?.Privacy, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -162,19 +179,35 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         }
     }
 
-    private async Task<PublishMetadata> AskPublishAsync(CancellationToken cancellationToken)
+    private async Task<PublishMetadata> AskPublishAsync(PrivacyStatus? defaultPrivacy, CancellationToken cancellationToken)
     {
+        var baseChoices = new (PrivacyStatus? Status, string Label)[]
+        {
+            (PrivacyStatus.Private, PrivateChoice),
+            (PrivacyStatus.Unlisted, UnlistedChoice),
+            (PrivacyStatus.Public, PublicChoice),
+            (null, ScheduledChoice),
+        };
+
+        var ordered = defaultPrivacy is null
+            ? baseChoices.Select(item => (item.Status, item.Label)).ToList()
+            : baseChoices
+                .OrderByDescending(item => item.Status == defaultPrivacy)
+                .Select(item => (item.Status, Label: item.Status == defaultPrivacy ? $"{item.Label} (profile default)" : item.Label))
+                .ToList();
+
         var choice = await Console.PromptAsync(
             new SelectionPrompt<string>()
                 .Title("Visibility after the upload (it's uploaded as private first):")
-                .AddChoices(PrivateChoice, UnlistedChoice, PublicChoice, ScheduledChoice),
+                .AddChoices(ordered.Select(item => item.Label)),
             cancellationToken).ConfigureAwait(false);
 
-        return choice switch
+        var selected = ordered.First(item => item.Label == choice);
+        return selected.Status switch
         {
-            UnlistedChoice => new PublishMetadata { Privacy = PrivacyStatus.Unlisted },
-            PublicChoice => new PublishMetadata { Privacy = PrivacyStatus.Public },
-            ScheduledChoice => new PublishMetadata { Privacy = PrivacyStatus.Public, At = await AskScheduleAsync(cancellationToken).ConfigureAwait(false) },
+            PrivacyStatus.Unlisted => new PublishMetadata { Privacy = PrivacyStatus.Unlisted },
+            PrivacyStatus.Public => new PublishMetadata { Privacy = PrivacyStatus.Public },
+            null => new PublishMetadata { Privacy = PrivacyStatus.Public, At = await AskScheduleAsync(cancellationToken).ConfigureAwait(false) },
             _ => new PublishMetadata { Privacy = PrivacyStatus.Private },
         };
     }
@@ -214,4 +247,32 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
 
     /// <summary>Terminals wrap dragged-and-dropped paths in quotes.</summary>
     private static string TrimQuotes(string value) => value.Trim().Trim('"', '\'').Trim();
+
+    private string ReadDefaultDescription(ProfileUploadDefaults? profileDefaults, InputFileGuard? guard)
+    {
+        if (profileDefaults?.Description is { } inline)
+        {
+            return inline;
+        }
+
+        if (profileDefaults?.DescriptionFile is not { } path || guard is null)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            using var file = guard.Open(path, InputFileKind.DescriptionText);
+            using var reader = new StreamReader(
+                file.Stream,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
+                detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        catch (Exception ex) when (ex is InputFileRejectedException or DecoderFallbackException or IOException)
+        {
+            Console.MarkupLine($"[yellow]Couldn't read the profile default description file '{Markup.Escape(path)}'; opening an empty editor.[/]");
+            return string.Empty;
+        }
+    }
 }

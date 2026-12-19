@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Google.Apis.Auth.OAuth2.Responses;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 
 namespace YouTubeUpload.Core.Auth;
@@ -51,21 +53,33 @@ public sealed record PermissionReport(IReadOnlyList<PermissionFix> Fixed, IReadO
 
 public sealed record LoosePermission(string Path, UnixFileMode Mode);
 
-public sealed record ClientSecretsInstallResult(ClientSecretsChange Change, bool SignInRemoved, PermissionReport Permissions);
+public sealed record ClientSecretsInstallResult(
+    ClientSecretsChange Change,
+    bool SignInRemoved,
+    PermissionReport Permissions,
+    IReadOnlyList<string>? RemovedSignInProfiles = null);
 
 /// <summary>
-/// Installs a downloaded Desktop app OAuth client file as the app folder's client_secret.json, readable only by the user, and
-/// tightens the permissions of an installed one. The file stays plain JSON: Google's client library reads it, and on Windows the
-/// user profile's ACL protects it.
+/// Installs a downloaded Desktop app OAuth client file as either the shared <c>client_secret.json</c> or a per-profile
+/// <c>profiles/&lt;name&gt;/client_secret.json</c>, readable only by the user, and tightens the permissions of an installed one.
+/// The file stays plain JSON: Google's client library reads it, and on Windows the user profile's ACL protects it.
 /// </summary>
-public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?> getEnvironmentVariable)
+public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?> getEnvironmentVariable, string? profile = null)
 {
     /// <summary>Google names the download <c>client_secret_&lt;client ID&gt;.json</c>; browsers may add a suffix such as " (1)".</summary>
     private const string DownloadPattern = "client_secret*.json";
 
     // Everything ytup creates in the app folder, plus macOS Finder's metadata. A YTUP_HOME folder that holds anything else might be
     // shared (such as the home folder), so its permissions are left alone.
-    private static readonly HashSet<string> OwnEntries = new(StringComparer.Ordinal) { "client_secret.json", "tokens", "state", ".DS_Store" };
+    private static readonly HashSet<string> OwnEntries = new(StringComparer.Ordinal)
+    {
+        "client_secret.json",
+        "config.json",
+        "profiles",
+        "tokens",
+        "state",
+        ".DS_Store",
+    };
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -74,7 +88,13 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         ? " If macOS blocked access, allow your terminal app in System Settings > Privacy & Security > Files and Folders."
         : string.Empty;
 
-    public string InstalledPath => paths.DefaultClientSecretPath;
+    /// <summary>The profile display name being configured, or <see langword="null"/> for the shared OAuth client.</summary>
+    public string? Profile { get; } = profile is null ? null : new ProfileStore(paths).GetDisplayName(profile);
+
+    /// <summary>The canonical lowercase profile key, or <see langword="null"/> for the shared OAuth client.</summary>
+    public string? ProfileKey { get; } = profile is null ? null : ProfileName.Normalize(profile);
+
+    public string InstalledPath => ProfileKey is null ? paths.DefaultClientSecretPath : paths.ProfileClientSecretPath(ProfileKey);
 
     public bool IsInstalled => File.Exists(InstalledPath);
 
@@ -215,11 +235,52 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
     }
 
     /// <summary>
-    /// Installs <paramref name="source"/> as client_secret.json and tightens the permissions. Replacing the client also deletes the
-    /// local sign-in, which the new client can't refresh.
+    /// Whether installing a brand-new per-profile client would invalidate an existing sign-in for <see cref="Profile"/>
+    /// that was created with the shared client.
+    /// </summary>
+    public bool WouldInvalidateProfileSharedSignIn(ClientSecretsSource source, ClientSecretsChange change, out string? sharedClientId)
+    {
+        sharedClientId = null;
+        if (ProfileKey is null || change != ClientSecretsChange.Installed)
+        {
+            return false;
+        }
+
+        if (!new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(ProfileKey))
+        {
+            return false;
+        }
+
+        if (!File.Exists(paths.DefaultClientSecretPath))
+        {
+            return true;
+        }
+
+        try
+        {
+            var existingId = ClientSecretsLoader.Load(paths.DefaultClientSecretPath).ClientId;
+            if (string.Equals(existingId, source.ClientId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            sharedClientId = existingId;
+            return true;
+        }
+        catch (ClientSecretsException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Installs <paramref name="source"/> as <see cref="InstalledPath"/> and tightens the permissions. Replacing a client
+    /// deletes only the local sign-ins that depended on that client.
     /// </summary>
     public ClientSecretsInstallResult Install(ClientSecretsSource source, ClientSecretsChange change)
     {
+        var invalidatesSharedSignIn = WouldInvalidateProfileSharedSignIn(source, change, out _);
+
         if (change != ClientSecretsChange.Unchanged)
         {
             if (!Directory.Exists(paths.Root))
@@ -227,17 +288,27 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
                 AppPaths.EnsurePrivateDirectory(paths.Root);
             }
 
+            if (Profile is not null)
+            {
+                AppPaths.EnsurePrivateDirectory(paths.ProfilesDirectory);
+                AppPaths.EnsurePrivateDirectory(paths.ProfileDirectory(ProfileKey!));
+            }
+
             PrivateFile.WriteAtomic(InstalledPath, source.Content);
+            if (Profile is not null)
+            {
+                new ProfileStore(paths).EnsureRegistered(Profile);
+            }
         }
 
-        var signInRemoved = change == ClientSecretsChange.Replaced && new ProtectedTokenDataStore(paths.TokensDirectory).DeleteAll() > 0;
-        return new ClientSecretsInstallResult(change, signInRemoved, FixPermissions());
+        var removedProfiles = RemoveInvalidatedSignIns(change, invalidatesSharedSignIn);
+        return new ClientSecretsInstallResult(change, removedProfiles.Count > 0, FixPermissions(), removedProfiles);
     }
 
     /// <summary>
-    /// Removes group and other access from client_secret.json and the app folder on macOS and Linux. The default folder
-    /// (<c>~/.ytup</c>) is always tightened; a <c>YTUP_HOME</c> folder only when it holds nothing but ytup's files, since it might be
-    /// shared. Otherwise a warning says how to fix it.
+    /// Removes group and other access from client_secret.json and the app folder (plus profile folders for per-profile clients)
+    /// on macOS and Linux. The default folder (<c>~/.ytup</c>) is always tightened; a <c>YTUP_HOME</c> folder only when it holds
+    /// nothing but ytup's files, since it might be shared. Otherwise a warning says how to fix it.
     /// </summary>
     public PermissionReport FixPermissions()
     {
@@ -258,20 +329,43 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
             }
         }
 
+        if (Profile is not null)
+        {
+            Tighten(paths.ProfilesDirectory, fixes);
+            Tighten(paths.ProfileDirectory(Profile), fixes);
+        }
+
         Tighten(InstalledPath, fixes);
         return new PermissionReport(fixes, warnings);
     }
 
     /// <summary>
-    /// Group or other access to <paramref name="clientSecretPath"/>, and to the app folder when the file is the installed one.
-    /// Always empty on Windows.
+    /// Group or other access to <paramref name="clientSecretPath"/>, and to the app folder (and profile folders) when the file
+    /// is the installed one. Always empty on Windows.
     /// </summary>
     public IReadOnlyList<LoosePermission> FindLoosePermissions(string clientSecretPath)
     {
         var loose = new List<LoosePermission>();
-        if (IsInstalledPath(clientSecretPath) && PrivateFile.GetLooseMode(paths.Root) is { } rootMode)
+        if (IsInstalledPath(clientSecretPath))
         {
-            loose.Add(new LoosePermission(paths.Root, rootMode));
+            if (PrivateFile.GetLooseMode(paths.Root) is { } rootMode)
+            {
+                loose.Add(new LoosePermission(paths.Root, rootMode));
+            }
+
+            if (Profile is not null)
+            {
+                if (PrivateFile.GetLooseMode(paths.ProfilesDirectory) is { } profilesMode)
+                {
+                    loose.Add(new LoosePermission(paths.ProfilesDirectory, profilesMode));
+                }
+
+                var profileDir = paths.ProfileDirectory(Profile);
+                if (PrivateFile.GetLooseMode(profileDir) is { } profileMode)
+                {
+                    loose.Add(new LoosePermission(profileDir, profileMode));
+                }
+            }
         }
 
         if (PrivateFile.GetLooseMode(clientSecretPath) is { } fileMode)
@@ -295,6 +389,57 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         }
     }
 
+    private List<string> RemoveInvalidatedSignIns(ClientSecretsChange change, bool invalidatesSharedSignIn)
+    {
+        var removed = new List<string>();
+        var tokenStore = new ProtectedTokenDataStore(paths.TokensDirectory);
+        var profileStore = new ProfileStore(paths);
+
+        if (ProfileKey is not null)
+        {
+            if ((change == ClientSecretsChange.Replaced || invalidatesSharedSignIn) && tokenStore.HasKey<TokenResponse>(ProfileKey))
+            {
+                tokenStore.DeleteAsync<TokenResponse>(ProfileKey).GetAwaiter().GetResult();
+                profileStore.ClearIdentity(ProfileKey);
+                removed.Add(Profile!);
+            }
+
+            return removed;
+        }
+
+        if (change != ClientSecretsChange.Replaced)
+        {
+            return removed;
+        }
+
+        var profiles = profileStore.ListProfiles();
+        var anyPerProfileClient = false;
+        foreach (var candidate in profiles)
+        {
+            var candidateKey = ProfileName.Normalize(candidate);
+            if (File.Exists(paths.ProfileClientSecretPath(candidateKey)))
+            {
+                anyPerProfileClient = true;
+                continue;
+            }
+
+            if (tokenStore.HasKey<TokenResponse>(candidateKey))
+            {
+                tokenStore.DeleteAsync<TokenResponse>(candidateKey).GetAwaiter().GetResult();
+                profileStore.ClearIdentity(candidateKey);
+                removed.Add(candidate);
+            }
+        }
+
+        // If no profile has its own client, also remove any orphan token files that aren't tied to a profile folder.
+        if (!anyPerProfileClient && tokenStore.DeleteAll() > 0 && removed.Count == 0)
+        {
+            removed.Add(ProfileName.Default);
+        }
+
+        return removed;
+    }
+
     private static void Tighten(string path, List<PermissionFix> fixes)
     {
         if (PrivateFile.RemoveGroupAndOtherAccess(path) is { } change)
@@ -309,7 +454,10 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         {
             return Directory.EnumerateFileSystemEntries(paths.Root)
                 .Select(entry => Path.GetFileName(entry))
-                .All(name => OwnEntries.Contains(name) || (name.StartsWith(".client_secret.json.", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal)));
+                .All(name =>
+                    OwnEntries.Contains(name)
+                    || (name.StartsWith(".client_secret.json.", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal))
+                    || (name.StartsWith(".config.json.", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

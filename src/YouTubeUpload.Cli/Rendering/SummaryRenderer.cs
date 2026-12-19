@@ -3,6 +3,7 @@ using System.Text;
 using Spectre.Console;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 using YouTubeUpload.Cli.Commands;
@@ -14,7 +15,7 @@ internal static class SummaryRenderer
 {
     private const string NotSet = "[grey](not set)[/]";
 
-    public static void Render(IAnsiConsole console, UploadPlan plan, AuthStatus? auth)
+    public static void Render(IAnsiConsole console, UploadPlan plan, AuthStatus? auth, string profile = ProfileName.Default)
     {
         var request = plan.Request;
         var table = new Table()
@@ -22,6 +23,20 @@ internal static class SummaryRenderer
             .Title("[bold]Upload summary[/]")
             .AddColumn("Field")
             .AddColumn("Value");
+
+        table.AddRow("Profile", $"[bold]{Escape(profile)}[/]");
+        if (auth is { SignedIn: true })
+        {
+            if (auth.Identity?.FormatChannel() is { } channel)
+            {
+                table.AddRow("Channel", Escape(channel));
+            }
+
+            if (!string.IsNullOrWhiteSpace(auth.Identity?.AccountEmail))
+            {
+                table.AddRow("Account", Escape(auth.Identity.AccountEmail));
+            }
+        }
 
         table.AddRow("Video", $"{Escape(request.Video.DisplayPath)} ({InputFileGuard.FormatBytes(request.Video.Length)})");
         table.AddRow("Title", Escape(request.Title));
@@ -116,7 +131,7 @@ internal static class SummaryRenderer
             return $"Permissions: {Escape(needed)}{Escape(why)}. [yellow]You'll sign in with Google in your browser.[/]";
         }
 
-        var missing = plan.RequiredScopes.Where(scope => !auth.GrantedScopes.Contains(scope)).ToList();
+        var missing = plan.RequiredScopes.Where(scope => !YouTubeScopes.Satisfies(auth.GrantedScopes, scope)).ToList();
         return missing.Count == 0
             ? $"Permissions: {Escape(needed)}{Escape(why)}. [green]Already granted.[/]"
             : $"Permissions: {Escape(needed)}{Escape(why)}. [yellow]Your sign-in lacks {Escape(AuthCommands.FormatScopes(missing))}; your browser will ask you to grant it.[/]";
