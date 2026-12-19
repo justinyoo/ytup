@@ -40,7 +40,7 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | Command | What it does |
 |---|---|
 | `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting affected local sign-ins). |
-| `ytup auth login [--profile <name>] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. On first sign-in without `--profile`, prompts for a profile name (default `default`) and makes it active. When the active profile is already signed in without `--profile`, offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in; with `--profile`, asks `[y/N] (N)`. Requests `youtube.force-ssl` + `openid` + `email` by default, or use `--upload-only` for private uploads and thumbnails only. `--force` signs in again without prompting, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
+| `ytup auth login [--profile <name>] [--switch] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. On first sign-in without `--profile`, prompts for a profile name (default `default`) and makes it active. When signing into a non-active profile, `--switch` makes it active automatically; otherwise an interactive terminal asks `Switch active profile to '<name>'? [y/N] (N)`. When the active profile is already signed in without `--profile`, offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in; with `--profile`, asks `[y/N] (N)`. Requests `youtube.force-ssl` + `openid` + `email` by default, or use `--upload-only` for private uploads and thumbnails only. `--force` signs in again without prompting, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
 | `ytup auth switch --profile <name>` | Makes an existing profile the active one. |
 | `ytup auth list` | Lists existing profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
 | `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
@@ -83,10 +83,10 @@ Profile resolution follows this order:
 # First sign-in: asks for a profile name (default: 'default') and makes it active
 ytup auth login
 
-# Sign in a second account or Brand Account channel
-ytup auth login --profile work
+# Sign in a second account or Brand Account channel (add --switch to make it active immediately)
+ytup auth login --profile work --switch
 
-# Switch the active profile (must already exist)
+# Switch the active profile later (must already exist)
 ytup auth switch --profile work
 
 # Inspect all profiles or a specific profile

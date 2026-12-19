@@ -53,8 +53,7 @@ A single Google Cloud project and the shared `~/.ytup/client_secret.json` work f
 2. Sign in with a profile name (kebab-case) and pick that profile's channel on Google's consent screen:
 
    ```bash
-   ytup auth login --profile work
-   ytup auth switch --profile work
+   ytup auth login --profile work --switch
    ytup auth list
    ```
 

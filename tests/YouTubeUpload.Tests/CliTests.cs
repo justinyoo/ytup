@@ -544,9 +544,17 @@ public sealed class CliTests : IDisposable
         Assert.Contains("work@example.com", console.Output);
         Assert.Contains("Work Tech (@worktech)", console.Output);
 
-        // Adding a second profile keeps Work-KR active and hints auth switch.
+        // Adding a second profile keeps Work-KR active and hints auth switch; --switch switches immediately.
         Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Side-Channel"));
         Assert.Contains("ytup auth switch --profile Side-Channel", console.Output);
+        Assert.Equal("Work-KR", new ProfileStore(workspace.Paths).GetActiveProfile());
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Side-Channel", "--switch"));
+        Assert.Contains("Active profile is now 'Side-Channel'", console.Output);
+        Assert.Equal("Side-Channel", new ProfileStore(workspace.Paths).GetActiveProfile());
+
+        // Switch back to Work-KR for the remaining checks.
+        new ProfileStore(workspace.Paths).SetActiveProfile("Work-KR");
 
         // --upload-only requests only youtube.upload (plus identity scopes).
         connector.CustomLoginResult = new LoginResult(
@@ -611,19 +619,32 @@ public sealed class CliTests : IDisposable
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
         Assert.Equal(1, connector.LoginCallCount);
 
-        //    Choice 2 (Down, Enter) = Add a new profile (suggests 'default' since only 'matdaAIga' exists; pressing Enter accepts 'default').
+        //    Choice 2 (Down, Enter) = Add a new profile (suggests 'default' since only 'matdaAIga' exists; pressing Enter accepts 'default'),
+        //    then asks whether to switch to 'default' -> answer 'n' keeps 'matdaAIga' active.
         connector.LoginCallCount = 0;
         connector.LoginHandler = (_, _) =>
             connector.LoginCallCount == 1 ? existingResult : freshResult;
         console.Input.PushKey(ConsoleKey.DownArrow);
         console.Input.PushKey(ConsoleKey.Enter);
         console.Input.PushTextWithEnter(""); // Accept suggested default ('default')
+        console.Input.PushTextWithEnter("n"); // Keep 'matdaAIga' active
         Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
         Assert.Equal(2, connector.LoginCallCount);
         Assert.Equal("default", connector.LastProfile);
         Assert.True(profileStore.Exists("default"));
         Assert.Equal("matdaAIga", profileStore.GetActiveProfile()); // Keeps existing active profile
+        Assert.Contains("Switch active profile to 'default'? [y/N] (N):", console.Output);
         Assert.Contains("ytup auth switch --profile default", console.Output);
+
+        //    Logging into a non-active profile interactively and answering 'y' to the switch prompt activates it.
+        connector.LoginCallCount = 0;
+        connector.LoginHandler = (_, _) => freshResult;
+        console.Input.PushTextWithEnter("y"); // Switch active profile to 'work-two'
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login", "--profile", "work-two"));
+        Assert.Equal("work-two", profileStore.GetActiveProfile());
+        Assert.Contains("Switch active profile to 'work-two'? [y/N] (N):", console.Output);
+        Assert.Contains("Active profile is now 'work-two'", console.Output);
+        profileStore.SetActiveProfile("matdaAIga");
 
         //    Choice 3 (Down, Down, Enter) = Sign in again for 'matdaAIga'.
         connector.LoginCallCount = 0;

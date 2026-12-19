@@ -303,6 +303,10 @@ internal static class AuthCommands
     private static Command CreateLogin(CliEnvironment environment)
     {
         var profile = CreateProfileOption();
+        var switchProfile = new Option<bool>("--switch")
+        {
+            Description = "Make the signed-in profile the active profile without asking.",
+        };
         var clientSecret = CreateClientSecretOption();
         var uploadOnly = new Option<bool>("--upload-only")
         {
@@ -329,6 +333,7 @@ internal static class AuthCommands
         var command = new Command("login", "Sign in with Google in your browser for a profile. Prompts for a profile name on first sign-in if --profile isn't given; requests youtube.force-ssl plus account identification by default.")
         {
             profile,
+            switchProfile,
             uploadOnly,
             force,
             timeout,
@@ -340,6 +345,7 @@ internal static class AuthCommands
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var profileOption = parseResult.GetValue(profile);
+            var autoSwitch = parseResult.GetValue(switchProfile);
             var explicitDisplayName = profileOption is null ? null : ProfileName.Validate(profileOption);
             var resolved = environment.TryResolveProfile(paths, profileOption);
 
@@ -487,10 +493,33 @@ internal static class AuthCommands
             else
             {
                 var active = profileStore.GetActiveProfile();
-                if ((resolved.Source == ProfileSource.Option || createdNewFromPrompt)
-                    && (active is null || !ProfileName.Equals(displayName, active)))
+                if (active is null || !ProfileName.Equals(displayName, active))
                 {
-                    environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
+                    var shouldSwitch = autoSwitch;
+                    if (!shouldSwitch && environment.IsInteractive)
+                    {
+                        shouldSwitch = await environment.Console.PromptAsync(
+                            ConfirmationPrompts.Create($"Switch active profile to '{profileLabel}'?", defaultValue: false),
+                            cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (shouldSwitch)
+                    {
+                        profileStore.EnsureRegistered(displayName);
+                        profileStore.SetActiveProfile(displayName);
+                        environment.Console.MarkupLine($"Active profile is now '[bold]{profileLabel}[/]'.");
+
+                        var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+                        if (!string.IsNullOrWhiteSpace(envProfile) && !ProfileName.Equals(envProfile.Trim(), displayName))
+                        {
+                            environment.ErrorConsole.MarkupLine(
+                                $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile)}' in this shell, which overrides the active profile until unset.");
+                        }
+                    }
+                    else if (resolved.Source == ProfileSource.Option || createdNewFromPrompt)
+                    {
+                        environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
+                    }
                 }
             }
 
