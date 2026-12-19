@@ -562,6 +562,52 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task AuthLogin_AlreadySignedInPromptsInInteractiveModeAndForceSkipsPrompt()
+    {
+        workspace.CreateClientSecret();
+        var existingResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: false,
+            new ProfileIdentity { AccountEmail = "old@example.com", ChannelId = "UCold", ChannelTitle = "Old Channel" });
+        var freshResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.ForceSsl, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: true,
+            new ProfileIdentity { AccountEmail = "new@example.com", ChannelId = "UCnew", ChannelTitle = "New Channel", ChannelHandle = "@newch" });
+
+        connector.LoginHandler = (_, force) => force ? freshResult : existingResult;
+
+        // 1. Non-interactive: prints Already signed in + --force hint without prompting.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login"));
+        Assert.Equal(1, connector.LoginCallCount);
+        Assert.Contains("Already signed in", console.Output);
+        Assert.Contains("Use --force to sign in again.", console.Output);
+        Assert.Contains("old@example.com", console.Output);
+
+        // 2. Interactive + default/no: shows current identity, asks to sign in again, keeps existing sign-in.
+        connector.LoginCallCount = 0;
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("n");
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
+        Assert.Equal(1, connector.LoginCallCount);
+        Assert.Contains("Sign in again for profile 'default'?", console.Output);
+
+        // 3. Interactive + yes: triggers forced re-login and displays the new account & channel.
+        connector.LoginCallCount = 0;
+        console.Input.PushTextWithEnter("y");
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login"));
+        Assert.Equal(2, connector.LoginCallCount);
+        Assert.True(connector.LoginForceSignIn);
+        Assert.Contains("new@example.com", console.Output);
+        Assert.Contains("New Channel (@newch)", console.Output);
+
+        // 4. --force: signs in immediately without prompting.
+        connector.LoginCallCount = 0;
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "auth", "login", "--force"));
+        Assert.Equal(1, connector.LoginCallCount);
+        Assert.True(connector.LoginForceSignIn);
+    }
+
+    [Fact]
     public async Task AuthSwitch_SwitchesExistingProfileAndRejectsUnknownOrInvalidNames()
     {
         Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "bad_name"));
@@ -1127,6 +1173,10 @@ public sealed class CliTests : IDisposable
 
         public bool LoggedIn { get; private set; }
 
+        public int LoginCallCount { get; set; }
+
+        public Func<IReadOnlyCollection<string>, bool, LoginResult>? LoginHandler { get; set; }
+
         public string? LastProfile { get; set; }
 
         public string? LastClientSecretPath { get; set; }
@@ -1166,12 +1216,18 @@ public sealed class CliTests : IDisposable
             CancellationToken cancellationToken)
         {
             LoggedIn = true;
+            LoginCallCount++;
             LoginRequiredScopes = requiredScopes;
             LoginForceSignIn = forceSignIn;
             Interaction = interaction;
             if (ConnectException is not null)
             {
                 return Task.FromException<LoginResult>(ConnectException);
+            }
+
+            if (LoginHandler is not null)
+            {
+                return Task.FromResult(LoginHandler(requiredScopes, forceSignIn));
             }
 
             return Task.FromResult(CustomLoginResult ?? new LoginResult(

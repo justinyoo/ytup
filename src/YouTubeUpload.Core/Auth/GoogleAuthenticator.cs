@@ -291,7 +291,12 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath,
 
         await Store.StoreAsync(Profile, token).ConfigureAwait(false);
         Profiles.EnsureRegistered(Profile);
-        if (IdTokenReader.TryGetEmail(token.IdToken) is { } email)
+        var email = IdTokenReader.TryGetEmail(token.IdToken);
+        if (!extends)
+        {
+            Profiles.SetIdentity(Profile, email is null ? null : new ProfileIdentity { AccountEmail = email });
+        }
+        else if (email is not null)
         {
             Profiles.MergeIdentity(Profile, new ProfileIdentity { AccountEmail = email });
         }

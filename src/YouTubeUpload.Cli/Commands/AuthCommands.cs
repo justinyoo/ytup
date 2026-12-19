@@ -341,36 +341,48 @@ internal static class AuthCommands
             var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, resolved.Name);
 
             var isUploadOnly = parseResult.GetValue(uploadOnly);
+            var forceSignIn = parseResult.GetValue(force);
             IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
 
             var interaction = CreateLoginInteraction(environment, TimeSpan.FromSeconds(parseResult.GetValue(timeout)), resolved.Name);
-            var result = await connector.LoginAsync(
-                scopes,
-                interaction,
-                parseResult.GetValue(force),
-                warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}"),
-                cancellationToken).ConfigureAwait(false);
+            Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
+            var result = await connector.LoginAsync(scopes, interaction, forceSignIn, warn, cancellationToken).ConfigureAwait(false);
 
             var profileLabel = Markup.Escape(resolved.Name);
-            environment.Console.MarkupLine(result.UsedBrowser
-                ? $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}."
-                : $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}. Use --force to sign in again.");
-
-            if (isUploadOnly && !result.UsedBrowser && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+            if (!result.UsedBrowser)
             {
-                var profileFlag = resolved.Name == ProfileName.Default ? string.Empty : $" --profile {resolved.Name}";
+                environment.Console.MarkupLine(environment.IsInteractive
+                    ? $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}."
+                    : $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}. Use --force to sign in again.");
+
+                RenderLoginIdentity(environment.Console, result.Identity);
+
+                if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+                {
+                    var profileFlag = resolved.Name == ProfileName.Default ? string.Empty : $" --profile {resolved.Name}";
+                    environment.Console.MarkupLine(
+                        $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
+                }
+
+                if (environment.IsInteractive)
+                {
+                    var signInAgain = await environment.Console.PromptAsync(
+                        new ConfirmationPrompt($"Sign in again for profile '{profileLabel}'?") { DefaultValue = false },
+                        cancellationToken).ConfigureAwait(false);
+                    if (signInAgain)
+                    {
+                        result = await connector.LoginAsync(scopes, interaction, forceSignIn: true, warn, cancellationToken).ConfigureAwait(false);
+                        environment.Console.MarkupLine(
+                            $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
+                        RenderLoginIdentity(environment.Console, result.Identity);
+                    }
+                }
+            }
+            else
+            {
                 environment.Console.MarkupLine(
-                    $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout{Markup.Escape(profileFlag)}' first and then '{AppInfo.Name} auth login --upload-only{Markup.Escape(profileFlag)}'.[/]");
-            }
-
-            if (result.Identity?.AccountEmail is { } email)
-            {
-                environment.Console.MarkupLine($"Account: {Markup.Escape(email)}");
-            }
-
-            if (result.Identity?.FormatChannel() is { } channel)
-            {
-                environment.Console.MarkupLine($"Channel: {Markup.Escape(channel)}");
+                    $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
+                RenderLoginIdentity(environment.Console, result.Identity);
             }
 
             var active = new ProfileStore(paths).GetActiveProfile();
@@ -758,6 +770,19 @@ internal static class AuthCommands
             _ => "shared",
         };
         return found ? label : $"[yellow]{label} (missing)[/]";
+    }
+
+    private static void RenderLoginIdentity(IAnsiConsole console, ProfileIdentity? identity)
+    {
+        if (identity?.AccountEmail is { } email)
+        {
+            console.MarkupLine($"Account: {Markup.Escape(email)}");
+        }
+
+        if (identity?.FormatChannel() is { } channel)
+        {
+            console.MarkupLine($"Channel: {Markup.Escape(channel)}");
+        }
     }
 
     private static string? DescribeIdentityInline(AuthStatus status)

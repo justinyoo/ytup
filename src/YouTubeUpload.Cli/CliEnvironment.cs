@@ -69,12 +69,14 @@ internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator
         profileStore.EnsureRegistered(authenticator.Profile);
 
         var email = IdTokenReader.TryGetEmail(credential.Token.IdToken);
+        var existingIdentity = profileStore.LoadProfile(authenticator.Profile)?.Identity;
+        var effectiveEmail = email ?? (forceSignIn ? null : existingIdentity?.AccountEmail);
+
         if (email is not null)
         {
             profileStore.MergeIdentity(authenticator.Profile, new ProfileIdentity { AccountEmail = email });
         }
 
-        var existingIdentity = profileStore.LoadProfile(authenticator.Profile)?.Identity;
         var needsChannelLookup = usedBrowser
             || string.IsNullOrWhiteSpace(existingIdentity?.ChannelId)
             || string.IsNullOrWhiteSpace(existingIdentity?.ChannelTitle);
@@ -87,16 +89,29 @@ internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator
                 var channel = await client.GetMyChannelAsync(cancellationToken).ConfigureAwait(false);
                 if (channel is not null)
                 {
-                    profileStore.MergeIdentity(authenticator.Profile, new ProfileIdentity
+                    var updated = new ProfileIdentity
                     {
-                        AccountEmail = email,
+                        AccountEmail = effectiveEmail,
                         ChannelId = channel.Id,
                         ChannelTitle = channel.Title,
                         ChannelHandle = channel.Handle,
-                    });
+                    };
+                    if (usedBrowser)
+                    {
+                        profileStore.SetIdentity(authenticator.Profile, updated);
+                    }
+                    else
+                    {
+                        profileStore.MergeIdentity(authenticator.Profile, updated);
+                    }
                 }
                 else
                 {
+                    if (usedBrowser)
+                    {
+                        profileStore.SetIdentity(authenticator.Profile, effectiveEmail is null ? null : new ProfileIdentity { AccountEmail = effectiveEmail });
+                    }
+
                     warn("This Google account doesn't have a YouTube channel yet. Create a channel in YouTube before uploading.");
                 }
             }
