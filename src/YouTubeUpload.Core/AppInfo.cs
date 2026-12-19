@@ -28,6 +28,9 @@ public static class AppInfo
     /// <summary>Overrides the location of client_secret.json.</summary>
     public static string ClientSecretEnvironmentVariable => EnvironmentVariablePrefix + "_CLIENT_SECRET";
 
+    /// <summary>Overrides the active profile for a shell.</summary>
+    public static string ProfileEnvironmentVariable => EnvironmentVariablePrefix + "_PROFILE";
+
     public static string SchemaFileName => Name + ".schema.json";
 
     private static string GetMetadata(string key) =>

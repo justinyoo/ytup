@@ -19,6 +19,7 @@ public static class CliApplication
         {
             verbose,
             AuthCommands.Create(environment),
+            DefaultsCommand.Create(environment),
             UploadCommand.Create(environment, verbose),
             ValidateCommand.Create(environment),
             SchemaCommand.Create(environment),

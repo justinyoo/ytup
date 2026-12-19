@@ -1,14 +1,25 @@
 namespace YouTubeUpload.Core.Upload;
 
+public sealed record ChannelInfo(string Id, string Title, string? Handle);
+
+public sealed record VideoInsertResult(string VideoId, string? ChannelId = null, string? ChannelTitle = null);
+
 /// <summary>The YouTube Data API calls the upload needs. Implemented by <c>GoogleYouTubeClient</c>; faked in tests.</summary>
 public interface IYouTubeClient
 {
     /// <summary>
-    /// Uploads the video with a resumable upload and returns the new video ID. Pass <paramref name="resumeSessionUri"/> to resume
-    /// an interrupted upload. <paramref name="onSessionStarted"/> receives the session URI as soon as the session exists.
+    /// Returns the authenticated channel's ID, title, and handle (requires <c>youtube.readonly</c> or <c>youtube.force-ssl</c>),
+    /// or <see langword="null"/> if the Google account has no YouTube channel.
+    /// </summary>
+    Task<ChannelInfo?> GetMyChannelAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Uploads the video with a resumable upload and returns the new video ID (and channel info when returned by YouTube).
+    /// Pass <paramref name="resumeSessionUri"/> to resume an interrupted upload. <paramref name="onSessionStarted"/> receives the
+    /// session URI as soon as the session exists.
     /// </summary>
     /// <exception cref="UploadSessionExpiredException">The session to resume no longer exists.</exception>
-    Task<string> InsertVideoAsync(
+    Task<VideoInsertResult> InsertVideoAsync(
         VideoInsertRequest request,
         Stream content,
         Uri? resumeSessionUri,

@@ -31,7 +31,23 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
         return new GoogleYouTubeClient(service);
     }
 
-    public async Task<string> InsertVideoAsync(
+    public async Task<ChannelInfo?> GetMyChannelAsync(CancellationToken cancellationToken)
+    {
+        var list = service.Channels.List("snippet");
+        list.Mine = true;
+        var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "channels.list").ConfigureAwait(false);
+        var channel = response.Items?.FirstOrDefault();
+        if (channel is null || string.IsNullOrWhiteSpace(channel.Id))
+        {
+            return null;
+        }
+
+        var title = string.IsNullOrWhiteSpace(channel.Snippet?.Title) ? channel.Id : channel.Snippet.Title;
+        var handle = string.IsNullOrWhiteSpace(channel.Snippet?.CustomUrl) ? null : channel.Snippet.CustomUrl;
+        return new ChannelInfo(channel.Id, title, handle);
+    }
+
+    public async Task<VideoInsertResult> InsertVideoAsync(
         VideoInsertRequest request,
         Stream content,
         Uri? resumeSessionUri,
@@ -76,7 +92,8 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             throw Translate(result.Exception, "videos.insert");
         }
 
-        return uploaded?.Id ?? throw new YouTubeApiException("YouTube didn't return the new video's ID.", null, null);
+        var videoId = uploaded?.Id ?? throw new YouTubeApiException("YouTube didn't return the new video's ID.", null, null);
+        return new VideoInsertResult(videoId, uploaded.Snippet?.ChannelId, uploaded.Snippet?.ChannelTitle);
     }
 
     public async Task SetThumbnailAsync(string videoId, Stream content, string contentType, CancellationToken cancellationToken)

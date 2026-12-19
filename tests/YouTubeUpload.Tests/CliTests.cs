@@ -4,6 +4,7 @@ using Spectre.Console.Testing;
 using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 using YouTubeUpload.Cli;
@@ -24,6 +25,7 @@ public sealed class CliTests : IDisposable
     private readonly StringWriter output = new();
     private readonly StringWriter error = new();
     private readonly FakeConnector connector = new();
+    private readonly Dictionary<string, string?> extraEnv = new(StringComparer.Ordinal);
     private IDescriptionEditor descriptionEditor = new FakeEditor("Edited description");
 
     public void Dispose()
@@ -516,12 +518,473 @@ public sealed class CliTests : IDisposable
         Assert.Contains("run 'ytup auth init'", console.Output);
     }
 
-    private Task StoreSignInAsync() =>
-        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(GoogleAuthenticator.UserId, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
+    [Fact]
+    public async Task AuthLogin_UsesProfileShowsAccountAndChannelAndHintsSwitch()
+    {
+        workspace.CreateClientSecret();
+        connector.CustomLoginResult = new LoginResult(
+            new HashSet<string>([YouTubeScopes.Upload, YouTubeScopes.ReadOnly, YouTubeScopes.OpenId, YouTubeScopes.Email]),
+            UsedBrowser: true,
+            new ProfileIdentity
+            {
+                AccountEmail = "work@example.com",
+                ChannelId = "UCwork",
+                ChannelTitle = "Work Tech",
+                ChannelHandle = "@worktech",
+            });
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "Work-KR"));
+        Assert.Equal("work-kr", connector.LastProfile);
+        Assert.Contains("Signed in to profile 'work-kr'", console.Output);
+        Assert.Contains("work@example.com", console.Output);
+        Assert.Contains("Work Tech (@worktech)", console.Output);
+        Assert.Contains("ytup auth switch work-kr", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthSwitch_SwitchesExistingProfileAndRejectsUnknownOrInvalidNames()
+    {
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "bad_name"));
+        Assert.Contains("kebab-case", errorConsole.Output);
+
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "switch", "missing-profile"));
+        Assert.Contains("doesn't exist", errorConsole.Output);
+        Assert.Contains("auth login --profile missing-profile", errorConsole.Output);
+
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("2nd-channel", new ProfileIdentity { AccountEmail = "two@example.com", ChannelTitle = "Second" });
+        await StoreSignInAsync("2nd-channel");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "2ND-Channel"));
+        Assert.Equal("2nd-channel", profileStore.GetActiveProfile());
+        Assert.Contains("Active profile is now '2nd-channel'", console.Output);
+        Assert.Contains("Second", console.Output);
+        Assert.Contains("two@example.com", console.Output);
+
+        extraEnv[AppInfo.ProfileEnvironmentVariable] = "default";
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "2nd-channel"));
+        Assert.Contains(AppInfo.ProfileEnvironmentVariable, errorConsole.Output);
+    }
+
+    [Fact]
+    public async Task AuthList_MarksActiveProfileAndShowsAccountsChannelsClientsAndDefaults()
+    {
+        workspace.CreateClientSecret();
+        workspace.WriteClientSecret(
+            Path.GetRelativePath(workspace.Root, workspace.Paths.ProfileClientSecretPath("work")),
+            "456-work.apps.googleusercontent.com",
+            "GOCSPX-work");
+        await StoreSignInAsync("default");
+        await StoreSignInAsync("work");
+
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("default", new ProfileIdentity { AccountEmail = "me@example.com", ChannelTitle = "Personal", ChannelHandle = "@personal" });
+        profileStore.SetIdentity("work", new ProfileIdentity { AccountEmail = "work@example.com", ChannelTitle = "Work Channel", ChannelHandle = "@workch" });
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Language = "ko", Privacy = PrivacyStatus.Unlisted });
+        profileStore.SetActiveProfile("work");
+        extraEnv[AppInfo.ProfileEnvironmentVariable] = "default";
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list"));
+        Assert.Contains("* work", console.Output);
+        Assert.Contains("me@example.com", console.Output);
+        Assert.Contains("Personal (@personal)", console.Output);
+        Assert.Contains("work@example.com", console.Output);
+        Assert.Contains("Work Channel (@workch)", console.Output);
+        Assert.Contains("profile", console.Output);
+        Assert.Contains("shared", console.Output);
+        Assert.Contains("language, privacy", console.Output);
+        Assert.Contains(AppInfo.ProfileEnvironmentVariable, console.Output);
+    }
+
+    [Fact]
+    public async Task AuthStatus_ShowsActiveProfileOnlyWithAccountChannelAndOtherProfileGuidance()
+    {
+        workspace.CreateClientSecret();
+        await StoreSignInAsync("default");
+        await StoreSignInAsync("work");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("default", new ProfileIdentity { AccountEmail = "personal@example.com", ChannelTitle = "Personal Channel" });
+        profileStore.SetIdentity("work", new ProfileIdentity { AccountEmail = "work@example.com", ChannelTitle = "Work Channel", ChannelHandle = "@work" });
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Privacy = PrivacyStatus.Unlisted });
+        profileStore.SetActiveProfile("work");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status"));
+        Assert.Contains("work (active)", console.Output);
+        Assert.Contains("work@example.com", console.Output);
+        Assert.Contains("Work Channel (@work)", console.Output);
+        Assert.DoesNotContain("personal@example.com", console.Output);
+        Assert.Contains("ytup auth list", console.Output);
+        Assert.Contains("ytup auth status --profile <name>", console.Output);
+
+        console.Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--profile", "default"));
+        Assert.Contains("default (from --profile)", console.Output);
+        Assert.Contains("personal@example.com", console.Output);
+        Assert.Contains("Personal Channel", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthLogout_ProfileDeletesOnlyThatProfileAndAllSignsOutEveryProfile()
+    {
+        await StoreSignInAsync("default");
+        await StoreSignInAsync("work");
+        await StoreSignInAsync("side");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("work", new ProfileIdentity { AccountEmail = "work@example.com", ChannelTitle = "Work" });
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Language = "ko" });
+        profileStore.SetIdentity("side", new ProfileIdentity { AccountEmail = "side@example.com", ChannelTitle = "Side" });
+
+        // Mutually exclusive check
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("auth", "logout", "--all", "--profile", "work"));
+        Assert.Contains("not both", errorConsole.Output);
+
+        // Single profile logout
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--profile", "work", "--no-revoke"));
+        Assert.Contains("Signed out of profile 'work'", console.Output);
+        var tokenStore = new ProtectedTokenDataStore(workspace.Paths.TokensDirectory);
+        Assert.False(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("work"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("side"));
+        Assert.Null(profileStore.LoadProfile("work")?.Identity);
+        Assert.Equal("ko", profileStore.LoadProfile("work")?.Defaults?.Language);
+
+        // Logout --all
+        console.Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--all", "--no-revoke"));
+        Assert.Contains("Signed out of 2 profiles (default, side)", console.Output);
+        Assert.Empty(Directory.GetFiles(workspace.Paths.TokensDirectory));
+        Assert.Null(profileStore.LoadProfile("side")?.Identity);
+
+        // Logout --all when nobody is signed in
+        console.Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--all", "--no-revoke"));
+        Assert.Contains("Not signed in to any profile", console.Output);
+    }
+
+    [Fact]
+    public async Task AuthInit_PerProfileClientAndSharedReplacementIsolateSignIns()
+    {
+        var sharedDownload = workspace.WriteClientSecret("Downloads/shared1.json", "111-shared.apps.googleusercontent.com", "GOCSPX-s1");
+        var workDownload = workspace.WriteClientSecret("Downloads/work1.json", "222-work.apps.googleusercontent.com", "GOCSPX-w1");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", sharedDownload, "--keep"));
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", workDownload, "--profile", "work", "--keep"));
+
+        Assert.True(File.Exists(workspace.Paths.DefaultClientSecretPath));
+        Assert.True(File.Exists(workspace.Paths.ProfileClientSecretPath("work")));
+        Assert.Contains("auth login --profile work", console.Output);
+
+        await StoreSignInAsync("default");
+        await StoreSignInAsync("work");
+        var tokenStore = new ProtectedTokenDataStore(workspace.Paths.TokensDirectory);
+
+        // Replacing the shared client deletes default's token, NOT work's token (which uses work's own client).
+        var sharedDownload2 = workspace.WriteClientSecret("Downloads/shared2.json", "333-shared2.apps.googleusercontent.com", "GOCSPX-s2");
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", sharedDownload2, "--force"));
+        Assert.False(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("work"));
+
+        // Replacing work's per-profile client deletes ONLY work's token, NOT default's new token.
+        await StoreSignInAsync("default");
+        var workDownload2 = workspace.WriteClientSecret("Downloads/work2.json", "444-work2.apps.googleusercontent.com", "GOCSPX-w2");
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", workDownload2, "--profile", "work", "--force"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.False(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("work"));
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task AuthInit_RecognizesConfigAndProfilesAsOwnEntriesAndWarnsOnLooseProfileClient()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows protects the file with the user profile's ACL.");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetActiveProfile("work");
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Language = "ko" });
+        File.SetUnixFileMode(workspace.Paths.Root, SharedFolder);
+
+        var download = workspace.WriteClientSecret("Downloads/client_secret_work.json", "222-work.apps.googleusercontent.com", "GOCSPX-w");
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--profile", "work"));
+
+        // Root has only ytup-owned entries (config.json, profiles/), so it is tightened without warnings.
+        Assert.Equal(OwnerOnlyFolder, File.GetUnixFileMode(workspace.Paths.Root));
+        Assert.Equal(OwnerReadWrite, File.GetUnixFileMode(workspace.Paths.ProfileClientSecretPath("work")));
+        Assert.Empty(errorConsole.Output);
+
+        // Loosening the per-profile client is detected by auth status --profile work.
+        File.SetUnixFileMode(workspace.Paths.ProfileClientSecretPath("work"), SharedFile);
+        console.Clear();
+        console.Profile.Width = 1000;
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--profile", "work"));
+        Assert.Contains("run 'ytup auth init --profile work'", console.Output);
+    }
+
+    [Fact]
+    public async Task Defaults_ShowSetMergeValidateAndClearPerProfile()
+    {
+        // Fresh profile: read-only, creates nothing.
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults"));
+        Assert.Contains("No upload defaults configured", console.Output);
+        Assert.False(Directory.Exists(workspace.Paths.Root));
+
+        // Invalid defaults rejected without saving.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "set", "--category", "not-a-category", "--language", "bad!!"));
+        Assert.Contains("category", errorConsole.Output);
+        Assert.Contains("language", errorConsole.Output);
+        Assert.False(File.Exists(workspace.Paths.ProfileMetadataPath("default")));
+
+        // Set description-file and metadata fields on profile 'work'.
+        var footer = workspace.WriteText("footer.md", "Subscribe for more!");
+        Assert.Equal(ExitCodes.Success, await RunAsync(
+            "defaults", "set", "--profile", "work",
+            "--description-file", "footer.md",
+            "--tags", "dotnet,ai",
+            "--category", "Science & Technology",
+            "--language", "ko",
+            "--playlist", "PL0123456789abcdef",
+            "--privacy", "unlisted",
+            "--made-for-kids", "false",
+            "--synthetic-media", "false",
+            "--embeddable", "true",
+            "--public-stats-viewable", "true",
+            "--license", "creativeCommon"));
+
+        // Incremental merge keeps existing values and switches description-file to inline description.
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--profile", "work", "--description", "Updated inline footer"));
+        var saved = new ProfileStore(workspace.Paths).LoadProfile("work")!.Defaults!;
+        Assert.Equal("Updated inline footer", saved.Description);
+        Assert.Null(saved.DescriptionFile);
+        Assert.Equal(["dotnet", "ai"], saved.Tags);
+        Assert.Equal("ko", saved.Language);
+        Assert.Equal(PrivacyStatus.Unlisted, saved.Privacy);
+        Assert.Equal(VideoLicense.CreativeCommon, saved.License);
+
+        // Show defaults
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "--profile", "work"));
+        Assert.Contains("Updated inline footer", console.Output);
+        Assert.Contains("28 (Science & Technology)", console.Output);
+        Assert.Contains("creativeCommon", console.Output);
+
+        // Clear specific fields
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "clear", "--profile", "work", "--description", "--tags"));
+        var afterPartialClear = new ProfileStore(workspace.Paths).LoadProfile("work")!.Defaults!;
+        Assert.Null(afterPartialClear.Description);
+        Assert.Null(afterPartialClear.Tags);
+        Assert.Equal("ko", afterPartialClear.Language);
+
+        // Clear validation errors
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "clear", "--profile", "work"));
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "clear", "--profile", "work", "--all", "--language"));
+
+        // Clear all
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "clear", "--profile", "work", "--all"));
+        Assert.Null(new ProfileStore(workspace.Paths).LoadProfile("work")?.Defaults);
+        Assert.True(File.Exists(footer));
+    }
+
+    [Fact]
+    public async Task Upload_SameVideoUploadsIndependentlyToDifferentProfilesAndRecordsChannel()
+    {
+        workspace.CreateVideo();
+        connector.Client.InsertedChannelId = "UCdefault";
+        connector.Client.InsertedChannelTitle = "Personal Channel";
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"));
+        Assert.Equal("default", connector.LastProfile);
+        Assert.Equal("Personal Channel", new ProfileStore(workspace.Paths).LoadProfile("default")?.Identity?.ChannelTitle);
+
+        // Uploading the same file again to 'work' runs a fresh upload instead of reporting "Nothing to do".
+        connector.Client.Calls.Clear();
+        connector.Client.InsertedChannelId = "UCwork";
+        connector.Client.InsertedChannelTitle = "Work Channel";
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--profile", "work", "--video", "talk.mp4", "--title", "Keynote", "--yes", "--no-input"));
+        Assert.Equal("work", connector.LastProfile);
+        Assert.Equal(["videos.insert"], connector.Client.Calls);
+        Assert.Equal("Work Channel", new ProfileStore(workspace.Paths).LoadProfile("work")?.Identity?.ChannelTitle);
+    }
+
+    [Fact]
+    public async Task Upload_AppliesProfileDefaultsWithPrecedenceAndSwitchesWithActiveProfile()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("default-footer.md", "Default profile footer");
+        workspace.WriteText("meta.json", """{ "title": "From JSON", "language": "en" }""");
+
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetDefaults("work", new ProfileUploadDefaults
+        {
+            DescriptionFile = workspace.PathOf("default-footer.md"),
+            Tags = ["work-tag"],
+            Category = "28",
+            Language = "ko",
+            Playlist = "PLworkplaylist12345",
+            Privacy = PrivacyStatus.Unlisted,
+            SelfDeclaredMadeForKids = false,
+            License = VideoLicense.CreativeCommon,
+        });
+        profileStore.SetActiveProfile("work");
+
+        // CLI option (--tags) > JSON (--meta language) > profile defaults (descriptionFile, category, playlist, privacy, madeForKids, license).
+        Assert.Equal(ExitCodes.Success, await RunAsync(
+            "upload", "--video", "talk.mp4", "--meta", "meta.json",
+            "--tags", "cli-tag", "--yes", "--no-input"));
+
+        Assert.Equal("work", connector.LastProfile);
+        var inserted = connector.Client.Inserted!;
+        Assert.Equal("From JSON", inserted.Title);
+        Assert.Equal("Default profile footer", inserted.Description);
+        Assert.Equal(["cli-tag"], inserted.Tags);
+        Assert.Equal("28", inserted.CategoryId);
+        Assert.Equal("en", inserted.DefaultLanguage);
+        Assert.False(inserted.Status.SelfDeclaredMadeForKids);
+        Assert.Equal("creativeCommon", inserted.Status.License);
+        Assert.Contains("playlistItems.insert(PLworkplaylist12345)", connector.Client.Calls);
+        Assert.Equal("unlisted", Assert.Single(connector.Client.StatusUpdates).PrivacyStatus);
+    }
+
+    [Fact]
+    public async Task Upload_GuidedPromptsHonorProfileDefaultsAndEscapeChannelTitleInConfirmation()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("desc.txt", "Channel template description");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetDefaults("work", new ProfileUploadDefaults
+        {
+            DescriptionFile = workspace.PathOf("desc.txt"),
+            Tags = ["dotnet", "kr"],
+            Language = "ko",
+            Privacy = PrivacyStatus.Unlisted,
+        });
+        profileStore.SetActiveProfile("work");
+
+        connector.CustomStatus = new AuthStatus(
+            "work",
+            workspace.ClientSecretPath,
+            true,
+            "123-abc.apps.googleusercontent.com",
+            null,
+            workspace.Paths.TokensDirectory,
+            SignedIn: true,
+            new HashSet<string>([YouTubeScopes.Upload, YouTubeScopes.ForceSsl]),
+            HasRefreshToken: true,
+            DateTimeOffset.UtcNow.AddHours(1),
+            null,
+            new ProfileIdentity
+            {
+                AccountEmail = "work@example.com",
+                ChannelId = "UCwork",
+                ChannelTitle = "[Dev] Work Channel",
+                ChannelHandle = "@devwork",
+            });
+
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("talk.mp4"); // Video
+        console.Input.PushTextWithEnter("Guided with defaults"); // Title
+        console.Input.PushTextWithEnter("n"); // Skip editor -> keeps profile default descriptionFile
+        console.Input.PushTextWithEnter(""); // Empty tags -> keeps profile default tags
+        console.Input.PushTextWithEnter(""); // No thumbnail
+        console.Input.PushTextWithEnter(""); // No captions
+        console.Input.PushKey(ConsoleKey.Enter); // First choice is profile default (Unlisted)
+        console.Input.PushTextWithEnter("y"); // Confirm upload
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "upload"));
+
+        Assert.Contains("Profile", console.Output);
+        Assert.Contains("[Dev] Work Channel (@devwork)", console.Output);
+        Assert.Contains("work@example.com", console.Output);
+        Assert.Contains("Upload to 'work' ([Dev] Work Channel (@devwork)) with these settings?", console.Output);
+        Assert.Equal("Channel template description", connector.Client.Inserted!.Description);
+        Assert.Equal(["dotnet", "kr"], connector.Client.Inserted.Tags);
+        Assert.Equal("ko", connector.Client.Inserted.DefaultLanguage);
+        Assert.Equal("unlisted", Assert.Single(connector.Client.StatusUpdates).PrivacyStatus);
+    }
+
+    [Fact]
+    public async Task Upload_DryRunWithEmptyAppHomeWritesNothing()
+    {
+        workspace.CreateVideo();
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Dry", "--dry-run", "--no-input"));
+        Assert.False(Directory.Exists(workspace.Paths.Root));
+    }
+
+    [Fact]
+    public async Task Upload_ResolvesProfilePrecedenceAndUsesPerProfileClientSecret()
+    {
+        workspace.CreateVideo();
+        workspace.CreateClientSecret();
+        var workSecret = workspace.WriteClientSecret(
+            Path.GetRelativePath(workspace.Root, workspace.Paths.ProfileClientSecretPath("work")),
+            "222-work.apps.googleusercontent.com",
+            "GOCSPX-work");
+        var envSecret = workspace.WriteClientSecret(
+            Path.GetRelativePath(workspace.Root, workspace.Paths.ProfileClientSecretPath("env-ch")),
+            "333-env.apps.googleusercontent.com",
+            "GOCSPX-env");
+
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetActiveProfile("work");
+
+        // Active profile from config.json -> work (uses work's per-profile client_secret.json).
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "One", "--dry-run", "--no-input"));
+        Assert.Equal("work", connector.LastProfile);
+        Assert.Equal(workSecret, connector.LastClientSecretPath);
+
+        // YTUP_PROFILE overrides active profile -> env-ch.
+        extraEnv[AppInfo.ProfileEnvironmentVariable] = "Env-Ch";
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Two", "--dry-run", "--no-input"));
+        Assert.Equal("env-ch", connector.LastProfile);
+        Assert.Equal(envSecret, connector.LastClientSecretPath);
+
+        // --profile overrides YTUP_PROFILE -> default (falls back to shared client_secret.json).
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--profile", "DEFAULT", "--video", "talk.mp4", "--title", "Three", "--dry-run", "--no-input"));
+        Assert.Equal("default", connector.LastProfile);
+        Assert.Equal(workspace.ClientSecretPath, connector.LastClientSecretPath);
+    }
+
+    [Fact]
+    public async Task Upload_RecordsChannelFromVideosInsertEvenWhenLaterStepFails()
+    {
+        workspace.CreateVideo();
+        workspace.CreateCaption();
+        connector.Client.InsertedChannelId = "UCpartial";
+        connector.Client.InsertedChannelTitle = "Partial Channel";
+        connector.Client.FailOn = call => call.StartsWith("captions.insert", StringComparison.Ordinal)
+            ? new YouTubeApiException("captions.insert failed", "forbidden", 403)
+            : null;
+
+        var exitCode = await RunAsync(
+            "upload", "--profile", "work", "--video", "talk.mp4", "--title", "Keynote",
+            "--caption", "ko=ko.srt", "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Error, exitCode);
+        var identity = new ProfileStore(workspace.Paths).LoadProfile("work")?.Identity;
+        Assert.Equal("UCpartial", identity?.ChannelId);
+        Assert.Equal("Partial Channel", identity?.ChannelTitle);
+    }
+
+    [Fact]
+    public async Task AuthStatus_NeverPrintsIdTokenOrClientSecret()
+    {
+        workspace.CreateClientSecret("GOCSPX-super-secret");
+        var header = System.Buffers.Text.Base64Url.EncodeToString(System.Text.Encoding.UTF8.GetBytes("""{"alg":"RS256"}"""));
+        var payload = System.Buffers.Text.Base64Url.EncodeToString(System.Text.Encoding.UTF8.GetBytes("""{"email":"safe@example.com"}"""));
+        var fakeIdToken = $"{header}.{payload}.super-secret-signature";
+        await StoreSignInAsync("default", $"{YouTubeScopes.Upload} {YouTubeScopes.OpenId} {YouTubeScopes.Email}", fakeIdToken);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status"));
+        Assert.Contains("safe@example.com", console.Output);
+        Assert.DoesNotContain("super-secret-signature", console.Output);
+        Assert.DoesNotContain("GOCSPX-super-secret", console.Output);
+    }
+
+    private Task StoreSignInAsync(string profile = ProfileName.Default, string scope = YouTubeScopes.Upload, string? idToken = null) =>
+        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(profile, new Google.Apis.Auth.OAuth2.Responses.TokenResponse
         {
             AccessToken = "ya29.secret-access",
             RefreshToken = "1//secret-refresh-token",
-            Scope = YouTubeScopes.Upload,
+            IdToken = idToken,
+            Scope = scope,
             ExpiresInSeconds = 3600,
             IssuedUtc = DateTime.UtcNow,
         });
@@ -541,8 +1004,16 @@ public sealed class CliTests : IDisposable
             IsInteractive = interactive,
             CurrentDirectory = workspace.Root,
             TimeProvider = TestData.Clock(),
-            GetEnvironmentVariable = name => name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
-            ConnectorFactory = (_, _) => connector,
+            GetEnvironmentVariable = name =>
+                extraEnv.TryGetValue(name, out var value)
+                    ? value
+                    : name == AppInfo.HomeEnvironmentVariable ? workspace.Paths.Root : null,
+            ConnectorFactory = (_, clientSecretPath, profile) =>
+            {
+                connector.LastClientSecretPath = clientSecretPath;
+                connector.LastProfile = profile;
+                return connector;
+            },
             DescriptionEditor = descriptionEditor,
             DownloadsDirectory = workspace.PathOf("Downloads"),
         };
@@ -563,14 +1034,66 @@ public sealed class CliTests : IDisposable
 
         public bool Connected { get; private set; }
 
+        public bool LoggedIn { get; private set; }
+
+        public string? LastProfile { get; set; }
+
+        public string? LastClientSecretPath { get; set; }
+
         public IReadOnlySet<string>? Scopes { get; private set; }
+
+        public IReadOnlyCollection<string>? LoginRequiredScopes { get; private set; }
+
+        public bool LoginForceSignIn { get; private set; }
 
         public LoginInteraction? Interaction { get; private set; }
 
         public Exception? ConnectException { get; set; }
 
-        public Task<AuthStatus> GetStatusAsync() => Task.FromResult(new AuthStatus(
-            "client_secret.json", true, "123-abc.apps.googleusercontent.com", null, "tokens", false, new HashSet<string>(), false, null, null));
+        public AuthStatus? CustomStatus { get; set; }
+
+        public LoginResult? CustomLoginResult { get; set; }
+
+        public Task<AuthStatus> GetStatusAsync() => Task.FromResult(CustomStatus ?? new AuthStatus(
+            LastProfile ?? ProfileName.Default,
+            LastClientSecretPath ?? "client_secret.json",
+            true,
+            "123-abc.apps.googleusercontent.com",
+            null,
+            "tokens",
+            false,
+            new HashSet<string>(),
+            false,
+            null,
+            null));
+
+        public Task<LoginResult> LoginAsync(
+            IReadOnlyCollection<string> requiredScopes,
+            LoginInteraction interaction,
+            bool forceSignIn,
+            Action<string> warn,
+            CancellationToken cancellationToken)
+        {
+            LoggedIn = true;
+            LoginRequiredScopes = requiredScopes;
+            LoginForceSignIn = forceSignIn;
+            Interaction = interaction;
+            if (ConnectException is not null)
+            {
+                return Task.FromException<LoginResult>(ConnectException);
+            }
+
+            return Task.FromResult(CustomLoginResult ?? new LoginResult(
+                requiredScopes.Concat(YouTubeScopes.Identity).ToHashSet(StringComparer.Ordinal),
+                UsedBrowser: true,
+                new ProfileIdentity
+                {
+                    AccountEmail = "user@example.com",
+                    ChannelId = "UC123",
+                    ChannelTitle = "Test Channel",
+                    ChannelHandle = "@testchannel",
+                }));
+        }
 
         public Task<IYouTubeClient> ConnectAsync(IReadOnlySet<string> scopes, LoginInteraction? interaction, CancellationToken cancellationToken)
         {

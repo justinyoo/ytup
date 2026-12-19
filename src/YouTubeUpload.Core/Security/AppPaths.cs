@@ -1,7 +1,19 @@
+using YouTubeUpload.Core.Profiles;
+
 namespace YouTubeUpload.Core.Security;
 
+public enum ClientSecretSourceKind
+{
+    ExplicitOption,
+    EnvironmentVariable,
+    ProfileInstalled,
+    SharedInstalled,
+}
+
+public sealed record ResolvedClientSecret(string Path, ClientSecretSourceKind Source);
+
 /// <summary>
-/// The per-user app folder that holds the client secret, tokens, and upload state.
+/// The per-user app folder that holds the client secret, tokens, profiles, and upload state.
 /// </summary>
 public sealed class AppPaths
 {
@@ -13,11 +25,36 @@ public sealed class AppPaths
 
     public string Root { get; }
 
+    public string ConfigPath => Path.Combine(Root, "config.json");
+
+    public string ProfilesDirectory => Path.Combine(Root, "profiles");
+
     public string TokensDirectory => Path.Combine(Root, "tokens");
 
     public string StateDirectory => Path.Combine(Root, "state");
 
     public string DefaultClientSecretPath => Path.Combine(Root, "client_secret.json");
+
+    public string ProfileDirectory(string profile) =>
+        Path.Combine(ProfilesDirectory, ProfileName.Normalize(profile));
+
+    public string ProfileMetadataPath(string profile) =>
+        Path.Combine(ProfileDirectory(profile), "profile.json");
+
+    public string ProfileClientSecretPath(string profile) =>
+        Path.Combine(ProfileDirectory(profile), "client_secret.json");
+
+    /// <summary>
+    /// The upload state directory for <paramref name="profile"/>. The <c>default</c> profile keeps <see cref="StateDirectory"/>
+    /// so existing saved progress works without migration.
+    /// </summary>
+    public string StateDirectoryFor(string profile)
+    {
+        var normalized = ProfileName.Normalize(profile);
+        return normalized == ProfileName.Default
+            ? StateDirectory
+            : Path.Combine(ProfileDirectory(normalized), "state");
+    }
 
     /// <summary>
     /// Resolves the app folder: <c>YTUP_HOME</c> if set, otherwise <c>.ytup</c> in the user's home directory on every
@@ -49,17 +86,42 @@ public sealed class AppPaths
     }
 
     /// <summary>
-    /// Resolves the client secret file: the explicit path, then <c>YTUP_CLIENT_SECRET</c>, then the app folder.
+    /// Resolves the client secret file for the default profile: the explicit path, then <c>YTUP_CLIENT_SECRET</c>, then the
+    /// profile's installed file if present, then the shared app folder file.
     /// </summary>
-    public string ResolveClientSecretPath(string? explicitPath, Func<string, string?>? getEnvironmentVariable = null)
+    public string ResolveClientSecretPath(string? explicitPath, Func<string, string?>? getEnvironmentVariable = null) =>
+        ResolveClientSecret(explicitPath, ProfileName.Default, getEnvironmentVariable).Path;
+
+    /// <summary>
+    /// Resolves the client secret file for <paramref name="profile"/>: the explicit path, then <c>YTUP_CLIENT_SECRET</c>, then
+    /// <c>profiles/&lt;profile&gt;/client_secret.json</c> if present, then the shared <c>client_secret.json</c>.
+    /// </summary>
+    public string ResolveClientSecretPath(string? explicitPath, string profile, Func<string, string?>? getEnvironmentVariable = null) =>
+        ResolveClientSecret(explicitPath, profile, getEnvironmentVariable).Path;
+
+    public ResolvedClientSecret ResolveClientSecret(string? explicitPath, string profile, Func<string, string?>? getEnvironmentVariable = null)
     {
         getEnvironmentVariable ??= Environment.GetEnvironmentVariable;
+        var normalized = ProfileName.Normalize(profile);
 
-        var path = !string.IsNullOrWhiteSpace(explicitPath)
-            ? explicitPath
-            : getEnvironmentVariable(AppInfo.ClientSecretEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(explicitPath))
+        {
+            return new ResolvedClientSecret(Path.GetFullPath(explicitPath), ClientSecretSourceKind.ExplicitOption);
+        }
 
-        return string.IsNullOrWhiteSpace(path) ? DefaultClientSecretPath : Path.GetFullPath(path);
+        var fromEnvironment = getEnvironmentVariable(AppInfo.ClientSecretEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(fromEnvironment))
+        {
+            return new ResolvedClientSecret(Path.GetFullPath(fromEnvironment), ClientSecretSourceKind.EnvironmentVariable);
+        }
+
+        var perProfile = ProfileClientSecretPath(normalized);
+        if (File.Exists(perProfile))
+        {
+            return new ResolvedClientSecret(perProfile, ClientSecretSourceKind.ProfileInstalled);
+        }
+
+        return new ResolvedClientSecret(DefaultClientSecretPath, ClientSecretSourceKind.SharedInstalled);
     }
 
     /// <summary>Creates a directory under the app folder, owner-only on Unix.</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 
 namespace YouTubeUpload.Core.Upload;
 
@@ -46,9 +47,9 @@ public static class UploadPlanner
     public const int PlaylistItemQuota = 50;
     public const int PublishQuota = 51;
 
-    public static UploadPlan Create(UploadRequest request, UploadState? state)
+    public static UploadPlan Create(UploadRequest request, UploadState? state, string profile = ProfileName.Default)
     {
-        var key = UploadState.KeyFor(request.Video);
+        var key = UploadState.KeyFor(request.Video, profile);
         var steps = new List<UploadStep>();
 
         if (state?.VideoId is null)

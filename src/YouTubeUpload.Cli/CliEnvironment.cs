@@ -1,28 +1,125 @@
 using Spectre.Console;
 using YouTubeUpload.Core.Api;
 using YouTubeUpload.Core.Auth;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 using YouTubeUpload.Cli.Interactive;
 
 namespace YouTubeUpload.Cli;
 
+public sealed record LoginResult(
+    IReadOnlySet<string> GrantedScopes,
+    bool UsedBrowser,
+    ProfileIdentity? Identity);
+
 /// <summary>Connects to YouTube with the scopes a run needs.</summary>
 public interface IYouTubeConnector
 {
     Task<AuthStatus> GetStatusAsync();
 
+    /// <summary>Signs in for this connector's profile and caches the Google account email and YouTube channel when permitted.</summary>
+    Task<LoginResult> LoginAsync(
+        IReadOnlyCollection<string> requiredScopes,
+        LoginInteraction interaction,
+        bool forceSignIn,
+        Action<string> warn,
+        CancellationToken cancellationToken);
+
     /// <param name="interaction">How to sign in through the browser, or <see langword="null"/> to fail instead.</param>
     Task<IYouTubeClient> ConnectAsync(IReadOnlySet<string> scopes, LoginInteraction? interaction, CancellationToken cancellationToken);
 }
 
-internal sealed class GoogleYouTubeConnector(GoogleAuthenticator authenticator) : IYouTubeConnector
+internal sealed class GoogleYouTubeConnector(AppPaths paths, GoogleAuthenticator authenticator) : IYouTubeConnector
 {
+    private readonly ProfileStore profileStore = new(paths);
+
     public Task<AuthStatus> GetStatusAsync() => authenticator.GetStatusAsync();
+
+    public async Task<LoginResult> LoginAsync(
+        IReadOnlyCollection<string> requiredScopes,
+        LoginInteraction interaction,
+        bool forceSignIn,
+        Action<string> warn,
+        CancellationToken cancellationToken)
+    {
+        var usedBrowser = false;
+        var wrapped = interaction with
+        {
+            BeforeBrowser = notice =>
+            {
+                usedBrowser = true;
+                interaction.BeforeBrowser(notice);
+            },
+        };
+
+        var credential = await authenticator.AuthorizeAsync(
+            requiredScopes,
+            YouTubeScopes.Identity,
+            upgradeOptionalScopes: true,
+            wrapped,
+            forceSignIn,
+            cancellationToken).ConfigureAwait(false);
+
+        var granted = YouTubeScopes.Parse(credential.Token.Scope);
+        profileStore.EnsureRegistered(authenticator.Profile);
+
+        var email = IdTokenReader.TryGetEmail(credential.Token.IdToken);
+        if (email is not null)
+        {
+            profileStore.MergeIdentity(authenticator.Profile, new ProfileIdentity { AccountEmail = email });
+        }
+
+        var existingIdentity = profileStore.LoadProfile(authenticator.Profile)?.Identity;
+        var needsChannelLookup = usedBrowser
+            || string.IsNullOrWhiteSpace(existingIdentity?.ChannelId)
+            || string.IsNullOrWhiteSpace(existingIdentity?.ChannelTitle);
+
+        if (needsChannelLookup && YouTubeScopes.CanReadChannel(granted))
+        {
+            try
+            {
+                var client = GoogleYouTubeClient.Create(credential);
+                var channel = await client.GetMyChannelAsync(cancellationToken).ConfigureAwait(false);
+                if (channel is not null)
+                {
+                    profileStore.MergeIdentity(authenticator.Profile, new ProfileIdentity
+                    {
+                        AccountEmail = email,
+                        ChannelId = channel.Id,
+                        ChannelTitle = channel.Title,
+                        ChannelHandle = channel.Handle,
+                    });
+                }
+                else
+                {
+                    warn("This Google account doesn't have a YouTube channel yet. Create a channel in YouTube before uploading.");
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                warn($"Signed in, but couldn't look up the YouTube channel ({SecretRedactor.Redact(ex.Message)}). " +
+                     "Channel details will be recorded on your next upload or sign-in.");
+            }
+        }
+        else if (usedBrowser && !YouTubeScopes.CanReadChannel(granted))
+        {
+            warn("Google didn't grant youtube.readonly, so the channel name couldn't be looked up now. It will be recorded after your first upload.");
+        }
+
+        var identity = profileStore.LoadProfile(authenticator.Profile)?.Identity;
+        return new LoginResult(granted, usedBrowser, identity);
+    }
 
     public async Task<IYouTubeClient> ConnectAsync(IReadOnlySet<string> scopes, LoginInteraction? interaction, CancellationToken cancellationToken)
     {
-        var credential = await authenticator.AuthorizeAsync(scopes, interaction, forceSignIn: false, cancellationToken).ConfigureAwait(false);
+        var credential = await authenticator.AuthorizeAsync(
+            scopes,
+            YouTubeScopes.Identity,
+            upgradeOptionalScopes: false,
+            interaction,
+            forceSignIn: false,
+            cancellationToken).ConfigureAwait(false);
         return GoogleYouTubeClient.Create(credential);
     }
 }
@@ -51,7 +148,7 @@ public sealed class CliEnvironment
 
     public required Func<string, string?> GetEnvironmentVariable { get; init; }
 
-    public required Func<AppPaths, string, IYouTubeConnector> ConnectorFactory { get; init; }
+    public required Func<AppPaths, string, string, IYouTubeConnector> ConnectorFactory { get; init; }
 
     public required IDescriptionEditor DescriptionEditor { get; init; }
 
@@ -73,7 +170,8 @@ public sealed class CliEnvironment
             CurrentDirectory = Environment.CurrentDirectory,
             TimeProvider = TimeProvider.System,
             GetEnvironmentVariable = Environment.GetEnvironmentVariable,
-            ConnectorFactory = (paths, clientSecretPath) => new GoogleYouTubeConnector(new GoogleAuthenticator(paths, clientSecretPath)),
+            ConnectorFactory = (paths, clientSecretPath, profile) =>
+                new GoogleYouTubeConnector(paths, new GoogleAuthenticator(paths, clientSecretPath, profile)),
             DescriptionEditor = new ExternalDescriptionEditor(
                 Environment.GetEnvironmentVariable,
                 cancellationToken => console.PromptAsync(
@@ -97,9 +195,16 @@ public sealed class CliEnvironment
 
     public string ResolvePath(string path) => Path.GetFullPath(path, CurrentDirectory);
 
-    /// <summary>Resolves the client secret file: the option (relative to the current directory), the environment variable, or the app folder.</summary>
+    public ResolvedProfile ResolveProfile(AppPaths paths, string? option) =>
+        new ProfileStore(paths).ResolveProfile(option, GetEnvironmentVariable);
+
+    /// <summary>Resolves the client secret file for the default profile: option, environment variable, profile file, or shared file.</summary>
     public string ResolveClientSecretPath(AppPaths paths, string? option) =>
-        paths.ResolveClientSecretPath(string.IsNullOrWhiteSpace(option) ? null : ResolvePath(option), GetEnvironmentVariable);
+        ResolveClientSecret(paths, option, ProfileName.Default).Path;
+
+    /// <summary>Resolves the client secret file for <paramref name="profile"/>: option, environment variable, profile file, or shared file.</summary>
+    public ResolvedClientSecret ResolveClientSecret(AppPaths paths, string? option, string profile) =>
+        paths.ResolveClientSecret(string.IsNullOrWhiteSpace(option) ? null : ResolvePath(option), profile, GetEnvironmentVariable);
 }
 
 /// <summary>A usage error reported with exit code 2.</summary>

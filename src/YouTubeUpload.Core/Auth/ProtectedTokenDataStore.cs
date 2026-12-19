@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Google.Apis.Json;
 using Google.Apis.Util.Store;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 
 namespace YouTubeUpload.Core.Auth;
@@ -41,9 +42,12 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         return Task.CompletedTask;
     }
 
+    public bool HasKey<T>(string key) => File.Exists(PathFor<T>(key));
+
     /// <exception cref="CredentialStoreException">The stored value can't be decrypted or parsed.</exception>
     public Task<T> GetAsync<T>(string key)
     {
+        var profileFlag = string.Equals(key, ProfileName.Default, StringComparison.Ordinal) ? string.Empty : $" --profile {key}";
         byte[]? bytes;
         try
         {
@@ -51,7 +55,7 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         }
         catch (ProtectedFileException ex)
         {
-            throw new CredentialStoreException($"{ex.Message} Run '{AppInfo.Name} auth logout' and then '{AppInfo.Name} auth login'.");
+            throw new CredentialStoreException($"{ex.Message} Run '{AppInfo.Name} auth logout{profileFlag}' and then '{AppInfo.Name} auth login{profileFlag}'.");
         }
 
         if (bytes is null)
@@ -66,7 +70,7 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         catch (Exception)
         {
             // The parser's message could quote the token, so it is never surfaced.
-            throw new CredentialStoreException($"The stored sign-in is corrupted. Run '{AppInfo.Name} auth logout' and then '{AppInfo.Name} auth login'.");
+            throw new CredentialStoreException($"The stored sign-in is corrupted. Run '{AppInfo.Name} auth logout{profileFlag}' and then '{AppInfo.Name} auth login{profileFlag}'.");
         }
         finally
         {

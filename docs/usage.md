@@ -39,17 +39,94 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 
 | Command | What it does |
 |---|---|
-| `ytup auth init [file] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json`, readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting its local sign-in). |
-| `ytup auth login [--force-ssl] [--force] [--timeout <seconds>]` | Signs in with Google in your browser. Asks only for `youtube.upload` unless you add `--force-ssl`. `--force` signs in again, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
-| `ytup auth status` | Shows the client secret file (with a warning if other users can read it), whether you're signed in, and the granted permissions. Token values are never shown. |
-| `ytup auth logout [--no-revoke]` | Revokes access at Google and deletes the local token. `--no-revoke` only deletes the local token. |
-| `ytup upload [options]` | Validates, shows a summary, uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [`upload` options](#upload-options). |
+| `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the OAuth client file you downloaded as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, it offers the newest `client_secret*.json` in your Downloads folder, or fixes the permissions of an installed client. `--force` replaces a different installed client without asking (deleting affected local sign-ins). |
+| `ytup auth login [--profile <name>] [--force-ssl] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for the active or specified profile. Requests `youtube.upload` plus read-only account/channel identification (`youtube.readonly`, `openid`, `email`) unless you add `--force-ssl`. `--force` signs in again, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). |
+| `ytup auth switch <name>` | Makes an existing profile the active one. |
+| `ytup auth list` | Lists all profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
+| `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
+| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. |
+| `ytup defaults [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
+| `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
+| `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
+| `ytup upload [options]` | Validates, shows a summary (with profile, account, and channel), uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [`upload` options](#upload-options). |
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file (`-o` is short for `--output`). |
 
-Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
+Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `upload`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
 
 Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
+
+## Profiles and multiple accounts
+
+A **profile** is a named sign-in representing one Google account and one YouTube channel (including Brand Account channels). An existing single-account sign-in is automatically the `default` profile without any migration.
+
+### Naming rules
+
+Profile names use **kebab-case** and are **case-insensitive** (normalized to lowercase):
+
+- Allowed characters: ASCII letters (`a`–`z`), digits (`0`–`9`), and single hyphens (`-`).
+- Leading digits are allowed (for example `2nd-channel`, `work`, `team-2026`).
+- Leading/trailing hyphens (`-work`, `work-`), consecutive hyphens (`work--2`), spaces, path characters, names longer than 64 characters, and reserved OS device names (`con`, `nul`, `com1`, etc.) are rejected.
+
+### Choosing a profile
+
+Profile resolution follows this order:
+
+1. `--profile <name>` on the command line
+2. `YTUP_PROFILE` environment variable
+3. Active profile saved by `ytup auth switch <name>`
+4. `default`
+
+```bash
+# Sign in a second account or Brand Account channel
+ytup auth login --profile work
+
+# Switch the active profile (must already exist)
+ytup auth switch work
+
+# Inspect all profiles or a specific profile
+ytup auth list
+ytup auth status                  # shows the active profile only, with hints for others
+ytup auth status --profile default
+
+# One-off upload to another profile without switching
+ytup upload --profile default --video demo.mp4 --title "Personal vlog"
+
+# Sign out one profile, or every signed-in profile at once
+ytup auth logout --profile work
+ytup auth logout --all
+```
+
+Upload progress is isolated per profile, so you can upload the same video file to multiple channels without the second channel reporting "Nothing to do". To configure a separate OAuth client for one profile, see [Optional per-profile OAuth client](google-cloud-setup.md#optional-per-profile-oauth-client).
+
+## Profile upload defaults
+
+Each profile can store its own reusable upload defaults so switching profiles automatically carries over channel-level settings:
+
+```bash
+# Configure defaults for the 'work' profile
+ytup defaults set --profile work \
+  --category "Science & Technology" \
+  --language ko \
+  --tags dotnet ai \
+  --playlist "PL..." \
+  --privacy unlisted \
+  --made-for-kids false \
+  --description-file ./channel-footer.md
+
+# View defaults for the active or named profile
+ytup defaults
+ytup defaults --profile work
+
+# Clear individual fields or every default
+ytup defaults clear --profile work --description --tags
+ytup defaults clear --profile work --all
+```
+
+- Supported fields: `--description` (`-d`), `--description-file` (stored as an absolute path), `--tags`, `--category`, `--language`, `--playlist`, `--privacy` (`private`, `unlisted`, `public`), `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license`. Per-video fields (`--video`, `--title`, `--thumbnail`, `--caption`, `--publish-at`) are intentionally excluded.
+- `defaults set` merges incrementally with existing defaults and validates every field before saving. Setting `--description` replaces any saved `--description-file`, and vice versa.
+- In interactive guided mode (`ytup upload`), defaults are shown as hints: skipping the editor keeps a default description, leaving tags empty keeps default tags, and the default privacy appears first in the visibility picker.
+- Defaults are kept when you run `ytup auth logout` or `ytup auth logout --all`.
 
 ## Interactive mode
 
@@ -106,8 +183,9 @@ ytup upload --video demo.mp4 \
 | `--no-input` | | Never prompt. Missing required values are errors. |
 | `--yes, -y` | | Skip the confirmation prompt. |
 | `--dry-run` | | Validate and print the plan without signing in or uploading. |
-| `--restart` | | Discard saved progress for this video file and start a new upload. |
-| `--client-secret <path>` | | Path to the Desktop app OAuth `client_secret.json`. Defaults to `YTUP_CLIENT_SECRET`, then `~/.ytup/client_secret.json`. |
+| `--restart` | | Discard saved progress for this video file (for the selected profile) and start a new upload. |
+| `--profile <name>` | | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile, then `default`. |
+| `--client-secret <path>` | | Path to the Desktop app OAuth `client_secret.json`. Defaults to `YTUP_CLIENT_SECRET`, then `~/.ytup/profiles/<name>/client_secret.json`, then `~/.ytup/client_secret.json`. |
 
 ## JSON metadata
 
@@ -138,7 +216,7 @@ ytup upload --video demo.mp4 --meta video.json
 - Relative paths in the JSON file resolve against the JSON file's folder (relative paths on the command line and in prompts resolve against the current directory). The video can also go in the file as `"video"`.
 - Unknown properties are errors, so typos don't go unnoticed. Comments and trailing commas are allowed.
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
-- Values merge field by field in this order: **CLI options > JSON metadata > interactive prompts > defaults**. `description` and `descriptionFile` count as one field, `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
+- Values merge field by field in this order: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults (`private`)**. `description` and `descriptionFile` count as one field, `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
 
 A complete example, including a 10-second test video, is in [samples/](../samples/): `ytup upload --meta samples/video.json --dry-run`. Add `--video <your-video>` to try the same metadata with your own video.
 

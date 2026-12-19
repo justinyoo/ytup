@@ -7,6 +7,8 @@ using Google.Apis.Auth.OAuth2.Requests;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
 using YouTubeUpload.Core.Auth;
+using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 
 namespace YouTubeUpload.Tests;
 
@@ -190,11 +192,114 @@ public sealed class AuthTests : IDisposable
         Assert.Empty(Directory.GetFiles(workspace.Paths.TokensDirectory));
     }
 
-    private Task StoreTokenAsync(string scope) =>
-        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(GoogleAuthenticator.UserId, new TokenResponse
+    [Fact]
+    public async Task SignOut_DeletesOnlyTheTargetProfileTokenAndClearsItsIdentityWhileKeepingDefaults()
+    {
+        await StoreTokenAsync(YouTubeScopes.Upload, "default");
+        await StoreTokenAsync(YouTubeScopes.Upload, "work");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetIdentity("default", new ProfileIdentity { AccountEmail = "personal@example.com", ChannelTitle = "Personal" });
+        profileStore.SetIdentity("work", new ProfileIdentity { AccountEmail = "work@example.com", ChannelTitle = "Work Channel" });
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Language = "ko", Privacy = PrivacyStatus.Unlisted });
+
+        var workAuth = new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath, "work");
+        var defaultAuth = new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath, "default");
+
+        Assert.True(await workAuth.SignOutAsync(revoke: false, _ => { }, CancellationToken.None));
+
+        Assert.False((await workAuth.GetStatusAsync()).SignedIn);
+        Assert.Null(profileStore.LoadProfile("work")?.Identity);
+        Assert.Equal("ko", profileStore.LoadProfile("work")?.Defaults?.Language);
+
+        var defaultStatus = await defaultAuth.GetStatusAsync();
+        Assert.True(defaultStatus.SignedIn);
+        Assert.Equal("personal@example.com", defaultStatus.Identity?.AccountEmail);
+    }
+
+    [Fact]
+    public async Task Authorize_WithoutPromptsIncludesProfileFlagForNonDefaultProfile()
+    {
+        workspace.CreateClientSecret();
+        var authenticator = new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath, "work");
+
+        var exception = await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
+            authenticator.AuthorizeAsync([YouTubeScopes.Upload], interaction: null, forceSignIn: false, CancellationToken.None));
+
+        Assert.Contains("--profile work", exception.Message);
+    }
+
+    [Fact]
+    public async Task Authorize_ReusesLegacyUploadOnlyTokenWhenOptionalIdentityScopesAreNotUpgraded()
+    {
+        workspace.CreateClientSecret();
+        await StoreTokenAsync(YouTubeScopes.Upload, "default");
+        var authenticator = new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath, "default");
+
+        var credential = await authenticator.AuthorizeAsync(
+            [YouTubeScopes.Upload],
+            YouTubeScopes.Identity,
+            upgradeOptionalScopes: false,
+            interaction: null,
+            forceSignIn: false,
+            CancellationToken.None);
+
+        Assert.Equal("ya29.stored-access-token", credential.Token.AccessToken);
+    }
+
+    [Fact]
+    public void YouTubeScopes_NormalizesShortEmailScopeAndComputesShortNames()
+    {
+        var parsed = YouTubeScopes.Parse("https://www.googleapis.com/auth/youtube.upload openid email");
+
+        Assert.Contains(YouTubeScopes.Upload, parsed);
+        Assert.Contains(YouTubeScopes.OpenId, parsed);
+        Assert.Contains(YouTubeScopes.Email, parsed);
+        Assert.Equal("email", YouTubeScopes.ShortName(YouTubeScopes.Email));
+        Assert.Equal("openid", YouTubeScopes.ShortName(YouTubeScopes.OpenId));
+        Assert.Equal("youtube.readonly", YouTubeScopes.ShortName(YouTubeScopes.ReadOnly));
+        Assert.False(YouTubeScopes.CanReadChannel(parsed));
+        Assert.True(YouTubeScopes.CanReadChannel(YouTubeScopes.Parse(YouTubeScopes.ReadOnly)));
+        Assert.True(YouTubeScopes.CanReadChannel(YouTubeScopes.Parse(YouTubeScopes.ForceSsl)));
+    }
+
+    [Fact]
+    public void IdTokenReader_ExtractsEmailAndIgnoresMalformedTokens()
+    {
+        var validJwt = CreateFakeIdToken("""{"sub":"123","email":"justin@example.com"}""");
+
+        Assert.Equal("justin@example.com", IdTokenReader.TryGetEmail(validJwt));
+        Assert.Null(IdTokenReader.TryGetEmail(CreateFakeIdToken("""{"sub":"123"}""")));
+        Assert.Null(IdTokenReader.TryGetEmail("not-a-jwt"));
+        Assert.Null(IdTokenReader.TryGetEmail("a.!!!.c"));
+        Assert.Null(IdTokenReader.TryGetEmail(null));
+    }
+
+    [Fact]
+    public async Task Status_ReadsEmailFromIdTokenWithoutCreatingProfileFile()
+    {
+        workspace.CreateClientSecret();
+        await StoreTokenAsync($"{YouTubeScopes.Upload} {YouTubeScopes.OpenId} {YouTubeScopes.Email}", "default",
+            CreateFakeIdToken("""{"email":"fallback@example.com"}"""));
+
+        var status = await new GoogleAuthenticator(workspace.Paths, workspace.ClientSecretPath, "default").GetStatusAsync();
+
+        Assert.Equal("fallback@example.com", status.Identity?.AccountEmail);
+        Assert.False(File.Exists(workspace.Paths.ProfileMetadataPath("default")));
+    }
+
+    private static string CreateFakeIdToken(string payloadJson)
+    {
+        var header = Base64Url.EncodeToString(Encoding.UTF8.GetBytes("""{"alg":"RS256"}"""));
+        var payload = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payloadJson));
+        return $"{header}.{payload}.signature";
+    }
+
+    private Task StoreTokenAsync(string scope, string profile = GoogleAuthenticator.UserId, string? idToken = null) =>
+        new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(profile, new TokenResponse
         {
             AccessToken = "ya29.stored-access-token",
             RefreshToken = "1//stored-refresh-token",
+            IdToken = idToken,
             Scope = scope,
             ExpiresInSeconds = 3600,
             IssuedUtc = DateTime.UtcNow,

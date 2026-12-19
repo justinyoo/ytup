@@ -2,6 +2,7 @@ using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Flows;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 
 namespace YouTubeUpload.Core.Auth;
@@ -12,6 +13,7 @@ public sealed class AuthenticationRequiredException(string message) : Exception(
 public sealed class AuthenticationFailedException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 public sealed record AuthStatus(
+    string Profile,
     string ClientSecretPath,
     bool ClientSecretFound,
     string? ClientId,
@@ -21,7 +23,8 @@ public sealed record AuthStatus(
     IReadOnlySet<string> GrantedScopes,
     bool HasRefreshToken,
     DateTimeOffset? AccessTokenExpiresAt,
-    string? TokenProblem);
+    string? TokenProblem,
+    ProfileIdentity? Identity = null);
 
 /// <summary>What the user is about to grant in the browser.</summary>
 /// <param name="NewScopes">Scopes not granted before; non-empty when an existing sign-in is being extended.</param>
@@ -35,15 +38,22 @@ public sealed record LoginInteraction(TimeSpan Timeout, Action<LoginNotice> Befo
 
 /// <summary>
 /// Google OAuth for the installed app: PKCE, a 127.0.0.1 loopback redirect with a checked <c>state</c>, a bounded wait,
-/// least-privilege scopes with visible incremental escalation, and tokens kept in <see cref="ProtectedTokenDataStore"/>.
+/// least-privilege scopes with visible incremental escalation, and tokens kept in <see cref="ProtectedTokenDataStore"/>
+/// keyed by profile name.
 /// </summary>
-public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
+public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath, string profile = ProfileName.Default)
 {
-    public const string UserId = "default";
+    public const string UserId = ProfileName.Default;
+
+    public string Profile { get; } = ProfileName.Normalize(profile);
 
     public string ClientSecretPath { get; } = clientSecretPath;
 
     private ProtectedTokenDataStore Store { get; } = new(paths.TokensDirectory);
+
+    private ProfileStore Profiles { get; } = new(paths);
+
+    private string ProfileFlagHint => Profile == ProfileName.Default ? string.Empty : $" --profile {Profile}";
 
     /// <summary>Reads the local sign-in state without contacting Google.</summary>
     public async Task<AuthStatus> GetStatusAsync()
@@ -67,7 +77,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
         string? tokenProblem = null;
         try
         {
-            token = await Store.GetAsync<TokenResponse>(UserId).ConfigureAwait(false);
+            token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
         }
         catch (CredentialStoreException ex)
         {
@@ -78,7 +88,27 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
             ? new DateTimeOffset(DateTime.SpecifyKind(token.IssuedUtc, DateTimeKind.Utc)).AddSeconds(seconds)
             : null;
 
+        ProfileIdentity? identity = null;
+        if (token is not null)
+        {
+            try
+            {
+                identity = Profiles.LoadProfile(Profile)?.Identity;
+            }
+            catch (ProfileException)
+            {
+                // Keep status resilient if profile.json can't be read; callers reading profile details surface it.
+            }
+
+            if (string.IsNullOrWhiteSpace(identity?.AccountEmail)
+                && IdTokenReader.TryGetEmail(token.IdToken) is { } idTokenEmail)
+            {
+                identity = (identity ?? new ProfileIdentity()) with { AccountEmail = idTokenEmail };
+            }
+        }
+
         return new AuthStatus(
+            Profile,
             ClientSecretPath,
             clientFound,
             clientId,
@@ -88,7 +118,8 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
             YouTubeScopes.Parse(token?.Scope),
             token?.RefreshToken is not null,
             expiresAt,
-            tokenProblem);
+            tokenProblem,
+            identity is { HasAny: true } ? identity : null);
     }
 
     /// <summary>
@@ -96,13 +127,32 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
     /// lacks a scope, signs in through the browser if <paramref name="interaction"/> is given, and otherwise throws
     /// <see cref="AuthenticationRequiredException"/>.
     /// </summary>
+    public Task<UserCredential> AuthorizeAsync(
+        IReadOnlyCollection<string> requiredScopes,
+        LoginInteraction? interaction,
+        bool forceSignIn,
+        CancellationToken cancellationToken) =>
+        AuthorizeAsync(requiredScopes, optionalSignInScopes: null, upgradeOptionalScopes: false, interaction, forceSignIn, cancellationToken);
+
+    /// <summary>
+    /// Returns a credential with all <paramref name="requiredScopes"/>. When opening the browser, also requests
+    /// <paramref name="optionalSignInScopes"/> (best-effort; sign-in still succeeds if an optional scope isn't granted).
+    /// When <paramref name="upgradeOptionalScopes"/> is true and <paramref name="interaction"/> is provided, an existing token
+    /// lacking optional scopes triggers an incremental browser sign-in.
+    /// </summary>
     public async Task<UserCredential> AuthorizeAsync(
         IReadOnlyCollection<string> requiredScopes,
+        IReadOnlyCollection<string>? optionalSignInScopes,
+        bool upgradeOptionalScopes,
         LoginInteraction? interaction,
         bool forceSignIn,
         CancellationToken cancellationToken)
     {
-        EnsureKnownScopes(requiredScopes);
+        var normalizedRequired = requiredScopes.Select(YouTubeScopes.Normalize).ToList();
+        var normalizedOptional = optionalSignInScopes?.Select(YouTubeScopes.Normalize).ToList() ?? [];
+        EnsureKnownScopes(normalizedRequired);
+        EnsureKnownScopes(normalizedOptional);
+
         var secrets = ClientSecretsLoader.Load(ClientSecretPath);
 
         TokenResponse? token = null;
@@ -110,7 +160,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
         {
             try
             {
-                token = await Store.GetAsync<TokenResponse>(UserId).ConfigureAwait(false);
+                token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
             }
             catch (CredentialStoreException) when (interaction is not null)
             {
@@ -119,9 +169,12 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
         }
 
         var granted = YouTubeScopes.Parse(token?.Scope);
-        if (token is not null && requiredScopes.All(granted.Contains))
+        var hasRequired = normalizedRequired.All(granted.Contains);
+        var needsOptionalUpgrade = upgradeOptionalScopes && interaction is not null && normalizedOptional.Any(scope => !granted.Contains(scope));
+
+        if (token is not null && hasRequired && !needsOptionalUpgrade)
         {
-            var credential = new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), UserId, token);
+            var credential = new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), Profile, token);
             try
             {
                 // Refreshes the access token now if it's stale, so an expired or revoked grant is detected before any work starts.
@@ -130,11 +183,12 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
             }
             catch (TokenResponseException ex) when (ex.Error?.Error == "invalid_grant")
             {
-                await Store.DeleteAsync<TokenResponse>(UserId).ConfigureAwait(false);
+                await Store.DeleteAsync<TokenResponse>(Profile).ConfigureAwait(false);
+                Profiles.ClearIdentity(Profile);
                 if (interaction is null)
                 {
                     throw new AuthenticationRequiredException(
-                        $"Your sign-in has expired or was revoked. Run '{AppInfo.Name} auth login'. " +
+                        $"Your sign-in for profile '{Profile}' has expired or was revoked. Run '{AppInfo.Name} auth login{ProfileFlagHint}'. " +
                         "(While the OAuth consent screen is in Testing status, Google expires refresh tokens after 7 days.)");
                 }
 
@@ -149,29 +203,31 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
 
         if (interaction is null)
         {
-            var missing = requiredScopes.Where(scope => !granted.Contains(scope)).Select(YouTubeScopes.ShortName).ToList();
+            var missing = normalizedRequired.Where(scope => !granted.Contains(scope)).Select(YouTubeScopes.ShortName).ToList();
             throw new AuthenticationRequiredException(token is null
-                ? $"Not signed in. Run '{AppInfo.Name} auth login' first."
-                : $"This run needs the {string.Join(", ", missing)} permission. Run '{AppInfo.Name} auth login --force-ssl' first.");
+                ? $"Not signed in for profile '{Profile}'. Run '{AppInfo.Name} auth login{ProfileFlagHint}' first."
+                : $"This run needs the {string.Join(", ", missing)} permission for profile '{Profile}'. Run '{AppInfo.Name} auth login --force-ssl{ProfileFlagHint}' first.");
         }
 
-        var requested = granted.Union(requiredScopes).Order(StringComparer.Ordinal).ToList();
-        var newScopes = requiredScopes.Where(scope => !granted.Contains(scope)).Order(StringComparer.Ordinal).ToList();
-        return await SignInAsync(secrets, requested, newScopes, extends: token is not null, requiredScopes, interaction, cancellationToken).ConfigureAwait(false);
+        var desired = normalizedRequired.Union(normalizedOptional, StringComparer.Ordinal).ToList();
+        var requested = granted.Union(desired, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var newScopes = desired.Where(scope => !granted.Contains(scope)).Order(StringComparer.Ordinal).ToList();
+        return await SignInAsync(secrets, requested, newScopes, extends: token is not null, normalizedRequired, interaction, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Revokes the grant at Google (unless <paramref name="revoke"/> is false) and deletes the local token.</summary>
-    /// <returns>Whether a stored sign-in existed.</returns>
+    /// <summary>Revokes this profile's grant at Google (unless <paramref name="revoke"/> is false) and deletes only its local token.</summary>
+    /// <returns>Whether a stored sign-in existed for this profile.</returns>
     public async Task<bool> SignOutAsync(bool revoke, Action<string> warn, CancellationToken cancellationToken)
     {
+        var hadTokenFile = Store.HasKey<TokenResponse>(Profile);
         TokenResponse? token = null;
         try
         {
-            token = await Store.GetAsync<TokenResponse>(UserId).ConfigureAwait(false);
+            token = await Store.GetAsync<TokenResponse>(Profile).ConfigureAwait(false);
         }
         catch (CredentialStoreException)
         {
-            warn("The stored sign-in couldn't be read, so it can't be revoked. It will be deleted; remove the app's access at https://myaccount.google.com/connections if needed.");
+            warn($"The stored sign-in for profile '{Profile}' couldn't be read, so it can't be revoked. It will be deleted; remove the app's access at https://myaccount.google.com/connections if needed.");
         }
 
         if (token is not null && revoke)
@@ -180,17 +236,18 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
             {
                 var secrets = ClientSecretsLoader.Load(ClientSecretPath);
                 using var flow = CreateFlow(secrets, Store, YouTubeScopes.All, forSignIn: false);
-                await flow.RevokeTokenAsync(UserId, token.RefreshToken ?? token.AccessToken, cancellationToken).ConfigureAwait(false);
+                await flow.RevokeTokenAsync(Profile, token.RefreshToken ?? token.AccessToken, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                warn($"Couldn't revoke access at Google ({SecretRedactor.Redact(ex.Message)}). The local token is deleted anyway; " +
+                warn($"Couldn't revoke access at Google for profile '{Profile}' ({SecretRedactor.Redact(ex.Message)}). The local token is deleted anyway; " +
                      "remove the app's access at https://myaccount.google.com/connections.");
             }
         }
 
-        await Store.ClearAsync().ConfigureAwait(false);
-        return token is not null;
+        await Store.DeleteAsync<TokenResponse>(Profile).ConfigureAwait(false);
+        Profiles.ClearIdentity(Profile);
+        return token is not null || hadTokenFile;
     }
 
     private async Task<UserCredential> SignInAsync(
@@ -214,7 +271,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
         TokenResponse token;
         try
         {
-            var signedIn = await new AuthorizationCodeInstalledApp(signInFlow, receiver).AuthorizeAsync(UserId, timeout.Token).ConfigureAwait(false);
+            var signedIn = await new AuthorizationCodeInstalledApp(signInFlow, receiver).AuthorizeAsync(Profile, timeout.Token).ConfigureAwait(false);
             token = signedIn.Token;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -226,7 +283,12 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
             throw new AuthenticationFailedException(Describe(ex.Error));
         }
 
-        await Store.StoreAsync(UserId, token).ConfigureAwait(false);
+        await Store.StoreAsync(Profile, token).ConfigureAwait(false);
+        Profiles.EnsureRegistered(Profile);
+        if (IdTokenReader.TryGetEmail(token.IdToken) is { } email)
+        {
+            Profiles.MergeIdentity(Profile, new ProfileIdentity { AccountEmail = email });
+        }
 
         // Google's consent screen lets people untick individual scopes.
         var granted = YouTubeScopes.Parse(token.Scope);
@@ -237,7 +299,7 @@ public sealed class GoogleAuthenticator(AppPaths paths, string clientSecretPath)
                 $"Google didn't grant the {string.Join(", ", missing)} permission. Sign in again and leave it checked on the consent screen.");
         }
 
-        return new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), UserId, token);
+        return new UserCredential(CreateFlow(secrets, Store, granted, forSignIn: false), Profile, token);
     }
 
     /// <summary>Creates the PKCE flow. Sign-in flows ask for consent (so a refresh token is issued) and include granted scopes.</summary>
