@@ -42,7 +42,7 @@ public sealed class GoogleYouTubeClientTests
     [Theory]
     [InlineData("thumbnails.set", "forbidden", HttpStatusCode.Forbidden, "verified channel")]
     [InlineData("videos.insert", "quotaExceeded", HttpStatusCode.Forbidden, "quota")]
-    [InlineData("captions.insert", "insufficientPermissions", HttpStatusCode.Forbidden, "auth login --force-ssl")]
+    [InlineData("captions.insert", "insufficientPermissions", HttpStatusCode.Forbidden, "auth login")]
     [InlineData("videos.insert", "invalidDescription", HttpStatusCode.BadRequest, "shorten it to 5,000 bytes")]
     public void Translate_AddsActionableHints(string operation, string reason, HttpStatusCode status, string hint)
     {

@@ -14,7 +14,12 @@ public interface IUploadObserver
     void OnWarning(string message);
 }
 
-public sealed record UploadResult(string VideoId, PrivacyStatus Privacy, DateTimeOffset? PublishAt)
+public sealed record UploadResult(
+    string VideoId,
+    PrivacyStatus Privacy,
+    DateTimeOffset? PublishAt,
+    string? ChannelId = null,
+    string? ChannelTitle = null)
 {
     public string WatchUrl => $"https://youtu.be/{VideoId}";
 
@@ -89,7 +94,12 @@ public sealed class UploadOrchestrator(
         }
 
         var videoId = run.State.VideoId ?? throw new InvalidOperationException("No video ID after the upload.");
-        return new UploadResult(videoId, run.State.AppliedPrivacy ?? PrivacyStatus.Private, run.State.AppliedPublishAt);
+        return new UploadResult(
+            videoId,
+            run.State.AppliedPrivacy ?? PrivacyStatus.Private,
+            run.State.AppliedPublishAt,
+            run.State.ChannelId,
+            run.State.ChannelTitle);
     }
 
     /// <summary>The state of one execution of a plan.</summary>
@@ -137,22 +147,24 @@ public sealed class UploadOrchestrator(
             var progress = new SynchronousProgress(sent => owner.observer.OnUploadProgress(sent, video.Length));
             var resumeUri = State.UploadSessionUri is { } saved ? new Uri(saved) : null;
 
-            string videoId;
+            VideoInsertResult inserted;
             try
             {
-                videoId = await owner.client.InsertVideoAsync(insert, video.Stream, resumeUri, OnSessionStarted, progress, cancellationToken).ConfigureAwait(false);
+                inserted = await owner.client.InsertVideoAsync(insert, video.Stream, resumeUri, OnSessionStarted, progress, cancellationToken).ConfigureAwait(false);
             }
             catch (UploadSessionExpiredException) when (resumeUri is not null)
             {
                 owner.observer.OnWarning("The saved upload session has expired. Starting a new upload.");
                 Save(State with { UploadSessionUri = null });
                 video.Stream.Position = 0;
-                videoId = await owner.client.InsertVideoAsync(insert, video.Stream, null, OnSessionStarted, progress, cancellationToken).ConfigureAwait(false);
+                inserted = await owner.client.InsertVideoAsync(insert, video.Stream, null, OnSessionStarted, progress, cancellationToken).ConfigureAwait(false);
             }
 
             Save(State with
             {
-                VideoId = videoId,
+                VideoId = inserted.VideoId,
+                ChannelId = inserted.ChannelId ?? State.ChannelId,
+                ChannelTitle = inserted.ChannelTitle ?? State.ChannelTitle,
                 UploadSessionUri = null,
                 AppliedPrivacy = PrivacyStatus.Private,
                 AppliedPublishAt = null,

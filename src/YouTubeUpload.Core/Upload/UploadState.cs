@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 
 namespace YouTubeUpload.Core.Upload;
@@ -25,6 +26,10 @@ public sealed record UploadState
 
     public string? VideoId { get; init; }
 
+    public string? ChannelId { get; init; }
+
+    public string? ChannelTitle { get; init; }
+
     public string? ThumbnailFingerprint { get; init; }
 
     /// <summary>Added caption tracks, by <see cref="CaptionTrack.Key"/>.</summary>
@@ -37,12 +42,22 @@ public sealed record UploadState
 
     public DateTimeOffset? AppliedPublishAt { get; init; }
 
-    /// <summary>The state key: a SHA-256 hash of the video's canonical path, size, and last-write time.</summary>
-    public static string KeyFor(InputFileSnapshot video)
+    /// <summary>The state key for the <c>default</c> profile: a SHA-256 hash of the video's canonical path, size, and last-write time.</summary>
+    public static string KeyFor(InputFileSnapshot video) => KeyFor(video, ProfileName.Default);
+
+    /// <summary>
+    /// The state key for <paramref name="profile"/>. For <c>default</c>, this matches the legacy video-only hash so existing
+    /// saved progress resumes without migration; for other profiles, the profile name is included so the same video can be
+    /// uploaded to multiple channels independently.
+    /// </summary>
+    public static string KeyFor(InputFileSnapshot video, string profile)
     {
+        var normalized = ProfileName.Normalize(profile);
         var path = OperatingSystem.IsWindows() ? video.FinalPath.ToUpperInvariant() : video.FinalPath;
-        var bytes = Encoding.UTF8.GetBytes($"{path}|{video.Length}|{video.LastWriteTimeUtc.Ticks}");
-        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var payload = normalized == ProfileName.Default
+            ? $"{path}|{video.Length}|{video.LastWriteTimeUtc.Ticks}"
+            : $"{normalized}|{path}|{video.Length}|{video.LastWriteTimeUtc.Ticks}";
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }
 }
 
@@ -61,10 +76,17 @@ public interface IUploadStateStore
 
 public sealed class UploadStateException(string message) : Exception(message);
 
-/// <summary>Keeps upload state in the app folder's <c>state</c> directory, protected like tokens.</summary>
-public sealed class ProtectedUploadStateStore(AppPaths paths) : IUploadStateStore
+/// <summary>
+/// Keeps upload state in the app folder, protected like tokens: <c>state/</c> for <c>default</c> and
+/// <c>profiles/&lt;name&gt;/state/</c> for other profiles.
+/// </summary>
+public sealed class ProtectedUploadStateStore(AppPaths paths, string profile = ProfileName.Default) : IUploadStateStore
 {
     private const string Purpose = "upload-state";
+
+    private readonly string directory = paths.StateDirectoryFor(profile);
+
+    public string Directory => directory;
 
     public string Describe(string key) => PathFor(key);
 
@@ -107,7 +129,7 @@ public sealed class ProtectedUploadStateStore(AppPaths paths) : IUploadStateStor
             throw new ArgumentException("Invalid state key.", nameof(key));
         }
 
-        return Path.Combine(paths.StateDirectory, key + ".state");
+        return Path.Combine(directory, key + ".state");
     }
 }
 

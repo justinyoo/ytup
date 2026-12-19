@@ -1,5 +1,6 @@
 using Spectre.Console;
 using YouTubeUpload.Core.Auth;
+using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 
@@ -15,7 +16,7 @@ internal static class ErrorReporter
         {
             AuthenticationRequiredException or AuthenticationFailedException or ClientSecretsException or CredentialStoreException or OAuthStateMismatchException
                 => (ExitCodes.AuthenticationError, exception.Message, null),
-            InputFileRejectedException or CliUsageException => (ExitCodes.InvalidInput, exception.Message, null),
+            InputFileRejectedException or ProfileException or CliUsageException => (ExitCodes.InvalidInput, exception.Message, null),
             UploadStepFailedException failed => (ExitCodes.Error, failed.Message, DescribeResume(failed)),
             UploadException or UploadStateException or YouTubeApiException => (ExitCodes.Error, exception.Message, null),
             _ => (ExitCodes.Error, $"Unexpected error ({exception.GetType().Name}): {exception.Message}", verbose ? null : "Run with --verbose for details."),

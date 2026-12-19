@@ -19,6 +19,7 @@ public static class CliApplication
         {
             verbose,
             AuthCommands.Create(environment),
+            DefaultsCommand.Create(environment),
             UploadCommand.Create(environment, verbose),
             ValidateCommand.Create(environment),
             SchemaCommand.Create(environment),
@@ -32,10 +33,17 @@ public static class CliApplication
                 await environment.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
             }
 
-            // A bare path after 'upload' is most likely the video file.
-            if (parseResult.CommandResult.Command.Name == "upload" && parseResult.UnmatchedTokens.Any(token => !token.StartsWith('-')))
+            // A bare path after 'upload' is most likely the video file; a bare name after 'switch' or 'remove' is likely the profile.
+            if (parseResult.UnmatchedTokens.Any(token => !token.StartsWith('-')))
             {
-                await environment.Error.WriteLineAsync("Give the video file with --video <file> or -v <file>.").ConfigureAwait(false);
+                if (parseResult.CommandResult.Command.Name == "upload")
+                {
+                    await environment.Error.WriteLineAsync("Give the video file with --video <file> or -v <file>.").ConfigureAwait(false);
+                }
+                else if (parseResult.CommandResult.Command.Name is "switch" or "remove")
+                {
+                    await environment.Error.WriteLineAsync("Give the profile name with --profile <name>.").ConfigureAwait(false);
+                }
             }
 
             await environment.Error.WriteLineAsync($"Run '{AppInfo.Name} --help' for usage.").ConfigureAwait(false);
