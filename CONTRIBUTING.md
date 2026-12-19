@@ -16,19 +16,20 @@ dotnet pack src/YouTubeUpload.Cli -c Release
 
 Tests use xUnit v3 on Microsoft.Testing.Platform (configured in `global.json`). Every test runs offline against fakes—no test signs in or calls YouTube.
 
-To test a locally packed tool without pulling from nuget.org, use `--source` (not `--add-source`). Untagged commits produce a `MinVer` prerelease version (such as `0.3.1-alpha.0.1`), so include `--prerelease` or pin `--version`:
+To test a locally packed tool without pulling `ytup` from nuget.org, use `dnx` with `--source` (untagged commits produce a `MinVer` prerelease version such as `0.3.1-alpha.0.1`, so include `--prerelease`):
 
 ```bash
-dotnet tool install --global ytup --source ./artifacts/packages --prerelease
-# or update an existing global install:
-dotnet tool update --global ytup --source ./artifacts/packages --prerelease
+dnx ytup --source ./artifacts/packages --prerelease -- --help
 ```
+
+To test a full `dotnet tool install` of the RID-specific packages locally, map `ytup` and `ytup.*` strictly to `./artifacts/packages` in a temporary `nuget.config` with `packageSourceMapping` (while keeping `nuget.org` for `Microsoft.NETCore.App.Host.*` shim resolution, as `.github/workflows/ci.yml` does), and pass `--configfile` with `--prerelease` or `--version`.
 
 ## Versioning and releases
 
 - Package and assembly versions are derived from `v*` Git tags via `MinVer` (`MinVerTagPrefix=v`, `MinVerMinimumMajorMinor=0.3` in [`Directory.Build.props`](Directory.Build.props)).
-- The NuGet package README lives at [`src/YouTubeUpload.Cli/README.md`](src/YouTubeUpload.Cli/README.md) and uses only absolute GitHub URLs (checked by `PackageReadmeTests`), while the root [`README.md`](README.md) uses relative links for GitHub.
-- Pushing a version tag such as `v0.3.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml): locked restore, build, and tests across Windows/macOS/Ubuntu, pack and smoke test, build provenance attestation, manual approval in the `release` GitHub environment, publishing to nuget.org via Trusted Publishing (`NuGet/login`), and creating the GitHub Release with the `.nupkg` attached.
+- `dotnet pack src/YouTubeUpload.Cli -c Release` produces eight packages: six self-contained single-file RID packages (`win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`), the framework-dependent `any` fallback, and the top-level `ytup` pointer package.
+- The NuGet package README lives at [`src/YouTubeUpload.Cli/README.md`](src/YouTubeUpload.Cli/README.md) (absolute GitHub URLs only, checked by `PackageReadmeTests`) and the `128x128` PNG package icon lives at [`src/YouTubeUpload.Cli/icon.png`](src/YouTubeUpload.Cli/icon.png) (source SVG in [`assets/icon.svg`](assets/icon.svg), checked by `PackageIconTests`).
+- Pushing a version tag such as `v0.4.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml): locked restore, build, and tests across Windows/macOS/Ubuntu, 8-package pack and 3-OS self-contained smoke tests, build provenance attestation, manual approval in the `release` GitHub environment, publishing all RID/`any` sub-packages before the top-level pointer package to nuget.org via Trusted Publishing (`NuGet/login`), and creating the GitHub Release with all `.nupkg` files attached. (Ensure the nuget.org Trusted Publishing policy allows `ytup*` package IDs.)
 
 ## Packages and lock files
 

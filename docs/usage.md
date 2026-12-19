@@ -4,7 +4,7 @@ Complete command and metadata reference for `ytup`. For initial OAuth setup and 
 
 ## Running without installing
 
-With the .NET 10 SDK or later (and the .NET 11 runtime or later), run `ytup` directly from nuget.org with `dnx`:
+With the .NET 10 SDK or later, run `ytup` directly from nuget.org with `dnx` (self-contained packages are picked automatically on Windows, macOS, and Linux `x64`/`arm64`; other platforms use the framework-dependent fallback and need the .NET 11 runtime or later):
 
 ```bash
 dnx ytup auth status
@@ -63,11 +63,11 @@ With no metadata, `ytup` asks for the video file, title, description, tags, thum
 
 ```bash
 ytup upload --video demo.mp4 \
-  --title ".NET으로 AI 앱 만들기" \
+  --title "Building AI apps with .NET" \
   --description-file description.md \
   --tags dotnet ai \
   --thumbnail thumb.png \
-  --caption ko=ko.srt en=en.vtt \
+  --caption en=en.srt ko=ko.vtt \
   --playlist "https://www.youtube.com/playlist?list=PL..." \
   --made-for-kids false \
   --publish-at 2028-01-15T09:00:00+09:00
@@ -94,7 +94,7 @@ ytup upload --video demo.mp4 \
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
 | `--thumbnail <file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
-| `--caption <lang>=<file>` | `captions[]` | Several at once (`ko=ko.srt en=en.vtt`) or repeated. Replaces the metadata file's track for the same language. |
+| `--caption <lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
 | `--publish-at <datetime>` | `publish.at` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
@@ -113,14 +113,14 @@ ytup upload --video demo.mp4 \
 
 ```json
 {
-  "$schema": "./ytup.schema.json",
-  "title": ".NET으로 AI 앱 만들기",
+  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
+  "title": "Building AI apps with .NET",
   "descriptionFile": "description.md",
   "tags": ["dotnet", "ai"],
   "category": "Science & Technology",
-  "language": "ko",
+  "language": "en",
   "thumbnail": "thumb.png",
-  "captions": [{ "lang": "ko", "file": "ko.srt" }],
+  "captions": [{ "lang": "en", "file": "en.srt" }],
   "playlist": "PL...",
   "selfDeclaredMadeForKids": false,
   "containsSyntheticMedia": false,
@@ -129,11 +129,11 @@ ytup upload --video demo.mp4 \
 ```
 
 ```bash
-ytup schema --output ytup.schema.json   # once, next to your metadata files
 ytup validate video.json                # optional: check without uploading
 ytup upload --video demo.mp4 --meta video.json
 ```
 
+- For offline editing or to match your exact installed version, generate a local copy with `ytup schema --output ytup.schema.json` and point `"$schema"` to `"./ytup.schema.json"`.
 - Replace placeholders such as `PL...` with your own values.
 - Relative paths in the JSON file resolve against the JSON file's folder (relative paths on the command line and in prompts resolve against the current directory). The video can also go in the file as `"video"`.
 - Unknown properties are errors, so typos don't go unnoticed. Comments and trailing commas are allowed.

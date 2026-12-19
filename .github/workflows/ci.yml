@@ -50,10 +50,15 @@ jobs:
         run: dotnet test --no-build --configuration Release
 
   pack:
-    name: Pack and smoke-test the tool
+    name: Pack the tool
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      package-id: ${{ steps.pack.outputs.package-id }}
+      package-version: ${{ steps.pack.outputs.package-version }}
+      tool-command: ${{ steps.pack.outputs.tool-command }}
+      schema-file: ${{ steps.pack.outputs.schema-file }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,39 +75,142 @@ jobs:
         run: dotnet restore --locked-mode
 
       - name: Pack
+        id: pack
         run: |
+          set -euo pipefail
           project=src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj
+          TOOL_PACKAGE=$(dotnet msbuild "$project" -getProperty:PackageId)
+          TOOL_VERSION=$(dotnet msbuild "$project" -target:MinVer -getProperty:PackageVersion)
+          TOOL_COMMAND=$(dotnet msbuild "$project" -getProperty:ToolCommandName)
+          SCHEMA_FILE="$(dotnet msbuild "$project" -getProperty:AppName).schema.json"
+          TOOL_RIDS=$(dotnet msbuild "$project" -getProperty:RuntimeIdentifiers)
+
           dotnet pack "$project" --no-restore --configuration Release --output "$GITHUB_WORKSPACE/artifacts/packages"
+
+          test -f "$GITHUB_WORKSPACE/artifacts/packages/${TOOL_PACKAGE}.${TOOL_VERSION}.nupkg"
+          IFS=';' read -ra rids <<< "$TOOL_RIDS"
+          for rid in "${rids[@]}"; do
+            test -f "$GITHUB_WORKSPACE/artifacts/packages/${TOOL_PACKAGE}.${rid}.${TOOL_VERSION}.nupkg"
+          done
+
+          expected_count=$(( ${#rids[@]} + 1 ))
+          actual_count=$(find "$GITHUB_WORKSPACE/artifacts/packages" -maxdepth 1 -name '*.nupkg' | wc -l)
+          if [ "$actual_count" -ne "$expected_count" ]; then
+            echo "::error::Expected $expected_count .nupkg files, found $actual_count."
+            exit 1
+          fi
+
           {
-            echo "TOOL_PACKAGE=$(dotnet msbuild "$project" -getProperty:PackageId)"
-            echo "TOOL_VERSION=$(dotnet msbuild "$project" -target:MinVer -getProperty:PackageVersion)"
-            echo "TOOL_COMMAND=$(dotnet msbuild "$project" -getProperty:ToolCommandName)"
-            echo "SCHEMA_FILE=$(dotnet msbuild "$project" -getProperty:AppName).schema.json"
-          } >> "$GITHUB_ENV"
+            echo "package-id=$TOOL_PACKAGE"
+            echo "package-version=$TOOL_VERSION"
+            echo "tool-command=$TOOL_COMMAND"
+            echo "schema-file=$SCHEMA_FILE"
+          } >> "$GITHUB_OUTPUT"
 
-      # --source replaces every package source with the local folder, and the version is pinned, so the tool under test can't
-      # come from nuget.org.
-      - name: Install and run the packed tool
-        working-directory: ${{ runner.temp }}
-        run: |
-          dotnet tool install "$TOOL_PACKAGE" --tool-path tool --source "$GITHUB_WORKSPACE/artifacts/packages" --version "$TOOL_VERSION"
-          "./tool/$TOOL_COMMAND" --help
-          "./tool/$TOOL_COMMAND" schema > schema.json
-          diff schema.json "$GITHUB_WORKSPACE/schemas/$SCHEMA_FILE"
-          "./tool/$TOOL_COMMAND" validate "$GITHUB_WORKSPACE/samples/video.json"
-
-      - name: Upload the package
+      - name: Upload the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
+  smoke-test:
+    name: Smoke-test the packed tool (${{ matrix.rid }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+
+      # Map the tool and its RID sub-packages strictly to the local folder so they can never resolve from nuget.org, while
+      # still letting dotnet tool install resolve Microsoft.NETCore.App.Host.* if the shim installer needs it.
+      - name: Install and run the packed tool
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          TOOL_PACKAGE: ${{ needs.pack.outputs.package-id }}
+          TOOL_VERSION: ${{ needs.pack.outputs.package-version }}
+          TOOL_COMMAND: ${{ needs.pack.outputs.tool-command }}
+          SCHEMA_FILE: ${{ needs.pack.outputs.schema-file }}
+          EXPECTED_RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          cat > smoke.nuget.config <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="${GITHUB_WORKSPACE}/artifacts/packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="${TOOL_PACKAGE}" />
+                <package pattern="${TOOL_PACKAGE}.*" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          XML
+
+          dotnet tool install "$TOOL_PACKAGE" --tool-path tool --configfile smoke.nuget.config --version "$TOOL_VERSION"
+          test -d "tool/.store/${TOOL_PACKAGE}/${TOOL_VERSION}/${TOOL_PACKAGE}.${EXPECTED_RID}"
+
+          # On Windows, dotnet tool install creates a .cmd shim for RID-specific (Runner="executable") tools, while Git Bash
+          # only auto-resolves .exe when invoking a path without an extension.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            TOOL_BIN="./tool/${TOOL_COMMAND}.cmd"
+          else
+            TOOL_BIN="./tool/${TOOL_COMMAND}"
+          fi
+          test -f "$TOOL_BIN"
+
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --help
+          VERSION_OUT=$(DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --version | tr -d '\r')
+          echo "$VERSION_OUT"
+          case "$VERSION_OUT" in
+            "$TOOL_VERSION" | "$TOOL_VERSION"+*) ;;
+            *)
+              echo "::error::Tool --version '$VERSION_OUT' does not match '$TOOL_VERSION'."
+              exit 1
+              ;;
+          esac
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" schema > schema.json
+          diff --strip-trailing-cr schema.json "$GITHUB_WORKSPACE/schemas/$SCHEMA_FILE"
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" validate "$GITHUB_WORKSPACE/samples/video.json"
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 YTUP_HOME="$RUNNER_TEMP/ytup-empty-home" "$TOOL_BIN" upload --meta "$GITHUB_WORKSPACE/samples/video.json" --dry-run
+
   # GitHub supports artifact attestations in private repositories only on GitHub Enterprise Cloud, so this job runs on
   # pushes to main while the repository is public. Publishing to nuget.org and creating GitHub releases happen in release.yml.
   attest:
     name: Attest build provenance
-    needs: pack
+    needs: smoke-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 10

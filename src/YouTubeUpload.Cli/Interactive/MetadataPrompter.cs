@@ -132,7 +132,7 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         while (true)
         {
             var answer = await Console.PromptAsync(
-                new TextPrompt<string>("Caption as [blue]lang=file[/], for example ko=ko.srt (optional, empty to finish):")
+                new TextPrompt<string>("Caption as [blue]lang=file[/], for example en=en.srt (optional, empty to finish):")
                 {
                     AllowEmpty = true,
                     Validator = value =>

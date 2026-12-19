@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="6" x2="64" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="yt" x1="64" y1="40" x2="64" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF2040" />
+      <stop offset="100%" stop-color="#D90429" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark terminal badge -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)" stroke="#334155" stroke-width="2.5" />
+
+  <!-- Minimal terminal window indicators -->
+  <circle cx="28" cy="24" r="4" fill="#EF4444" />
+  <circle cx="42" cy="24" r="4" fill="#F59E0B" />
+  <circle cx="56" cy="24" r="4" fill="#22C55E" />
+
+  <!-- YouTube-inspired rounded video frame -->
+  <rect x="20" y="40" width="88" height="62" rx="16" fill="url(#yt)" />
+
+  <!-- Bold upward upload arrow with base bar -->
+  <path
+    d="M64 52 L48 68 M64 52 L80 68 M64 52 L64 81"
+    stroke="#FFFFFF"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-linejoin="round" />
+  <line
+    x1="46" y1="90" x2="82" y2="90"
+    stroke="#FFFFFF"
+    stroke-width="6"
+    stroke-linecap="round" />
+</svg>
