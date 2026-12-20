@@ -61,6 +61,10 @@ internal static class AuthCommands
         {
             Description = "Never prompt. The file is then required unless a client is already installed.",
         };
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Validate and show what would be installed or changed without modifying files or sign-ins.",
+        };
 
         var command = new Command("init", $"Install the OAuth client file you downloaded as ~/{AppInfo.AppFolderName}/client_secret.json (or per profile with --profile), readable only by you, and delete the download.")
         {
@@ -69,6 +73,7 @@ internal static class AuthCommands
             keep,
             force,
             noInput,
+            dryRun,
         };
 
         command.SetAction((parseResult, cancellationToken) => InitAsync(
@@ -78,6 +83,7 @@ internal static class AuthCommands
             parseResult.GetValue(keep),
             parseResult.GetValue(force),
             environment.IsInteractive && !parseResult.GetValue(noInput),
+            parseResult.GetValue(dryRun),
             cancellationToken));
 
         return command;
@@ -90,6 +96,7 @@ internal static class AuthCommands
         bool keep,
         bool force,
         bool interactive,
+        bool dryRun,
         CancellationToken cancellationToken)
     {
         var console = environment.Console;
@@ -105,7 +112,7 @@ internal static class AuthCommands
         }
         else if (installer.IsInstalled)
         {
-            return FixInstalledClient(environment, paths, installer);
+            return FixInstalledClient(environment, paths, installer, dryRun);
         }
         else if (await PickDownloadAsync(environment, targetProfile, interactive, cancellationToken).ConfigureAwait(false) is { } picked)
         {
@@ -120,8 +127,52 @@ internal static class AuthCommands
         var change = installer.Compare(source, out var previousClientId);
         var invalidatesSharedSignIn = installer.WouldInvalidateProfileSharedSignIn(source, change, out var sharedClientId);
         var conflictingClientId = previousClientId ?? sharedClientId;
+        var requiresForce = (change == ClientSecretsChange.Replaced && previousClientId is not null || invalidatesSharedSignIn) && !force;
 
-        if ((change == ClientSecretsChange.Replaced && previousClientId is not null || invalidatesSharedSignIn) && !force)
+        if (dryRun)
+        {
+            var affectedProfiles = installer.PreviewInvalidatedSignIns(change, invalidatesSharedSignIn);
+            var previewPermissions = installer.InspectPermissions();
+            var dryClient = Markup.Escape(ClientSecretsLoader.DescribeClientId(source.ClientId));
+            var dryLocation = Markup.Escape(installer.InstalledPath) + (OperatingSystem.IsWindows() ? string.Empty : ", readable only by you");
+            var dryScopeText = targetProfile is null ? string.Empty : $" for profile '{Markup.Escape(targetProfile)}'";
+            console.MarkupLine(change switch
+            {
+                ClientSecretsChange.Installed => $"Would install the OAuth client {dryClient}{dryScopeText} as {dryLocation}.",
+                ClientSecretsChange.Unchanged => $"The OAuth client {dryClient}{dryScopeText} is already installed as {dryLocation}.",
+                ClientSecretsChange.Updated => $"Would update the client secret of the OAuth client {dryClient}{dryScopeText} in {dryLocation}. Existing sign-ins would keep working.",
+                _ when previousClientId is null => $"Would replace the unreadable OAuth client file{dryScopeText} with the OAuth client {dryClient} in {dryLocation}.",
+                _ => $"Would replace the OAuth client {Markup.Escape(ClientSecretsLoader.DescribeClientId(previousClientId))}{dryScopeText} with {dryClient} in {dryLocation}.",
+            });
+
+            if (affectedProfiles.Count > 0)
+            {
+                console.MarkupLine(affectedProfiles.Count > 1
+                    ? $"Would delete local sign-ins ({Markup.Escape(string.Join(", ", affectedProfiles))}), which belong to the previous client."
+                    : $"Would delete the local sign-in for '{Markup.Escape(affectedProfiles[0])}', which belongs to the previous client.");
+            }
+
+            if (requiresForce)
+            {
+                console.MarkupLine("[yellow]Note:[/] Replacing a different OAuth client requires confirmation (or --force without prompts).");
+            }
+
+            RenderPermissions(environment, previewPermissions, dryRun: true);
+
+            if (!source.IsInstalledFile)
+            {
+                var download = Markup.Escape(source.Path);
+                console.MarkupLine(keep
+                    ? $"Would keep the downloaded file {download}."
+                    : $"Would delete the downloaded file {download}.");
+            }
+
+            WarnIfClientSecretIsOverridden(environment, paths, installer);
+            console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
+            return ExitCodes.Success;
+        }
+
+        if (requiresForce)
         {
             var existingLabel = conflictingClientId is null ? "an existing OAuth client" : ClientSecretsLoader.DescribeClientId(conflictingClientId);
             var scopeNote = targetProfile is null
@@ -167,7 +218,7 @@ internal static class AuthCommands
                 : "Deleted the local sign-in, which belonged to the previous client.");
         }
 
-        RenderPermissions(environment, result.Permissions);
+        RenderPermissions(environment, result.Permissions, dryRun: false);
 
         if (!source.IsInstalledFile)
         {
@@ -195,10 +246,10 @@ internal static class AuthCommands
         return ExitCodes.Success;
     }
 
-    private static int FixInstalledClient(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer)
+    private static int FixInstalledClient(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer, bool dryRun)
     {
         var profileArg = installer.Profile is null ? string.Empty : $" --profile {installer.Profile}";
-        var report = installer.FixPermissions();
+        var report = dryRun ? installer.InspectPermissions() : installer.FixPermissions();
         string? problem = null;
         try
         {
@@ -211,7 +262,7 @@ internal static class AuthCommands
             problem = ex.Message;
         }
 
-        RenderPermissions(environment, report);
+        RenderPermissions(environment, report, dryRun);
         if (report.Fixed.Count == 0 && report.Warnings.Count == 0 && !OperatingSystem.IsWindows())
         {
             environment.Console.MarkupLine("Its permissions are already owner-only.");
@@ -221,6 +272,12 @@ internal static class AuthCommands
         if (problem is not null)
         {
             throw new CliUsageException($"{problem} Install the file you downloaded with '{AppInfo.Name} auth init <file>{profileArg}'.");
+        }
+
+        if (dryRun)
+        {
+            environment.Console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
+            return ExitCodes.Success;
         }
 
         environment.Console.MarkupLine($"[grey]To install a different client, pass the file you downloaded: '{AppInfo.Name} auth init <file>{Markup.Escape(profileArg)}'.[/]");
@@ -263,12 +320,13 @@ internal static class AuthCommands
         return newest.FullName;
     }
 
-    private static void RenderPermissions(CliEnvironment environment, PermissionReport report)
+    private static void RenderPermissions(CliEnvironment environment, PermissionReport report, bool dryRun = false)
     {
+        var verb = dryRun ? "Would remove" : "Removed";
         foreach (var fix in report.Fixed)
         {
             environment.Console.MarkupLine(
-                $"Removed other users' access to {Markup.Escape(fix.Path)} ({PrivateFile.FormatMode(fix.Before)} → {PrivateFile.FormatMode(fix.After)}).");
+                $"{verb} other users' access to {Markup.Escape(fix.Path)} ({PrivateFile.FormatMode(fix.Before)} → {PrivateFile.FormatMode(fix.After)}).");
         }
 
         foreach (var warning in report.Warnings)
@@ -784,6 +842,10 @@ internal static class AuthCommands
         {
             Description = "Only delete the local token(s); don't revoke grants at Google.",
         };
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Show which profile(s) would be signed out without revoking grants or deleting tokens.",
+        };
         var clientSecret = CreateClientSecretOption();
 
         var command = new Command("logout", "Revoke the grant at Google and delete the local token for one profile, or for all profiles with --all.")
@@ -791,6 +853,7 @@ internal static class AuthCommands
             profile,
             all,
             noRevoke,
+            dryRun,
             clientSecret,
         };
 
@@ -799,6 +862,7 @@ internal static class AuthCommands
             var profileOption = parseResult.GetValue(profile);
             var signOutAll = parseResult.GetValue(all);
             var revoke = !parseResult.GetValue(noRevoke);
+            var isDryRun = parseResult.GetValue(dryRun);
             var clientSecretOption = parseResult.GetValue(clientSecret);
 
             if (signOutAll && profileOption is not null)
@@ -813,9 +877,40 @@ internal static class AuthCommands
             {
                 var profileStore = new ProfileStore(paths);
                 var tokenStore = new ProtectedTokenDataStore(paths.TokensDirectory);
-                var signedOut = new List<string>();
+                var knownProfiles = profileStore.ListProfiles();
 
-                foreach (var name in profileStore.ListProfiles())
+                if (isDryRun)
+                {
+                    var wouldSignOut = knownProfiles
+                        .Where(name => tokenStore.HasKey<TokenResponse>(ProfileName.Normalize(name)))
+                        .ToList();
+                    var orphanCount = tokenStore.CountOrphans<TokenResponse>(knownProfiles.Select(ProfileName.Normalize));
+                    if (wouldSignOut.Count == 0 && orphanCount == 0)
+                    {
+                        environment.Console.MarkupLine("Not signed in to any profile; nothing to do.");
+                    }
+                    else
+                    {
+                        var revokeSuffix = revoke ? " and revoke access at Google" : string.Empty;
+                        if (wouldSignOut.Count > 0)
+                        {
+                            var noun = wouldSignOut.Count == 1 ? "profile" : "profiles";
+                            environment.Console.MarkupLine(
+                                $"Would sign out of {wouldSignOut.Count} {noun} ({Markup.Escape(string.Join(", ", wouldSignOut))}){revokeSuffix}.");
+                        }
+
+                        if (orphanCount > 0)
+                        {
+                            environment.Console.MarkupLine($"Would delete {orphanCount} stored token(s).");
+                        }
+                    }
+
+                    environment.Console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
+                    return ExitCodes.Success;
+                }
+
+                var signedOut = new List<string>();
+                foreach (var name in knownProfiles)
                 {
                     if (!tokenStore.HasKey<TokenResponse>(ProfileName.Normalize(name)))
                     {
@@ -838,12 +933,12 @@ internal static class AuthCommands
                     return ExitCodes.Success;
                 }
 
-                var revokeSuffix = revoke ? " and revoked access at Google" : string.Empty;
+                var liveRevokeSuffix = revoke ? " and revoked access at Google" : string.Empty;
                 if (signedOut.Count > 0)
                 {
                     var noun = signedOut.Count == 1 ? "profile" : "profiles";
                     environment.Console.MarkupLine(
-                        $"Signed out of {signedOut.Count} {noun} ({Markup.Escape(string.Join(", ", signedOut))}){revokeSuffix}.");
+                        $"Signed out of {signedOut.Count} {noun} ({Markup.Escape(string.Join(", ", signedOut))}){liveRevokeSuffix}.");
                 }
                 else
                 {
@@ -857,6 +952,21 @@ internal static class AuthCommands
             if (resolved is null)
             {
                 environment.Console.MarkupLine("Not signed in; nothing to do.");
+                if (isDryRun)
+                {
+                    environment.Console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
+                }
+
+                return ExitCodes.Success;
+            }
+
+            if (isDryRun)
+            {
+                var hasToken = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(resolved.Key);
+                environment.Console.MarkupLine(hasToken
+                    ? $"Would sign out of profile '{Markup.Escape(resolved.Name)}'{(revoke ? " and revoke access at Google" : string.Empty)}."
+                    : $"Not signed in for profile '{Markup.Escape(resolved.Name)}'; nothing to do.");
+                environment.Console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
                 return ExitCodes.Success;
             }
 
@@ -893,6 +1003,10 @@ internal static class AuthCommands
         {
             Description = "Never prompt. Requires --force.",
         };
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Show what would be removed for this profile without revoking grants or deleting files.",
+        };
         var clientSecret = CreateClientSecretOption();
 
         var command = new Command("remove", "Remove a profile, revoking its sign-in and deleting its local token, upload defaults, saved upload progress, and profile-specific OAuth client.")
@@ -901,6 +1015,7 @@ internal static class AuthCommands
             force,
             noRevoke,
             noInput,
+            dryRun,
             clientSecret,
         };
 
@@ -921,7 +1036,64 @@ internal static class AuthCommands
 
             var isForce = parseResult.GetValue(force);
             var revoke = !parseResult.GetValue(noRevoke);
+            var isDryRun = parseResult.GetValue(dryRun);
             var interactive = environment.IsInteractive && !parseResult.GetValue(noInput);
+
+            if (isDryRun)
+            {
+                var preview = profileStore.PreviewDeleteProfile(target);
+                var hasSignIn = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(ProfileName.Normalize(target));
+                environment.Console.MarkupLine(
+                    $"Would remove profile '[bold]{Markup.Escape(target)}[/]'{(hasSignIn && revoke ? " and revoke access at Google" : string.Empty)}.");
+
+                var items = new List<string>();
+                if (hasSignIn)
+                {
+                    items.Add("local sign-in token");
+                }
+
+                if (preview.HasDefaults)
+                {
+                    items.Add("upload defaults");
+                }
+
+                if (preview.HasProfileClientSecret)
+                {
+                    items.Add("profile-specific OAuth client");
+                }
+
+                if (preview.SavedProgressCount > 0)
+                {
+                    items.Add($"{preview.SavedProgressCount} saved upload progress file{(preview.SavedProgressCount == 1 ? string.Empty : "s")}");
+                }
+
+                if (items.Count > 0)
+                {
+                    environment.Console.MarkupLine($"Would delete: {Markup.Escape(string.Join(", ", items))}.");
+                }
+
+                if (preview.WasActive)
+                {
+                    environment.Console.MarkupLine(preview.NewActiveProfile is { } next
+                        ? $"Active profile would switch to '[bold]{Markup.Escape(next)}[/]'."
+                        : "No profiles would remain.");
+                }
+
+                if (!isForce)
+                {
+                    environment.Console.MarkupLine("[yellow]Note:[/] Removing a profile requires confirmation (or --force without prompts).");
+                }
+
+                var dryEnvProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+                if (!string.IsNullOrWhiteSpace(dryEnvProfile) && ProfileName.Equals(dryEnvProfile.Trim(), target))
+                {
+                    environment.ErrorConsole.MarkupLine(
+                        $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(dryEnvProfile)}' in this shell. Unset it or point it to another profile after removing.");
+                }
+
+                environment.Console.MarkupLine("[blue]Dry run:[/] nothing was removed.");
+                return ExitCodes.Success;
+            }
 
             if (!isForce)
             {

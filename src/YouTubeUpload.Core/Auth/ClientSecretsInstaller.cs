@@ -310,7 +310,14 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
     /// on macOS and Linux. The default folder (<c>~/.ytup</c>) is always tightened; a <c>YTUP_HOME</c> folder only when it holds
     /// nothing but ytup's files, since it might be shared. Otherwise a warning says how to fix it.
     /// </summary>
-    public PermissionReport FixPermissions()
+    public PermissionReport FixPermissions() => EvaluatePermissions(apply: true);
+
+    /// <summary>
+    /// Previews which permissions <see cref="FixPermissions"/> would tighten and which warnings it would emit, without modifying the filesystem.
+    /// </summary>
+    public PermissionReport InspectPermissions() => EvaluatePermissions(apply: false);
+
+    private PermissionReport EvaluatePermissions(bool apply)
     {
         var fixes = new List<PermissionFix>();
         var warnings = new List<string>();
@@ -319,7 +326,7 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         {
             if (string.IsNullOrWhiteSpace(getEnvironmentVariable(AppInfo.HomeEnvironmentVariable)) || HoldsOnlyOwnEntries())
             {
-                Tighten(paths.Root, fixes);
+                EvaluatePathPermission(paths.Root, fixes, apply);
             }
             else
             {
@@ -331,12 +338,61 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
 
         if (Profile is not null)
         {
-            Tighten(paths.ProfilesDirectory, fixes);
-            Tighten(paths.ProfileDirectory(Profile), fixes);
+            EvaluatePathPermission(paths.ProfilesDirectory, fixes, apply);
+            EvaluatePathPermission(paths.ProfileDirectory(Profile), fixes, apply);
         }
 
-        Tighten(InstalledPath, fixes);
+        EvaluatePathPermission(InstalledPath, fixes, apply);
         return new PermissionReport(fixes, warnings);
+    }
+
+    /// <summary>
+    /// Returns the profile display names whose local sign-in would be removed by <see cref="Install"/>, without deleting anything.
+    /// </summary>
+    public IReadOnlyList<string> PreviewInvalidatedSignIns(ClientSecretsChange change, bool invalidatesSharedSignIn)
+    {
+        var affected = new List<string>();
+        var tokenStore = new ProtectedTokenDataStore(paths.TokensDirectory);
+        var profileStore = new ProfileStore(paths);
+
+        if (ProfileKey is not null)
+        {
+            if ((change == ClientSecretsChange.Replaced || invalidatesSharedSignIn) && tokenStore.HasKey<TokenResponse>(ProfileKey))
+            {
+                affected.Add(Profile!);
+            }
+
+            return affected;
+        }
+
+        if (change != ClientSecretsChange.Replaced)
+        {
+            return affected;
+        }
+
+        var profiles = profileStore.ListProfiles();
+        var anyPerProfileClient = false;
+        foreach (var candidate in profiles)
+        {
+            var candidateKey = ProfileName.Normalize(candidate);
+            if (File.Exists(paths.ProfileClientSecretPath(candidateKey)))
+            {
+                anyPerProfileClient = true;
+                continue;
+            }
+
+            if (tokenStore.HasKey<TokenResponse>(candidateKey))
+            {
+                affected.Add(candidate);
+            }
+        }
+
+        if (!anyPerProfileClient && affected.Count == 0 && tokenStore.CountAll() > 0)
+        {
+            affected.Add(ProfileName.Default);
+        }
+
+        return affected;
     }
 
     /// <summary>
@@ -440,11 +496,14 @@ public sealed class ClientSecretsInstaller(AppPaths paths, Func<string, string?>
         return removed;
     }
 
-    private static void Tighten(string path, List<PermissionFix> fixes)
+    private static void EvaluatePathPermission(string path, List<PermissionFix> fixes, bool apply)
     {
-        if (PrivateFile.RemoveGroupAndOtherAccess(path) is { } change)
+        var change = apply
+            ? PrivateFile.RemoveGroupAndOtherAccess(path)
+            : PrivateFile.PreviewRemoveGroupAndOtherAccess(path);
+        if (change is { } item)
         {
-            fixes.Add(new PermissionFix(path, change.Before, change.After));
+            fixes.Add(new PermissionFix(path, item.Before, item.After));
         }
     }
 

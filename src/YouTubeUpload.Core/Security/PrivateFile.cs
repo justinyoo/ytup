@@ -75,17 +75,27 @@ public static class PrivateFile
         }
     }
 
-    /// <summary>Removes group and other access from <paramref name="path"/>. Returns the old and new modes if anything changed.</summary>
-    public static (UnixFileMode Before, UnixFileMode After)? RemoveGroupAndOtherAccess(string path)
+    /// <summary>Returns the old and new modes if group or other access would be removed from <paramref name="path"/>, without changing the file.</summary>
+    public static (UnixFileMode Before, UnixFileMode After)? PreviewRemoveGroupAndOtherAccess(string path)
     {
         if (OperatingSystem.IsWindows() || GetLooseMode(path) is not { } before)
         {
             return null;
         }
 
-        var after = before & ~GroupOrOther;
-        File.SetUnixFileMode(path, after);
-        return (before, after);
+        return (before, before & ~GroupOrOther);
+    }
+
+    /// <summary>Removes group and other access from <paramref name="path"/>. Returns the old and new modes if anything changed.</summary>
+    public static (UnixFileMode Before, UnixFileMode After)? RemoveGroupAndOtherAccess(string path)
+    {
+        if (OperatingSystem.IsWindows() || PreviewRemoveGroupAndOtherAccess(path) is not { } change)
+        {
+            return null;
+        }
+
+        File.SetUnixFileMode(path, change.After);
+        return change;
     }
 
     /// <summary>Formats the permission bits as octal, such as <c>0600</c>.</summary>

@@ -123,6 +123,10 @@ internal static class DefaultsCommand
         };
         license.AcceptOnlyFromAmong(StringComparer.OrdinalIgnoreCase, "youtube", "creativeCommon");
 
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Validate and show the resulting defaults without saving them.",
+        };
         var profile = AuthCommands.CreateProfileOption();
 
         var command = new Command("set", "Set or update per-profile upload defaults. Omitted fields keep their existing values.")
@@ -139,6 +143,7 @@ internal static class DefaultsCommand
             embeddable,
             publicStatsViewable,
             license,
+            dryRun,
             profile,
         };
 
@@ -253,6 +258,14 @@ internal static class DefaultsCommand
             }
 
             IssueRenderer.Render(environment.Console, relevantIssues);
+            if (parseResult.GetValue(dryRun))
+            {
+                environment.Console.MarkupLine($"Would save upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
+                RenderDefaultsTable(environment.Console, resolved.Name, merged);
+                environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not saved.");
+                return ExitCodes.Success;
+            }
+
             profileStore.SetDefaults(resolved.Name, merged);
             environment.Console.MarkupLine($"[green]Saved[/] upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
             RenderDefaultsTable(environment.Console, resolved.Name, merged);
@@ -277,6 +290,10 @@ internal static class DefaultsCommand
         var embeddable = new Option<bool>("--embeddable") { Description = "Clear default embeddable setting." };
         var publicStatsViewable = new Option<bool>("--public-stats-viewable") { Description = "Clear default public statistics setting." };
         var license = new Option<bool>("--license") { Description = "Clear default license." };
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Show which defaults would be cleared without modifying the profile.",
+        };
         var profile = AuthCommands.CreateProfileOption();
 
         var command = new Command("clear", "Clear all or selected per-profile upload defaults.")
@@ -294,6 +311,7 @@ internal static class DefaultsCommand
             embeddable,
             publicStatsViewable,
             license,
+            dryRun,
             profile,
         };
 
@@ -328,10 +346,16 @@ internal static class DefaultsCommand
 
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
+            var isDryRun = parseResult.GetValue(dryRun);
             var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile));
             if (resolved is null)
             {
                 environment.Console.MarkupLine("No profiles configured; nothing to clear.");
+                if (isDryRun)
+                {
+                    environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
+                }
+
                 return ExitCodes.Success;
             }
 
@@ -340,11 +364,23 @@ internal static class DefaultsCommand
             if (existing is not { HasAny: true })
             {
                 environment.Console.MarkupLine($"No upload defaults configured for profile '[bold]{Markup.Escape(resolved.Name)}[/]'; nothing to clear.");
+                if (isDryRun)
+                {
+                    environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
+                }
+
                 return ExitCodes.Success;
             }
 
             if (clearAll)
             {
+                if (isDryRun)
+                {
+                    environment.Console.MarkupLine($"Would clear all upload defaults ({Markup.Escape(string.Join(", ", existing.ConfiguredFields()))}) for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
+                    environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
+                    return ExitCodes.Success;
+                }
+
                 profileStore.SetDefaults(resolved.Name, null);
                 environment.Console.MarkupLine($"[green]Cleared[/] all upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                 return ExitCodes.Success;
@@ -369,6 +405,28 @@ internal static class DefaultsCommand
             if (updated == existing)
             {
                 environment.Console.MarkupLine($"None of the specified defaults were set for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
+                if (isDryRun)
+                {
+                    environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
+                }
+
+                return ExitCodes.Success;
+            }
+
+            if (isDryRun)
+            {
+                var clearedFields = existing.ConfiguredFields().Except(updated.ConfiguredFields(), StringComparer.Ordinal).ToList();
+                environment.Console.MarkupLine($"Would clear upload defaults ({Markup.Escape(string.Join(", ", clearedFields))}) for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
+                if (updated.HasAny)
+                {
+                    RenderDefaultsTable(environment.Console, resolved.Name, updated);
+                }
+                else
+                {
+                    environment.Console.MarkupLine("[grey]All upload defaults would be cleared.[/]");
+                }
+
+                environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
                 return ExitCodes.Success;
             }
 

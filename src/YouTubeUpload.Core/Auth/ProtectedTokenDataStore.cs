@@ -84,6 +84,32 @@ public sealed class ProtectedTokenDataStore(string directory) : IDataStore
         return Task.CompletedTask;
     }
 
+    /// <summary>Counts stored token files without modifying them.</summary>
+    public int CountAll()
+    {
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            return 0;
+        }
+
+        return System.IO.Directory.EnumerateFiles(Directory, FilePrefix + "*" + FileExtension).Count();
+    }
+
+    /// <summary>Counts stored token files that do not correspond to any key in <paramref name="knownKeys"/>.</summary>
+    public int CountOrphans<T>(IEnumerable<string> knownKeys)
+    {
+        if (!System.IO.Directory.Exists(Directory))
+        {
+            return 0;
+        }
+
+        var knownPaths = new HashSet<string>(
+            knownKeys.Select(PathFor<T>),
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        return System.IO.Directory.EnumerateFiles(Directory, FilePrefix + "*" + FileExtension)
+            .Count(file => !knownPaths.Contains(file));
+    }
+
     /// <summary>Deletes every stored token and returns how many there were.</summary>
     public int DeleteAll()
     {

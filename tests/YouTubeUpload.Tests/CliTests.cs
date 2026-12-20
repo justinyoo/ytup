@@ -1512,6 +1512,146 @@ public sealed class CliTests : IDisposable
         Assert.Single(connector.Client.Inserted.Localizations!);
     }
 
+    [Fact]
+    public async Task AuthInit_DryRunPreviewsInstallAndReplacementWithoutMutatingFilesOrTokens()
+    {
+        var download = workspace.WriteText(
+            "downloaded_client.json",
+            """{"installed":{"client_id":"111-first.apps.googleusercontent.com","client_secret":"GOCSPX-one","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token"}}""");
+
+        // Fresh install dry-run leaves ~/.ytup untouched and keeps the downloaded file.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--no-input", "--dry-run"));
+        Assert.Contains("Would install", console.Output);
+        Assert.Contains("Would delete the downloaded file", console.Output);
+        Assert.Contains("Dry run:", console.Output);
+        Assert.False(File.Exists(workspace.Paths.DefaultClientSecretPath));
+        Assert.True(File.Exists(download));
+
+        // Install for real, sign in, then dry-run replacing with a different client ID without --force.
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--keep", "--no-input"));
+        await StoreSignInAsync("default");
+        new ProfileStore(workspace.Paths).SetActiveProfile("default");
+
+        var replacement = workspace.WriteText(
+            "replacement_client.json",
+            """{"installed":{"client_id":"222-second.apps.googleusercontent.com","client_secret":"GOCSPX-two","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token"}}""");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", replacement, "--no-input", "--dry-run"));
+        Assert.Contains("Would replace", console.Output);
+        Assert.Contains("Would delete the local sign-in", console.Output);
+        Assert.Contains("--force", console.Output);
+        Assert.Equal("111-first.apps.googleusercontent.com", ClientSecretsLoader.Load(workspace.Paths.DefaultClientSecretPath).ClientId);
+        Assert.True(new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.True(File.Exists(replacement));
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task AuthInit_DryRunWithoutFilePreviewsPermissionFixesWithoutChmod()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows protects the file with the user profile's ACL.");
+        workspace.CreateClientSecret();
+        File.SetUnixFileMode(workspace.Paths.Root, SharedFolder);
+        File.SetUnixFileMode(workspace.ClientSecretPath, SharedFile);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", "--dry-run"));
+        Assert.Contains("Would remove other users' access", console.Output);
+        Assert.Contains("Dry run:", console.Output);
+        Assert.Equal(SharedFolder, File.GetUnixFileMode(workspace.Paths.Root));
+        Assert.Equal(SharedFile, File.GetUnixFileMode(workspace.ClientSecretPath));
+    }
+
+    [Fact]
+    public async Task AuthLogout_DryRunPreviewsWithoutDeletingTokens()
+    {
+        workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetActiveProfile("default");
+        profileStore.EnsureRegistered("work");
+        await StoreSignInAsync("default");
+        await StoreSignInAsync("work");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--profile", "work", "--dry-run"));
+        Assert.Contains("Would sign out of profile 'work' and revoke access at Google.", console.Output);
+        Assert.Contains("Dry run:", console.Output);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--all", "--no-revoke", "--dry-run"));
+        Assert.Contains("Would sign out of 2 profiles (default, work).", console.Output);
+
+        var tokenStore = new ProtectedTokenDataStore(workspace.Paths.TokensDirectory);
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("default"));
+        Assert.True(tokenStore.HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("work"));
+    }
+
+    [Fact]
+    public async Task AuthRemove_DryRunPreviewsDeletionAndActiveSwitchWithoutForceOrMutation()
+    {
+        workspace.CreateClientSecret();
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.EnsureRegistered("default");
+        profileStore.SetActiveProfile("work");
+        profileStore.SetDefaults("work", new ProfileUploadDefaults { Privacy = PrivacyStatus.Unlisted });
+        await StoreSignInAsync("work");
+
+        var video = workspace.CreateVideo();
+        var guard = new InputFileGuard(workspace.Paths, workspace.Paths.DefaultClientSecretPath);
+        var snapshot = guard.Inspect(video, InputFileKind.Video);
+        var stateStore = new ProtectedUploadStateStore(workspace.Paths, "work");
+        stateStore.Save(UploadState.KeyFor(snapshot, "work"), new UploadState
+        {
+            VideoPath = snapshot.FinalPath,
+            VideoFingerprint = snapshot.Fingerprint,
+            VideoId = "vid12345678",
+        });
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "remove", "--profile", "work", "--no-input", "--dry-run"));
+        Assert.Contains("Would remove profile 'work' and revoke access at Google.", console.Output);
+        Assert.Contains("local sign-in token", console.Output);
+        Assert.Contains("upload defaults", console.Output);
+        Assert.Contains("1 saved upload progress file", console.Output);
+        Assert.Contains("Active profile would switch to 'default'.", console.Output);
+        Assert.Contains("Dry run:", console.Output);
+
+        // Nothing on disk changed.
+        Assert.True(profileStore.Exists("work"));
+        Assert.Equal("work", profileStore.GetActiveProfile());
+        Assert.True(new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).HasKey<Google.Apis.Auth.OAuth2.Responses.TokenResponse>("work"));
+    }
+
+    [Fact]
+    public async Task Defaults_DryRunValidatesAndPreviewsWithoutSaving()
+    {
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetActiveProfile("default");
+
+        // Invalid input still fails with exit code 2 even in dry-run.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("defaults", "set", "--category", "not-a-category", "--dry-run"));
+
+        // Valid defaults set --dry-run renders table but does not persist.
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--privacy", "unlisted", "--language", "ko", "--dry-run"));
+        Assert.Contains("Would save upload defaults for profile 'default'.", console.Output);
+        Assert.Contains("Dry run:", console.Output);
+        Assert.Null(profileStore.LoadProfile("default")?.Defaults);
+
+        // Persist defaults, then verify defaults clear --dry-run leaves them intact.
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--privacy", "unlisted", "--language", "ko"));
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "clear", "--privacy", "--dry-run"));
+        Assert.Contains("Would clear upload defaults (privacy) for profile 'default'.", console.Output);
+        Assert.Equal(PrivacyStatus.Unlisted, profileStore.LoadProfile("default")?.Defaults?.Privacy);
+        Assert.Equal("ko", profileStore.LoadProfile("default")?.Defaults?.Language);
+    }
+
+    [Theory]
+    [InlineData("auth", "status", "--dry-run")]
+    [InlineData("auth", "list", "--dry-run")]
+    [InlineData("defaults", "show", "--dry-run")]
+    [InlineData("schema", "--dry-run")]
+    public async Task ReadOnlyCommands_RejectDryRun(params string[] args)
+    {
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync(args));
+        Assert.Contains("--dry-run", error.ToString());
+    }
+
     private Task StoreSignInAsync(string profile = ProfileName.Default, string scope = YouTubeScopes.Upload, string? idToken = null) =>
         new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(ProfileName.Normalize(profile), new Google.Apis.Auth.OAuth2.Responses.TokenResponse
         {

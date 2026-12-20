@@ -7,6 +7,13 @@ namespace YouTubeUpload.Core.Profiles;
 
 public sealed record ProfileDeleteResult(bool WasActive, string? NewActiveProfile);
 
+public sealed record ProfileDeletePreview(
+    bool WasActive,
+    string? NewActiveProfile,
+    bool HasDefaults,
+    bool HasProfileClientSecret,
+    int SavedProgressCount);
+
 /// <summary>
 /// Reads and writes <c>config.json</c> and per-profile <c>profile.json</c> under <see cref="AppPaths.Root"/>.
 /// Reads never create files or directories; writes are atomic and owner-only on Unix.
@@ -308,6 +315,37 @@ public sealed class ProfileStore(AppPaths paths)
         var existing = LoadProfile(key) ?? new ProfileRecord { Name = key == ProfileName.Default ? null : validated };
         var cleaned = defaults is { HasAny: true } ? defaults : null;
         SaveProfile(validated, existing with { Defaults = cleaned });
+    }
+
+    /// <summary>
+    /// Previews what <see cref="DeleteProfile"/> would remove and which profile would become active next, without modifying disk.
+    /// </summary>
+    public ProfileDeletePreview PreviewDeleteProfile(string profile)
+    {
+        var key = ProfileName.Normalize(profile);
+        var wasActive = GetActiveProfile() is { } active && ProfileName.Equals(active, key);
+        string? nextActive = null;
+        if (wasActive)
+        {
+            nextActive = ListProfiles().FirstOrDefault(candidate => !ProfileName.Equals(candidate, key));
+        }
+
+        var hasDefaults = false;
+        try
+        {
+            hasDefaults = LoadProfile(key)?.Defaults is { HasAny: true };
+        }
+        catch (ProfileException)
+        {
+        }
+
+        var hasProfileClientSecret = File.Exists(Paths.ProfileClientSecretPath(key));
+        var stateDir = Paths.StateDirectoryFor(key);
+        var savedProgressCount = Directory.Exists(stateDir)
+            ? Directory.EnumerateFiles(stateDir, "*.state").Count()
+            : 0;
+
+        return new ProfileDeletePreview(wasActive, nextActive, hasDefaults, hasProfileClientSecret, savedProgressCount);
     }
 
     /// <summary>
