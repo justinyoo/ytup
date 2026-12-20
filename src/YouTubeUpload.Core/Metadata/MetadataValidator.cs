@@ -61,43 +61,7 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         }
 
         // Description
-        var description = metadata.Description;
-        if (metadata.Description is not null && metadata.DescriptionFile is not null)
-        {
-            issues.Add(ValidationIssue.Error("description", "Set either description or descriptionFile, not both."));
-        }
-        else if (metadata.DescriptionFile is not null)
-        {
-            description = ReadDescriptionFile(metadata.DescriptionFile, issues);
-        }
-
-        if (description is not null)
-        {
-            description = NormalizeText(description);
-            var characters = description.EnumerateRunes().Count();
-            var bytes = Encoding.UTF8.GetByteCount(description);
-            if (characters > MetadataLimits.DescriptionMaxCharacters)
-            {
-                issues.Add(ValidationIssue.Error("description", string.Create(CultureInfo.InvariantCulture, $"The description is {characters:N0} characters; the limit is {MetadataLimits.DescriptionMaxCharacters:N0}.")));
-            }
-            else if (bytes > MetadataLimits.DescriptionMaxUtf8Bytes)
-            {
-                issues.Add(ValidationIssue.Warning("description", string.Create(CultureInfo.InvariantCulture,
-                    $"The description is {bytes:N0} bytes in UTF-8. YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, " +
-                    $"but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes; if YouTube rejects the description, " +
-                    $"shorten it to {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes (most Korean, Chinese, and Japanese characters take 3).")));
-            }
-
-            if (ContainsAngleBrackets(description))
-            {
-                issues.Add(ValidationIssue.Error("description", "The description can't contain < or >."));
-            }
-
-            if (description.Length == 0)
-            {
-                description = null;
-            }
-        }
+        var description = ValidateDescription(metadata.Description, metadata.DescriptionFile, "description", "descriptionFile", required: false, issues);
 
         // Tags
         var tags = new List<string>();
@@ -141,6 +105,92 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         if (!string.IsNullOrEmpty(language) && !LanguagePattern().IsMatch(language))
         {
             issues.Add(ValidationIssue.Error("language", $"'{language}' isn't a language code such as ko or en-US."));
+        }
+
+        // Localizations
+        var localizations = new List<LocalizedMetadata>();
+        if (metadata.Localizations is { Count: > 0 })
+        {
+            if (string.IsNullOrEmpty(language))
+            {
+                issues.Add(mode == ValidationMode.Upload
+                    ? ValidationIssue.Error("language", "No language is set. YouTube requires language (snippet.defaultLanguage) when localizations are set.")
+                    : ValidationIssue.Warning("language", $"No language is set. YouTube requires language when localizations are set. Provide it with --language or '{AppInfo.Name} defaults set --language'."));
+            }
+
+            var seenLanguages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (rawLang, entry) in metadata.Localizations)
+            {
+                var lang = rawLang.Trim();
+                var field = string.IsNullOrEmpty(lang) ? "localizations" : $"localizations.{lang}";
+                var valid = true;
+
+                if (!LanguagePattern().IsMatch(lang))
+                {
+                    issues.Add(ValidationIssue.Error(field, $"'{lang}' isn't a language code such as ko or en-US."));
+                    valid = false;
+                }
+                else
+                {
+                    if (!seenLanguages.Add(lang))
+                    {
+                        issues.Add(ValidationIssue.Error(field, $"There is more than one '{lang}' localization."));
+                        valid = false;
+                    }
+
+                    if (!string.IsNullOrEmpty(language) && string.Equals(lang, language, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add(ValidationIssue.Error(field, $"The localization language '{lang}' matches the default language '{language}'. Put the default language's text in the top-level title and description."));
+                        valid = false;
+                    }
+                }
+
+                if (entry is null)
+                {
+                    issues.Add(ValidationIssue.Error(field, "The localization entry can't be null."));
+                    continue;
+                }
+
+                var locTitle = entry.Title?.Trim();
+                if (string.IsNullOrEmpty(locTitle))
+                {
+                    issues.Add(ValidationIssue.Error($"{field}.title", "No title is set."));
+                    valid = false;
+                }
+                else
+                {
+                    var length = locTitle.EnumerateRunes().Count();
+                    if (length > MetadataLimits.TitleMaxCharacters)
+                    {
+                        issues.Add(ValidationIssue.Error($"{field}.title", $"The title is {length} characters; the limit is {MetadataLimits.TitleMaxCharacters}."));
+                        valid = false;
+                    }
+
+                    if (ContainsAngleBrackets(locTitle))
+                    {
+                        issues.Add(ValidationIssue.Error($"{field}.title", "The title can't contain < or >."));
+                        valid = false;
+                    }
+                }
+
+                var errorCountBefore = issues.Count(issue => issue.Severity == IssueSeverity.Error);
+                var locDescription = ValidateDescription(
+                    entry.Description,
+                    entry.DescriptionFile,
+                    $"{field}.description",
+                    $"{field}.descriptionFile",
+                    required: true,
+                    issues);
+                if (issues.Count(issue => issue.Severity == IssueSeverity.Error) > errorCountBefore)
+                {
+                    valid = false;
+                }
+
+                if (valid && locTitle is not null && locDescription is not null)
+                {
+                    localizations.Add(new LocalizedMetadata(lang, locTitle, locDescription));
+                }
+            }
         }
 
         // Thumbnail
@@ -239,6 +289,7 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
             Tags = tags,
             CategoryId = categoryId,
             Language = string.IsNullOrEmpty(language) ? null : language,
+            Localizations = localizations,
             Thumbnail = thumbnail,
             Captions = captions,
             PlaylistId = playlistId,
@@ -272,6 +323,68 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
 
     /// <summary>Normalizes line endings to LF and trims trailing line breaks.</summary>
     public static string NormalizeText(string text) => text.ReplaceLineEndings("\n").TrimEnd('\n');
+
+    public static bool IsValidLanguageCode(string value) => LanguagePattern().IsMatch(value);
+
+    private string? ValidateDescription(
+        string? inlineDescription,
+        string? descriptionFile,
+        string descriptionField,
+        string descriptionFileField,
+        bool required,
+        List<ValidationIssue> issues)
+    {
+        var description = inlineDescription;
+        var readFailed = false;
+        if (inlineDescription is not null && descriptionFile is not null)
+        {
+            issues.Add(ValidationIssue.Error(descriptionField, "Set either description or descriptionFile, not both."));
+            return null;
+        }
+
+        if (descriptionFile is not null)
+        {
+            description = ReadDescriptionFile(descriptionFile, descriptionFileField, issues, out readFailed);
+        }
+
+        if (description is null)
+        {
+            if (required && !readFailed)
+            {
+                issues.Add(ValidationIssue.Error(descriptionField, "No description is set. Set either description or descriptionFile."));
+            }
+
+            return null;
+        }
+
+        description = NormalizeText(description);
+        var characters = description.EnumerateRunes().Count();
+        var bytes = Encoding.UTF8.GetByteCount(description);
+        if (characters > MetadataLimits.DescriptionMaxCharacters)
+        {
+            issues.Add(ValidationIssue.Error(descriptionField, string.Create(CultureInfo.InvariantCulture, $"The description is {characters:N0} characters; the limit is {MetadataLimits.DescriptionMaxCharacters:N0}.")));
+        }
+        else if (bytes > MetadataLimits.DescriptionMaxUtf8Bytes)
+        {
+            issues.Add(ValidationIssue.Warning(descriptionField, string.Create(CultureInfo.InvariantCulture,
+                $"The description is {bytes:N0} bytes in UTF-8. YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, " +
+                $"but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes; if YouTube rejects the description, " +
+                $"shorten it to {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes (most Korean, Chinese, and Japanese characters take 3).")));
+        }
+
+        if (ContainsAngleBrackets(description))
+        {
+            issues.Add(ValidationIssue.Error(descriptionField, "The description can't contain < or >."));
+        }
+
+        if (required && string.IsNullOrWhiteSpace(description))
+        {
+            issues.Add(ValidationIssue.Error(descriptionField, "The description can't be empty."));
+            return null;
+        }
+
+        return description.Length == 0 ? null : description;
+    }
 
     /// <summary>
     /// Warns about a tag YouTube accepts but silently drops: longer than 100 characters, a single ASCII or Latin-1 character,
@@ -314,8 +427,9 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         }
     }
 
-    private string? ReadDescriptionFile(string path, List<ValidationIssue> issues)
+    private string? ReadDescriptionFile(string path, string field, List<ValidationIssue> issues, out bool failed)
     {
+        failed = false;
         try
         {
             using var file = guard.Open(path, InputFileKind.DescriptionText);
@@ -324,11 +438,13 @@ public sealed partial class MetadataValidator(InputFileGuard guard, TimeProvider
         }
         catch (InputFileRejectedException ex)
         {
-            issues.Add(ValidationIssue.Error("descriptionFile", ex.Message));
+            issues.Add(ValidationIssue.Error(field, ex.Message));
+            failed = true;
         }
         catch (DecoderFallbackException)
         {
-            issues.Add(ValidationIssue.Error("descriptionFile", $"The description file '{path}' isn't valid UTF-8 text."));
+            issues.Add(ValidationIssue.Error(field, $"The description file '{path}' isn't valid UTF-8 text."));
+            failed = true;
         }
 
         return null;

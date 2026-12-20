@@ -23,6 +23,8 @@ public sealed record InputFileSnapshot(string Path, string FinalPath, long Lengt
     public string Fingerprint => $"{FinalPath}|{Length}|{LastWriteTimeUtc.Ticks}";
 }
 
+public sealed record LocalizedMetadata(string Language, string Title, string Description);
+
 public sealed record CaptionTrack(string Language, string? Name, InputFileSnapshot File)
 {
     /// <summary>YouTube allows one track per language and name.</summary>
@@ -43,6 +45,8 @@ public sealed record UploadRequest
     public string? CategoryId { get; init; }
 
     public string? Language { get; init; }
+
+    public IReadOnlyList<LocalizedMetadata> Localizations { get; init; } = [];
 
     public InputFileSnapshot? Thumbnail { get; init; }
 

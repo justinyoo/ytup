@@ -323,6 +323,112 @@ public sealed class ValidationTests : IDisposable
         Assert.Null(request.License);
     }
 
+    [Fact]
+    public void Localizations_RequireLanguageAsErrorOnUploadAndWarningOnValidate()
+    {
+        var metadata = TestData.ValidMetadata(workspace) with
+        {
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "한국어 제목", Description = "한국어 설명" },
+            },
+        };
+
+        var upload = Validate(metadata, ValidationMode.Upload);
+        var file = Validate(metadata, ValidationMode.MetadataFile);
+
+        var uploadIssue = Assert.Single(upload.Issues);
+        Assert.Equal(("language", IssueSeverity.Error), (uploadIssue.Field, uploadIssue.Severity));
+        Assert.Null(upload.Request);
+
+        var fileIssue = Assert.Single(file.Issues);
+        Assert.Equal(("language", IssueSeverity.Warning), (fileIssue.Field, fileIssue.Severity));
+        Assert.False(file.HasErrors);
+    }
+
+    [Fact]
+    public void Localizations_RejectBadCodesDuplicatesAndDefaultLanguageConflictButAllowRegionVariants()
+    {
+        var metadata = TestData.ValidMetadata(workspace) with
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["EN"] = new() { Title = "Duplicate default", Description = "Desc" },
+                ["ko"] = new() { Title = "한국어", Description = "설명" },
+                ["KO"] = new() { Title = "중복", Description = "설명" },
+                ["bad_code"] = new() { Title = "Bad", Description = "Desc" },
+                ["en-GB"] = new() { Title = "British title", Description = "British description" },
+            },
+        };
+
+        var result = Validate(metadata);
+
+        Assert.Equal(["localizations.EN", "localizations.KO", "localizations.bad_code"], result.Issues.Select(i => i.Field).Order(StringComparer.Ordinal));
+
+        var regionOnly = Validate(TestData.ValidMetadata(workspace) with
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["en-GB"] = new() { Title = "British title", Description = "British description" },
+            },
+        });
+        Assert.Empty(regionOnly.Issues);
+        var entry = Assert.Single(regionOnly.Request!.Localizations);
+        Assert.Equal(("en-GB", "British title", "British description"), (entry.Language, entry.Title, entry.Description));
+    }
+
+    [Fact]
+    public void Localizations_RequireTitleAndDescriptionAndEnforceLimits()
+    {
+        var descFile = workspace.WriteText("desc-ko.md", "첫째 줄\r\n둘째 줄\r\n\r\n");
+        var emptyFile = workspace.WriteText("empty.md", "   \r\n");
+
+        var valid = Validate(TestData.ValidMetadata(workspace) with
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "한국어 제목", DescriptionFile = descFile },
+            },
+        });
+        Assert.Empty(valid.Issues);
+        Assert.Equal("첫째 줄\n둘째 줄", Assert.Single(valid.Request!.Localizations).Description);
+
+        // Missing description is an error in both Upload and MetadataFile modes.
+        var missingDescription = TestData.ValidMetadata(workspace) with
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "제목만 있음" },
+            },
+        };
+        Assert.Contains(Validate(missingDescription, ValidationMode.Upload).Issues, i => i.Field == "localizations.ko.description" && i.Severity == IssueSeverity.Error);
+        Assert.Contains(Validate(missingDescription, ValidationMode.MetadataFile).Issues, i => i.Field == "localizations.ko.description" && i.Severity == IssueSeverity.Error);
+
+        // Invalid title, empty description file, mutually exclusive fields, angle brackets, and UTF-8 warning.
+        var invalid = Validate(TestData.ValidMetadata(workspace) with
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = new string('가', 101), DescriptionFile = emptyFile },
+                ["ja"] = new() { Title = "a < b", Description = "x", DescriptionFile = descFile },
+                ["fr"] = new() { Title = "Valid", Description = "bad > desc" },
+                ["zh"] = new() { Title = "Valid", Description = new string('한', 1667) },
+            },
+        });
+
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.ko.title" && i.Severity == IssueSeverity.Error);
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.ko.description" && i.Severity == IssueSeverity.Error);
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.ja.title" && i.Severity == IssueSeverity.Error);
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.ja.description" && i.Message.Contains("not both"));
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.fr.description" && i.Message.Contains("< or >"));
+        Assert.Contains(invalid.Issues, i => i.Field == "localizations.zh.description" && i.Severity == IssueSeverity.Warning);
+    }
+
     private ValidationResult Validate(VideoMetadata metadata, ValidationMode mode = ValidationMode.Upload) =>
         new MetadataValidator(workspace.Guard, TestData.Clock()).Validate(metadata, mode);
 }

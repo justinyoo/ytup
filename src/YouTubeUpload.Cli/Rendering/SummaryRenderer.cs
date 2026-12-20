@@ -46,6 +46,11 @@ internal static class SummaryRenderer
             : $"{Escape(string.Join(", ", request.Tags))} [grey]({MetadataValidator.CombinedTagLength(request.Tags)}/{MetadataLimits.TagsMaxCombinedCharacters})[/]");
         table.AddRow("Category", request.CategoryId is null ? "[grey](YouTube default)[/]" : Escape(VideoCategories.Describe(request.CategoryId)));
         table.AddRow("Language", request.Language is null ? NotSet : Escape(request.Language));
+        if (request.Localizations.Count > 0)
+        {
+            table.AddRow("Localizations", string.Join("\n", request.Localizations.Select(DescribeLocalization)));
+        }
+
         table.AddRow("Thumbnail", request.Thumbnail is null
             ? NotSet
             : $"{Escape(request.Thumbnail.DisplayPath)} ({InputFileGuard.FormatBytes(request.Thumbnail.Length)}) [grey]needs a verified channel[/]");
@@ -148,6 +153,13 @@ internal static class SummaryRenderer
         var firstLine = lines[0].Length > 60 ? lines[0][..60] + "…" : lines[0];
         var characters = description.EnumerateRunes().Count();
         return $"{Escape(firstLine)} [grey]({lines.Length} line{(lines.Length == 1 ? string.Empty : "s")}, {characters.ToString("N0", CultureInfo.InvariantCulture)}/{MetadataLimits.DescriptionMaxCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters)[/]";
+    }
+
+    private static string DescribeLocalization(LocalizedMetadata localization)
+    {
+        var lines = localization.Description.Split('\n');
+        var characters = localization.Description.EnumerateRunes().Count();
+        return $"{Escape(localization.Language)}: {Escape(localization.Title)} [grey]({lines.Length} line{(lines.Length == 1 ? string.Empty : "s")}, {characters.ToString("N0", CultureInfo.InvariantCulture)}/{MetadataLimits.DescriptionMaxCharacters.ToString("N0", CultureInfo.InvariantCulture)} characters)[/]";
     }
 
     private static string DescribeFlag(bool? value, string unset) => value switch

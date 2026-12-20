@@ -39,6 +39,11 @@ public sealed record VideoMetadata
     [SchemaConstraint(Pattern = MetadataLimits.LanguagePattern)]
     public string? Language { get; init; }
 
+    [Description("Localized titles and descriptions keyed by BCP-47 language code, for example { \"en\": { \"title\": \"...\", \"description\": \"...\" } }. Requires language to be set.")]
+    [SchemaConstraint(KeyPattern = MetadataLimits.LanguagePattern)]
+    [JsonConverter(typeof(LocalizationsJsonConverter))]
+    public IReadOnlyDictionary<string, LocalizationMetadata>? Localizations { get; init; }
+
     [Description("Path to a custom thumbnail: .jpg, .jpeg, or .png, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel.")]
     public string? Thumbnail { get; init; }
 
@@ -65,6 +70,22 @@ public sealed record VideoMetadata
 
     [Description("When and how to publish. Without it, the video stays private.")]
     public PublishMetadata? Publish { get; init; }
+}
+
+[Description("Localized title and description for one language.")]
+public sealed record LocalizationMetadata
+{
+    [Description("Localized video title: 1 to 100 characters, without < or >.")]
+    [SchemaConstraint(MinLength = 1, MaxLength = MetadataLimits.TitleMaxCharacters, Pattern = MetadataLimits.NoAngleBracketsPattern)]
+    public string? Title { get; init; }
+
+    [Description("Localized video description: 1 to 5,000 characters, without < or >. Required unless descriptionFile is set; don't combine with descriptionFile.")]
+    [SchemaConstraint(MinLength = 1, MaxLength = MetadataLimits.DescriptionMaxCharacters, Pattern = MetadataLimits.NoAngleBracketsPattern)]
+    public string? Description { get; init; }
+
+    [Description("Path to a .txt or .md file that holds the localized description. Required unless description is set; don't combine with description. Relative paths resolve against the folder of this JSON file.")]
+    [SchemaConstraint(MinLength = 1)]
+    public string? DescriptionFile { get; init; }
 }
 
 [Description("A caption track.")]
@@ -146,4 +167,6 @@ public sealed class SchemaConstraintAttribute : Attribute
     public string? Pattern { get; init; }
 
     public string? ItemPattern { get; init; }
+
+    public string? KeyPattern { get; init; }
 }

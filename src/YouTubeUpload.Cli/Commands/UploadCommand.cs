@@ -77,7 +77,7 @@ internal static class UploadCommand
         if (validation.HasErrors)
         {
             IssueRenderer.Render(environment.ErrorConsole, validation.Issues);
-            if (!interactive && validation.Issues.Any(issue => issue.Field is "video" or "title" && issue.Message.StartsWith("No ", StringComparison.Ordinal)))
+            if (!interactive && validation.Issues.Any(issue => issue.Field is "video" or "title" or "language" && issue.Message.StartsWith("No ", StringComparison.Ordinal)))
             {
                 environment.ErrorConsole.MarkupLine("[grey]Prompts are off (--no-input or no interactive terminal), so required values must come from options or --meta.[/]");
             }
@@ -280,6 +280,30 @@ internal static class UploadCommand
             Description = "Language code of the title, description, and audio, such as ko or en-US.",
         };
 
+        public Option<string[]> LocalizedTitles { get; } = new("--localized-title")
+        {
+            Description = "Localized title as lang=title, such as \"ko=한국어 제목\"; repeatable. Merges with --meta by language.",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true,
+            HelpName = "lang=title",
+        };
+
+        public Option<string[]> LocalizedDescriptions { get; } = new("--localized-description")
+        {
+            Description = "Localized description as lang=text; repeatable. Merges with --meta by language. Don't combine with --localized-description-file for the same language.",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true,
+            HelpName = "lang=text",
+        };
+
+        public Option<string[]> LocalizedDescriptionFiles { get; } = new("--localized-description-file")
+        {
+            Description = "Read a localized description from a .txt or .md file as lang=file, such as ko=description-ko.md; repeatable. Merges with --meta by language.",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true,
+            HelpName = "lang=file",
+        };
+
         public Option<string?> Thumbnail { get; } = new("--thumbnail")
         {
             Description = "Custom thumbnail: .jpg, .jpeg, or .png, at most 50 MB (2 MB for the Movies category). Needs a verified channel.",
@@ -357,7 +381,8 @@ internal static class UploadCommand
         {
             foreach (var option in new Option[]
             {
-                Video, Meta, Title, Description, DescriptionFile, Tags, Category, Language, Thumbnail, Captions, Playlist, Privacy, PublishAt,
+                Video, Meta, Title, Description, DescriptionFile, Tags, Category, Language, LocalizedTitles, LocalizedDescriptions, LocalizedDescriptionFiles,
+                Thumbnail, Captions, Playlist, Privacy, PublishAt,
                 MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, Profile, ClientSecret,
             })
             {
@@ -386,6 +411,8 @@ internal static class UploadCommand
                 }
             }
 
+            var localizations = ParseLocalizations(parseResult, environment, issues);
+
             DateTimeOffset? publishAt = null;
             if (parseResult.GetValue(PublishAt) is { } publishAtText)
             {
@@ -413,6 +440,7 @@ internal static class UploadCommand
                 Tags = parseResult.GetResult(Tags) is null ? null : UploadOptionParser.SplitTags(parseResult.GetValue(Tags) ?? []),
                 Category = parseResult.GetValue(Category),
                 Language = parseResult.GetValue(Language),
+                Localizations = localizations,
                 Thumbnail = string.IsNullOrWhiteSpace(thumbnail) ? null : environment.ResolvePath(thumbnail),
                 Captions = captions,
                 Playlist = parseResult.GetValue(Playlist),
@@ -425,6 +453,101 @@ internal static class UploadCommand
             };
 
             return (metadata, issues);
+        }
+
+        private IReadOnlyDictionary<string, LocalizationMetadata>? ParseLocalizations(
+            ParseResult parseResult,
+            CliEnvironment environment,
+            List<ValidationIssue> issues)
+        {
+            var hasTitles = parseResult.GetResult(LocalizedTitles) is not null;
+            var hasDescriptions = parseResult.GetResult(LocalizedDescriptions) is not null;
+            var hasDescriptionFiles = parseResult.GetResult(LocalizedDescriptionFiles) is not null;
+            if (!hasTitles && !hasDescriptions && !hasDescriptionFiles)
+            {
+                return null;
+            }
+
+            var entries = new Dictionary<string, (string Key, LocalizationMetadata Value)>(StringComparer.OrdinalIgnoreCase);
+
+            void UpdateEntry(string lang, Func<LocalizationMetadata, LocalizationMetadata> update)
+            {
+                if (entries.TryGetValue(lang, out var existing))
+                {
+                    entries[lang] = (existing.Key, update(existing.Value));
+                }
+                else
+                {
+                    entries[lang] = (lang, update(new LocalizationMetadata()));
+                }
+            }
+
+            if (hasTitles)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var raw in parseResult.GetValue(LocalizedTitles) ?? [])
+                {
+                    if (!UploadOptionParser.TryParseLocalizedText(raw, "ko=\"한국어 제목\"", out var lang, out var title, out var error))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-title", error));
+                        continue;
+                    }
+
+                    if (!seen.Add(lang))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-title", $"There is more than one '{lang}' entry in --localized-title."));
+                        continue;
+                    }
+
+                    UpdateEntry(lang, existing => existing with { Title = title });
+                }
+            }
+
+            if (hasDescriptions)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var raw in parseResult.GetValue(LocalizedDescriptions) ?? [])
+                {
+                    if (!UploadOptionParser.TryParseLocalizedText(raw, "ko=\"한국어 설명\"", out var lang, out var description, out var error))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-description", error));
+                        continue;
+                    }
+
+                    if (!seen.Add(lang))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-description", $"There is more than one '{lang}' entry in --localized-description."));
+                        continue;
+                    }
+
+                    UpdateEntry(lang, existing => existing with { Description = description });
+                }
+            }
+
+            if (hasDescriptionFiles)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var raw in parseResult.GetValue(LocalizedDescriptionFiles) ?? [])
+                {
+                    if (!UploadOptionParser.TryParseLocalizedFile(raw, environment.CurrentDirectory, out var lang, out var path, out var error))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-description-file", error));
+                        continue;
+                    }
+
+                    if (!seen.Add(lang))
+                    {
+                        issues.Add(ValidationIssue.Error("--localized-description-file", $"There is more than one '{lang}' entry in --localized-description-file."));
+                        continue;
+                    }
+
+                    UpdateEntry(lang, existing => existing with { DescriptionFile = path });
+                }
+            }
+
+            return entries.Count == 0
+                ? null
+                : entries.Values.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal);
         }
 
         private static Option<string?> CreatePrivacyOption()

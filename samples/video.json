@@ -6,6 +6,12 @@
   "tags": ["ytup", "sample", "upload test"],
   "category": "Science & Technology",
   "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "ytup 샘플 동영상",
+      "descriptionFile": "description-ko.md"
+    }
+  },
   "thumbnail": "thumbnail.png",
   "captions": [
     { "lang": "en", "file": "en.srt" },

@@ -18,6 +18,9 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
     private const string UnlistedChoice = "Unlisted: publish now, only people with the link can watch";
     private const string PublicChoice = "Public: publish now";
     private const string ScheduledChoice = "Public at a scheduled time";
+    private const string LocalizedDescriptionEditorChoice = "Write in editor";
+    private const string LocalizedDescriptionFileChoice = "Use a .txt or .md file";
+    private const string LocalizedDescriptionCancelChoice = "Cancel this language";
 
     private IAnsiConsole Console => environment.Console;
 
@@ -33,6 +36,8 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         string? title = null;
         string? description = null;
         IReadOnlyList<string>? tags = null;
+        string? language = null;
+        Dictionary<string, LocalizationMetadata>? localizations = null;
         string? thumbnail = null;
         List<CaptionMetadata>? captions = null;
         PublishMetadata? publish = null;
@@ -50,6 +55,13 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
         if (string.IsNullOrWhiteSpace(current.Title))
         {
             title = await Console.PromptAsync(new TextPrompt<string>("Title:") { Validator = ValidateTitle }, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!guided && current.Localizations is { Count: > 0 }
+            && string.IsNullOrWhiteSpace(current.Language)
+            && string.IsNullOrWhiteSpace(profileDefaults?.Language))
+        {
+            language = await AskDefaultLanguageAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (guided)
@@ -94,6 +106,27 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
                 captions = await AskCaptionsAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            if (current.Localizations is null
+                && await Console.PromptAsync(ConfirmationPrompts.Create("Add localized titles and descriptions?", defaultValue: false), cancellationToken).ConfigureAwait(false))
+            {
+                var effectiveDefaultLanguage = current.Language?.Trim();
+                if (string.IsNullOrEmpty(effectiveDefaultLanguage))
+                {
+                    effectiveDefaultLanguage = profileDefaults?.Language?.Trim();
+                    if (!string.IsNullOrEmpty(effectiveDefaultLanguage))
+                    {
+                        Console.MarkupLine($"[grey]Using default language '{Markup.Escape(effectiveDefaultLanguage)}' from profile defaults.[/]");
+                    }
+                    else
+                    {
+                        language = await AskDefaultLanguageAsync(cancellationToken).ConfigureAwait(false);
+                        effectiveDefaultLanguage = language;
+                    }
+                }
+
+                localizations = await AskLocalizationsAsync(effectiveDefaultLanguage, guard, cancellationToken).ConfigureAwait(false);
+            }
+
             if (current.Publish is null)
             {
                 publish = await AskPublishAsync(profileDefaults?.Privacy, cancellationToken).ConfigureAwait(false);
@@ -106,6 +139,8 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
             Title = title,
             Description = description,
             Tags = tags,
+            Language = language,
+            Localizations = localizations is { Count: > 0 } ? localizations : null,
             Thumbnail = thumbnail,
             Captions = captions is { Count: > 0 } ? captions : null,
             Publish = publish,
@@ -177,6 +212,195 @@ internal sealed class MetadataPrompter(CliEnvironment environment)
             UploadOptionParser.TryParseCaption(answer, environment.CurrentDirectory, out var parsed, out _);
             captions.Add(parsed!);
         }
+    }
+
+    private async Task<string> AskDefaultLanguageAsync(CancellationToken cancellationToken)
+    {
+        var answer = await Console.PromptAsync(
+            new TextPrompt<string>("Default language (BCP-47 code, for example ko or en-US; required for localizations):")
+            {
+                Validator = value =>
+                {
+                    var trimmed = value.Trim();
+                    if (trimmed.Length == 0)
+                    {
+                        return ValidationResult.Error("[red]A default language code is required for localizations.[/]");
+                    }
+
+                    return MetadataValidator.IsValidLanguageCode(trimmed)
+                        ? ValidationResult.Success()
+                        : ValidationResult.Error($"[red]'{Markup.Escape(trimmed)}' isn't a language code such as ko or en-US.[/]");
+                },
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        return answer.Trim();
+    }
+
+    private async Task<Dictionary<string, LocalizationMetadata>> AskLocalizationsAsync(
+        string defaultLanguage,
+        InputFileGuard? guard,
+        CancellationToken cancellationToken)
+    {
+        var localizations = new Dictionary<string, LocalizationMetadata>(StringComparer.Ordinal);
+        while (true)
+        {
+            var rawLang = await Console.PromptAsync(
+                new TextPrompt<string>("Localized language code, for example ko or ja (empty to finish):")
+                {
+                    AllowEmpty = true,
+                    Validator = value =>
+                    {
+                        var lang = value.Trim();
+                        if (lang.Length == 0)
+                        {
+                            return ValidationResult.Success();
+                        }
+
+                        if (!MetadataValidator.IsValidLanguageCode(lang))
+                        {
+                            return ValidationResult.Error($"[red]'{Markup.Escape(lang)}' isn't a language code such as ko or en-US.[/]");
+                        }
+
+                        if (string.Equals(lang, defaultLanguage, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return ValidationResult.Error($"[red]'{Markup.Escape(lang)}' is already the default language. Enter a different language code.[/]");
+                        }
+
+                        if (localizations.Keys.Any(existing => string.Equals(existing, lang, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            return ValidationResult.Error($"[red]You already added a '{Markup.Escape(lang)}' localization.[/]");
+                        }
+
+                        return ValidationResult.Success();
+                    },
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            var lang = rawLang.Trim();
+            if (lang.Length == 0)
+            {
+                return localizations;
+            }
+
+            var locTitle = await Console.PromptAsync(
+                new TextPrompt<string>($"Title ({Markup.Escape(lang)}):") { Validator = ValidateTitle },
+                cancellationToken).ConfigureAwait(false);
+
+            var (locDescription, locDescriptionFile, cancelled) = await AskLocalizedDescriptionAsync(lang, guard, cancellationToken).ConfigureAwait(false);
+            if (cancelled)
+            {
+                Console.MarkupLine($"[grey]Skipped '{Markup.Escape(lang)}'.[/]");
+                continue;
+            }
+
+            localizations[lang] = new LocalizationMetadata
+            {
+                Title = locTitle.Trim(),
+                Description = locDescription,
+                DescriptionFile = locDescriptionFile,
+            };
+        }
+    }
+
+    private async Task<(string? Description, string? DescriptionFile, bool Cancelled)> AskLocalizedDescriptionAsync(
+        string lang,
+        InputFileGuard? guard,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var choice = await Console.PromptAsync(
+                new SelectionPrompt<string>()
+                    .Title($"Description ({Markup.Escape(lang)}, required):")
+                    .AddChoices(LocalizedDescriptionEditorChoice, LocalizedDescriptionFileChoice, LocalizedDescriptionCancelChoice),
+                cancellationToken).ConfigureAwait(false);
+
+            if (choice == LocalizedDescriptionCancelChoice)
+            {
+                return (null, null, true);
+            }
+
+            if (choice == LocalizedDescriptionEditorChoice)
+            {
+                var edited = await environment.DescriptionEditor.EditAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+                if (edited is null)
+                {
+                    Console.MarkupLine("[yellow]The editor didn't finish; a localized description is required.[/]");
+                    continue;
+                }
+
+                if (TryValidateLocalizedDescriptionText(edited, out var normalized, out var error))
+                {
+                    return (normalized, null, false);
+                }
+
+                Console.MarkupLine($"[red]{Markup.Escape(error)}[/]");
+                continue;
+            }
+
+            var path = await AskPathAsync($"Description file ({Markup.Escape(lang)}, .txt or .md):", InputFileRules.DescriptionExtensions, optional: false, cancellationToken).ConfigureAwait(false);
+            if (path is null)
+            {
+                continue;
+            }
+
+            if (guard is not null)
+            {
+                try
+                {
+                    using var file = guard.Open(path, InputFileKind.DescriptionText);
+                    using var reader = new StreamReader(
+                        file.Stream,
+                        new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
+                        detectEncodingFromByteOrderMarks: true);
+                    var content = reader.ReadToEnd();
+                    if (!TryValidateLocalizedDescriptionText(content, out _, out var error))
+                    {
+                        Console.MarkupLine($"[red]{Markup.Escape(error)}[/]");
+                        continue;
+                    }
+                }
+                catch (InputFileRejectedException ex)
+                {
+                    Console.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]");
+                    continue;
+                }
+                catch (DecoderFallbackException)
+                {
+                    Console.MarkupLine($"[red]The description file '{Markup.Escape(path)}' isn't valid UTF-8 text.[/]");
+                    continue;
+                }
+            }
+
+            return (null, path, false);
+        }
+    }
+
+    private static bool TryValidateLocalizedDescriptionText(string text, out string normalized, out string error)
+    {
+        normalized = MetadataValidator.NormalizeText(text);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            error = "The description can't be empty.";
+            return false;
+        }
+
+        var characters = normalized.EnumerateRunes().Count();
+        if (characters > MetadataLimits.DescriptionMaxCharacters)
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"The description is {characters:N0} characters; the limit is {MetadataLimits.DescriptionMaxCharacters:N0}.");
+            return false;
+        }
+
+        if (normalized.AsSpan().IndexOfAny('<', '>') >= 0)
+        {
+            error = "The description can't contain < or >.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
     }
 
     private async Task<PublishMetadata> AskPublishAsync(PrivacyStatus? defaultPrivacy, CancellationToken cancellationToken)

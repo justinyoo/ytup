@@ -70,6 +70,57 @@
       ],
       "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
     },
+    "localizations": {
+      "description": "Localized titles and descriptions keyed by BCP-47 language code, for example { \"en\": { \"title\": \"...\", \"description\": \"...\" } }. Requires language to be set.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "description": "Localized title and description for one language.",
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "Localized video title: 1 to 100 characters, without < or >.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^<>]*$"
+          },
+          "description": {
+            "description": "Localized video description: 1 to 5,000 characters, without < or >. Required unless descriptionFile is set; don't combine with descriptionFile.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "pattern": "^[^<>]*$"
+          },
+          "descriptionFile": {
+            "description": "Path to a .txt or .md file that holds the localized description. Required unless description is set; don't combine with description. Relative paths resolve against the folder of this JSON file.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "description"
+            ]
+          },
+          {
+            "required": [
+              "descriptionFile"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
     "thumbnail": {
       "description": "Path to a custom thumbnail: .jpg, .jpeg, or .png, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel.",
       "type": [

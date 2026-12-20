@@ -55,21 +55,9 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
         IProgress<long> progress,
         CancellationToken cancellationToken)
     {
-        var video = new Video
-        {
-            Snippet = new VideoSnippet
-            {
-                Title = request.Title,
-                Description = request.Description,
-                Tags = request.Tags.Count > 0 ? [.. request.Tags] : null,
-                CategoryId = request.CategoryId,
-                DefaultLanguage = request.DefaultLanguage,
-                DefaultAudioLanguage = request.DefaultAudioLanguage,
-            },
-            Status = ToApiStatus(request.Status),
-        };
+        var (video, part) = BuildInsertPayload(request);
 
-        var upload = service.Videos.Insert(video, "snippet,status", content, "video/*");
+        var upload = service.Videos.Insert(video, part, content, "video/*");
         upload.ChunkSize = ChunkSize;
 
         Video? uploaded = null;
@@ -169,6 +157,32 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
         await ExecuteAsync(() => service.Videos.Update(video, "status").ExecuteAsync(cancellationToken), "videos.update").ConfigureAwait(false);
     }
 
+    internal static (Video Video, string Part) BuildInsertPayload(VideoInsertRequest request)
+    {
+        var hasLocalizations = request.Localizations is { Count: > 0 };
+        var video = new Video
+        {
+            Snippet = new VideoSnippet
+            {
+                Title = request.Title,
+                Description = request.Description,
+                Tags = request.Tags.Count > 0 ? [.. request.Tags] : null,
+                CategoryId = request.CategoryId,
+                DefaultLanguage = request.DefaultLanguage,
+                DefaultAudioLanguage = request.DefaultAudioLanguage,
+            },
+            Status = ToApiStatus(request.Status),
+            Localizations = hasLocalizations
+                ? request.Localizations!.ToDictionary(
+                    entry => entry.Language,
+                    entry => new VideoLocalization { Title = entry.Title, Description = entry.Description },
+                    StringComparer.Ordinal)
+                : null,
+        };
+
+        return (video, hasLocalizations ? "snippet,status,localizations" : "snippet,status");
+    }
+
     /// <summary>Only set fields are serialized; the client library omits nulls, so unset booleans are never sent as false.</summary>
     internal static VideoStatus ToApiStatus(VideoStatusSettings settings) => new()
     {
@@ -223,6 +237,10 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             ("invalidDescription", _) => string.Create(CultureInfo.InvariantCulture,
                 $" YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes. " +
                 $"If the description has many non-ASCII characters, shorten it to {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes in UTF-8."),
+            ("defaultLanguageNotSet" or "defaultLanguageNotSetError", _) =>
+                " Set language (--language or \"language\" in JSON) when using localizations.",
+            ("localizationValidationError", _) =>
+                " Check each localization's language code, title, and description.",
             ("videoNotFound", _) => " The video may have been deleted. Run the command again with --restart to upload it again.",
             _ => string.Empty,
         };

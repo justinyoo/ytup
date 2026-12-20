@@ -21,6 +21,7 @@ public static class MetadataMerger
             Tags = higher.Tags ?? lower.Tags,
             Category = higher.Category ?? lower.Category,
             Language = higher.Language ?? lower.Language,
+            Localizations = MergeLocalizations(higher.Localizations, lower.Localizations),
             Thumbnail = higher.Thumbnail ?? lower.Thumbnail,
             Captions = MergeCaptions(higher.Captions, lower.Captions),
             Playlist = higher.Playlist ?? lower.Playlist,
@@ -44,6 +45,7 @@ public static class MetadataMerger
         || metadata.Tags is not null
         || metadata.Category is not null
         || metadata.Language is not null
+        || metadata.Localizations is { Count: > 0 }
         || metadata.Thumbnail is not null
         || metadata.Captions is not null
         || metadata.Playlist is not null
@@ -66,5 +68,65 @@ public static class MetadataMerger
 
         var overridden = higher.Select(caption => caption.Lang).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return [.. lower.Where(caption => !overridden.Contains(caption.Lang)), .. higher];
+    }
+
+    /// <summary>Merges localizations by language (case-insensitively), merging title and description field by field within each language.</summary>
+    private static IReadOnlyDictionary<string, LocalizationMetadata>? MergeLocalizations(
+        IReadOnlyDictionary<string, LocalizationMetadata>? higher,
+        IReadOnlyDictionary<string, LocalizationMetadata>? lower)
+    {
+        if (higher is null || higher.Count == 0)
+        {
+            return lower;
+        }
+
+        if (lower is null || lower.Count == 0)
+        {
+            return higher;
+        }
+
+        var higherByLanguage = new Dictionary<string, (string Key, LocalizationMetadata Value)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in higher)
+        {
+            higherByLanguage[key.Trim()] = (key, value);
+        }
+
+        var merged = new Dictionary<string, LocalizationMetadata>(StringComparer.Ordinal);
+        var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (lowerKey, lowerValue) in lower)
+        {
+            var normalized = lowerKey.Trim();
+            if (higherByLanguage.TryGetValue(normalized, out var match))
+            {
+                consumed.Add(normalized);
+                merged[match.Key] = MergeLocalization(match.Value, lowerValue);
+            }
+            else
+            {
+                merged[lowerKey] = lowerValue;
+            }
+        }
+
+        foreach (var (higherKey, higherValue) in higher)
+        {
+            if (!consumed.Contains(higherKey.Trim()))
+            {
+                merged[higherKey] = higherValue;
+            }
+        }
+
+        return merged;
+    }
+
+    private static LocalizationMetadata MergeLocalization(LocalizationMetadata higher, LocalizationMetadata lower)
+    {
+        var higherSetsDescription = higher.Description is not null || higher.DescriptionFile is not null;
+        return new LocalizationMetadata
+        {
+            Title = higher.Title ?? lower.Title,
+            Description = higherSetsDescription ? higher.Description : lower.Description,
+            DescriptionFile = higherSetsDescription ? higher.DescriptionFile : lower.DescriptionFile,
+        };
     }
 }

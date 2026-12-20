@@ -18,7 +18,7 @@ Goals for the MVP:
 - Validate everything YouTube would reject before spending upload quota.
 - Avoid the security problems found in comparable tools (see [Security design](#security-design)).
 
-Out of scope for the MVP: an `update` command for existing videos, localizations (per-language titles and descriptions), and an MCP server.
+Out of scope for the MVP: an `update` command for existing videos and an MCP server.
 
 ## Commands
 
@@ -83,23 +83,23 @@ Example:
 }
 ```
 
-Other fields: `video`, `description`, `descriptionFile`, `category`, `language`, `playlist`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable`, `license`, and `captions[].name`.
+Other fields: `video`, `description`, `descriptionFile`, `category`, `language`, `localizations` (a map from BCP-47 language codes to `{ title, description | descriptionFile }`), `playlist`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable`, `license`, and `captions[].name`.
 
-- Relative paths in a JSON file resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
-- Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. `$schema`, comments, and trailing commas are allowed.
+- Relative paths in a JSON file (`video`, `descriptionFile`, `localizations.<lang>.descriptionFile`, `thumbnail`, and `captions[].file`) resolve against the folder that contains the JSON file. Relative paths on the command line and in prompts resolve against the current directory.
+- Unknown properties are errors, so a typo such as `titel` is caught instead of silently ignored. Duplicate `localizations` language keys (exact matches or keys that differ only in case) are rejected during parsing instead of silently overwriting earlier entries, and `null` localization entries are rejected too. `$schema`, comments, and trailing commas are allowed.
 - The model is a C# record (`VideoMetadata`) deserialized with System.Text.Json source generation. The JSON Schema is generated from the same model with `System.Text.Json.Schema.JsonSchemaExporter`, then annotated with descriptions and YouTube limits. `schema` prints it, and the generated file is committed as [`schemas/ytup.schema.json`](../schemas/ytup.schema.json). A test fails if the committed file drifts from the model.
-- [`samples/video.json`](../samples/video.json) is a complete example with a 10-second test video, a description file, a 1280×720 thumbnail, and English and Korean captions. It leaves out a schedule (a fixed date would expire). The video is ffmpeg's `testsrc2` pattern with a 440 Hz tone: `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 10 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart video.mp4`.
+- [`samples/video.json`](../samples/video.json) is a complete example with a 10-second test video, English and Korean description files (`description.md`, `description-ko.md`), a Korean localization, a 1280×720 thumbnail, and English and Korean captions. It leaves out a schedule (a fixed date would expire). The video is ffmpeg's `testsrc2` pattern with a 440 Hz tone: `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 10 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart video.mp4`.
 
 ## Value precedence and prompts
 
-Values are merged field by field: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON or profile-default `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others. The publish decision is taken as a whole from one source, so `--privacy` or `--publish-at` replaces the JSON or profile-default `publish` setting instead of mixing, for example, `--privacy private` with a JSON schedule.
+Values are merged field by field: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults**. `description` and `descriptionFile` count as one field, so `--description` overrides a JSON or profile-default `descriptionFile`. `localizations` merges by language (case-insensitively) and, within the same language, merges `title` and `description`/`descriptionFile` field by field, so `--localized-title` can override a JSON entry's title while keeping its `descriptionFile`. `--caption` entries replace JSON entries with the same language and keep the others. The publish decision is taken as a whole from one source, so `--privacy` or `--publish-at` replaces the JSON or profile-default `publish` setting instead of mixing, for example, `--privacy private` with a JSON schedule.
 
 Per-profile upload defaults live in `~/.ytup/profiles/<name>/profile.json` and are managed with `ytup defaults` (or `ytup defaults show`), `ytup defaults set`, and `ytup defaults clear`. They cover reusable channel-level fields (`description`, `descriptionFile`, `tags`, `category`, `language`, `playlist`, `privacy`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable`, `license`), validated before saving, and leave `VideoMetadata` / `schemas/ytup.schema.json` unchanged.
 
 The tool prompts only when standard input and output are an interactive terminal and `--no-input` isn't set.
 
-- **Guided mode**: if you pass no metadata (no `--meta` and no metadata options other than `--video`), the tool walks you through the file (unless `--video` gave it), title, description (opens your editor), tags, thumbnail, captions, and privacy or schedule. Optional prompts accept an empty answer. When the profile has upload defaults, declining the editor keeps the default description, opening the editor pre-fills it with the default description or description file as an editable template, leaving tags empty keeps the default tags, and the default privacy appears first in the visibility picker.
-- Otherwise it prompts only for required values that are still missing (the video file and the title).
+- **Guided mode**: if you pass no metadata (no `--meta` and no metadata options other than `--video`), the tool walks you through the file (unless `--video` gave it), title, description (opens your editor), tags, thumbnail, captions, optional localized titles and descriptions, and privacy or schedule. Optional prompts accept an empty answer. If you opt in to localizations, the tool asks for the default `language` (unless profile defaults already set it), then prompts for each language's code, title, and required description (written in your editor or read from a `.txt` or `.md` file). When the profile has upload defaults, declining the editor keeps the default description, opening the editor pre-fills it with the default description or description file as an editable template, leaving tags empty keeps the default tags, and the default privacy appears first in the visibility picker.
+- Otherwise it prompts only for required values that are still missing: the video file, the title, and `language` when `localizations` is set (and no profile default supplies it).
 - Without prompts, a missing required value is an error (exit code 2).
 
 The description editor is `$VISUAL`, then `$EDITOR`, then Notepad on Windows (`nano`, then `vi`, elsewhere). The temporary file lives in the user's temp folder and is deleted afterwards. Editors start by absolute path from the temp folder: Notepad and `cmd.exe` (which runs a `$VISUAL` or `$EDITOR` command line) come from the system folder, `cmd.exe` runs with `NoDefaultCurrentDirectoryInExePath` so it doesn't look in the current folder, and `nano` or `vi` are found only in absolute `PATH` entries, so a planted `cmd.exe` or `notepad.exe` in a project folder never runs. If the editor returns within 2 seconds (it handed the file to an already open window, such as tabbed Notepad or VS Code without `--wait`), the tool waits for you to press Enter.
@@ -119,7 +119,8 @@ Built-in defaults: privacy `private`. Every other optional field is left unset u
 | `thumbnail` | `.jpg`, `.jpeg`, or `.png` that also has a JPEG or PNG signature, at most 50 MB, or 2 MB when the category is Movies (`30`). |
 | `captions` | Valid language code, caption extension allowlist (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), at most 100 MB, no duplicate language and name pair. |
 | `category` | Numeric ID or a well-known category name. |
-| `language` | BCP-47 shaped code, such as `ko` or `en-US`. |
+| `language` | BCP-47 shaped code, such as `ko` or `en-US`. Required when `localizations` is non-empty (error on `upload`, warning on `validate` because `--language` or profile defaults can supply it). |
+| `localizations` | Map of unique BCP-47 language codes, each different from `language` (compared case-insensitively). Each entry requires `title` (1 to 100 characters, no `<` or `>`) and either `description` or `descriptionFile` (not both; 1 to 5,000 characters, not whitespace-only, no `<` or `>`, warning above 5,000 UTF-8 bytes). |
 | `playlist` | Playlist ID shape, or a URL with a `list` parameter. |
 | `publish.at` | In the future. Scheduling always ends in a public video, so `publish.privacy` must be `public` or unset when `publish.at` is set. |
 
@@ -145,7 +146,7 @@ flowchart LR
 
 1. **Validate** the merged metadata.
 2. **Plan**: list the remaining steps, the OAuth scopes they need, and the quota they cost. Show the summary table and ask for confirmation (`--yes` skips it; without prompts and without `--yes` the tool refuses to upload).
-3. **Upload** with `videos.insert` as a resumable upload in 8 MB chunks, always with `privacyStatus: private`, with a progress bar (plain progress lines when output isn't a terminal). Each chunk request may take up to 10 minutes, for slow connections.
+3. **Upload** with `videos.insert` as a resumable upload in 8 MB chunks, always with `privacyStatus: private`, with a progress bar (plain progress lines when output isn't a terminal). The request sends `part=snippet,status` by default, or `part=snippet,status,localizations` when `localizations` is non-empty, with no extra API call. Each chunk request may take up to 10 minutes, for slow connections.
 4. **Thumbnail** with `thumbnails.set`.
 5. **Captions** with `captions.insert`, one per track.
 6. **Playlist** with `playlistItems.insert`.
@@ -165,7 +166,7 @@ Progress is saved after every step in a state file under the per-user app folder
 - If the upload session URI is saved but the upload didn't finish, the next run resumes that session. If the session has expired, it starts a new upload.
 - Completed steps are skipped. The thumbnail step reruns if the thumbnail file changed; caption tracks are tracked by language and name; the publish step reruns if the requested privacy or schedule changed.
 - When everything is done, the tool reports the existing video instead of uploading a duplicate. `--restart` ignores the saved progress and uploads the file as a new video; the saved progress is discarded only right before the upload starts, so `--restart --dry-run` or a declined confirmation keeps it. The earlier video stays on YouTube.
-- Title, description, and tags are applied only by the upload step. Changing them after the video exists has no effect until an `update` command exists.
+- Title, description, tags, and localizations are applied only by the upload step. Changing them after the video exists has no effect until an `update` command exists.
 
 ## Security design
 

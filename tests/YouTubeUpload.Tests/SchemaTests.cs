@@ -27,5 +27,14 @@ public sealed class SchemaTests
         Assert.Equal(["lang", "file"], properties["captions"]!["items"]!["required"]!.AsArray().Select(node => node!.GetValue<string>()));
         Assert.Contains("public", properties["publish"]!["properties"]!["privacy"]!["enum"]!.AsArray().Select(node => node?.GetValue<string>()));
         Assert.True(properties.ContainsKey("$schema"));
+
+        var localizations = properties["localizations"]!.AsObject();
+        Assert.Equal(MetadataLimits.LanguagePattern, localizations["propertyNames"]!["pattern"]!.GetValue<string>());
+        var localizationEntry = localizations["additionalProperties"]!.AsObject();
+        Assert.False(localizationEntry["additionalProperties"]!.GetValue<bool>());
+        Assert.Equal(["title"], localizationEntry["required"]!.AsArray().Select(node => node!.GetValue<string>()));
+        Assert.Equal(
+            ["description", "descriptionFile"],
+            localizationEntry["oneOf"]!.AsArray().Select(branch => branch!["required"]![0]!.GetValue<string>()));
     }
 }
