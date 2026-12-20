@@ -9,7 +9,7 @@ export const NUGET_PACKAGE_ID = "ytup";
 export const MAIN_PACKAGE_NAME = "@ytup/cli";
 export const ORG_SCOPE = "@ytup";
 export const REPOSITORY_URL = "git+https://github.com/justinyoo/ytup.git";
-export const HOMEPAGE_URL = "https://github.com/justinyoo/ytup#readme";
+export const HOMEPAGE_URL = "https://github.com/justinyoo/ytup";
 export const BUGS_URL = "https://github.com/justinyoo/ytup/issues";
 
 export const PLATFORMS = JSON.parse(

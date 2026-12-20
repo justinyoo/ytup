@@ -4,7 +4,7 @@
   "description": "Upload, update, and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.",
   "license": "MIT",
   "author": "Justin Yoo",
-  "homepage": "https://github.com/justinyoo/ytup#readme",
+  "homepage": "https://github.com/justinyoo/ytup",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/justinyoo/ytup.git"
