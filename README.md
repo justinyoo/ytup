@@ -24,15 +24,15 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ### Using npm (Node.js 22+, no .NET required)
 
-Install `ytup` globally from [npmjs.com](https://www.npmjs.com/package/ytup):
+Install `ytup` globally from [npmjs.com](https://www.npmjs.com/package/@ytup/cli):
 
 ```bash
-npm install --global ytup
+npm install --global @ytup/cli
 ytup --help
 ```
 
-- To update, run `npm update --global ytup`. To remove, run `npm uninstall --global ytup`.
-- To run without installing, use `npx ytup --help` (see [Running without installing](docs/usage.md#running-without-installing)).
+- To update, run `npm update --global @ytup/cli`. To remove, run `npm uninstall --global @ytup/cli`.
+- To run without installing, use `npx @ytup/cli --help` (see [Running without installing](docs/usage.md#running-without-installing)).
 - npm installs only the self-contained native binary matching your OS and CPU via `optionalDependencies` (`@ytup/*`), with no `postinstall` script.
 
 ### Using .NET (`dotnet tool`)

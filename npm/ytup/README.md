@@ -1,4 +1,4 @@
-# ytup
+# @ytup/cli (`ytup`)
 
 `ytup` is a command-line tool that uploads, updates, and publishes YouTube videos from the terminal, without clicking through YouTube Studio. You can drive it three ways:
 
@@ -19,17 +19,17 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 Install `ytup` globally from npm:
 
 ```bash
-npm install --global ytup
+npm install --global @ytup/cli
 ytup --help
 ```
 
-- To update, run `npm update --global ytup`.
-- To remove, run `npm uninstall --global ytup`.
+- To update, run `npm update --global @ytup/cli`.
+- To remove, run `npm uninstall --global @ytup/cli`.
 - To run without installing:
 
 ```bash
-npx ytup --help
-npx ytup upload --video my-video.mp4
+npx @ytup/cli --help
+npx @ytup/cli upload --video my-video.mp4
 ```
 
 - Both the npm package and the [.NET tool](https://www.nuget.org/packages/ytup) share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order decides which `ytup` runs.
