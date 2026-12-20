@@ -10,13 +10,13 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- [Node.js 22 LTS](https://nodejs.org/) or later on Windows (`x64`/`arm64`), macOS (`arm64`/`x64`), or glibc-based Linux such as Debian/Ubuntu (`x64`/`arm64`). No .NET runtime is required—npm automatically installs only the self-contained native binary for your platform via `optionalDependencies` (no `postinstall` scripts).
-- For Alpine Linux (musl) or other platforms, install the [.NET tool package](https://www.nuget.org/packages/ytup) instead (`dotnet tool install --global ytup`).
+- [Node.js 22 LTS](https://nodejs.org/) or later on Windows, macOS, or glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`). No .NET runtime is required—npm automatically installs only the self-contained native binary for your platform through `optionalDependencies`, without running a `postinstall` script.
+- For Alpine Linux (musl) or other platforms, install the [.NET tool package](https://www.nuget.org/packages/ytup) instead (`dotnet tool install --global ytup`), which falls back to the framework-dependent package (requires the .NET 11 runtime or later).
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md)).
 
 ## Install
 
-Install `ytup` globally from npm:
+Install `@ytup/cli` globally from npm to make the `ytup` command available:
 
 ```bash
 npm install --global @ytup/cli
@@ -32,7 +32,7 @@ npx @ytup/cli --help
 npx @ytup/cli upload --video my-video.mp4
 ```
 
-- Both the npm package and the [.NET tool](https://www.nuget.org/packages/ytup) share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order decides which `ytup` runs.
+- Both the npm package and the [.NET tool](https://www.nuget.org/packages/ytup) share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order determines which `ytup` runs.
 
 ## Quickstart
 

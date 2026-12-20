@@ -17,14 +17,17 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- **Either** [Node.js 22 LTS](https://nodejs.org/) or later (via npm—no .NET runtime needed on Windows, macOS, or glibc-based Linux such as Debian/Ubuntu on `x64`/`arm64`), **or** the [.NET 10 SDK](https://dotnet.microsoft.com/download) or later (via NuGet—the platform-specific tool packages are self-contained, so no separate .NET 11 runtime is needed; other platforms such as Alpine Linux use the framework-dependent fallback and need the .NET 11 runtime or later). Building from source requires the .NET 11 SDK.
+- **Runtime (choose one)**:
+  - [Node.js 22 LTS](https://nodejs.org/) or later (for npm): works on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`), with no .NET runtime required.
+  - [.NET 10 SDK](https://dotnet.microsoft.com/download) or later (for NuGet): the platform-specific packages (`x64`/`arm64` on Windows, macOS, and glibc-based Linux) are self-contained, so no separate .NET 11 runtime is needed. Other platforms, including Alpine Linux (musl), use the framework-dependent fallback and require the .NET 11 runtime or later.
+- Building from source requires the .NET 11 SDK.
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/google-cloud-setup.md)).
 
 ## Install
 
 ### Using npm (Node.js 22+, no .NET required)
 
-Install `ytup` globally from [npmjs.com](https://www.npmjs.com/package/@ytup/cli):
+Install `@ytup/cli` globally from [npmjs.com](https://www.npmjs.com/package/@ytup/cli) to make the `ytup` command available:
 
 ```bash
 npm install --global @ytup/cli
@@ -33,9 +36,9 @@ ytup --help
 
 - To update, run `npm update --global @ytup/cli`. To remove, run `npm uninstall --global @ytup/cli`.
 - To run without installing, use `npx @ytup/cli --help` (see [Running without installing](docs/usage.md#running-without-installing)).
-- npm installs only the self-contained native binary matching your OS and CPU via `optionalDependencies` (`@ytup/*`), with no `postinstall` script.
+- npm installs only the self-contained native binary for your OS and CPU through `optionalDependencies` (`@ytup/*`), without running a `postinstall` script.
 
-### Using .NET (`dotnet tool`)
+### Using .NET (.NET 10 SDK+)
 
 Install `ytup` as a global .NET tool from [nuget.org](https://www.nuget.org/packages/ytup):
 
@@ -47,9 +50,9 @@ ytup --help
 - To update, run `dotnet tool update --global ytup`. To remove the tool, run `dotnet tool uninstall --global ytup`.
 - To run without installing (.NET 10 SDK or later), use `dnx ytup -- --help` (see [Running without installing](docs/usage.md#running-without-installing)).
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
-- To test a local build from a clone instead of nuget.org, pack and run with `dnx ytup --source ./artifacts/packages --prerelease -- --help` (see [Contributing](CONTRIBUTING.md) for local `dotnet tool install` and npm tarball smoke-testing).
+- To test a local build from a clone instead of nuget.org, pack and run with `dnx ytup --source ./artifacts/packages --prerelease -- --help` (see [Contributing](CONTRIBUTING.md) for local `dotnet tool` and npm smoke testing).
 
-Both installs share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order decides which `ytup` runs.
+Both installation methods share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order determines which `ytup` runs.
 
 ## Quickstart
 
