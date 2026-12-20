@@ -1,0 +1,300 @@
+name: Build and verify
+
+on:
+  workflow_call:
+    inputs:
+      verify-tag:
+        description: Verify that GITHUB_REF_NAME matches v<MinVer PackageVersion>.
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      package-id:
+        description: Packed NuGet tool package ID.
+        value: ${{ jobs.pack.outputs.package-id }}
+      package-version:
+        description: MinVer-derived package version.
+        value: ${{ jobs.pack.outputs.package-version }}
+      tool-command:
+        description: CLI tool command name.
+        value: ${{ jobs.pack.outputs.tool-command }}
+      schema-file:
+        description: Committed JSON schema file name.
+        value: ${{ jobs.pack.outputs.schema-file }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # Locked mode fails if packages.lock.json is out of date. NuGet Audit runs during restore, and CI=true turns its
+      # vulnerability warnings into errors (see Directory.Build.props).
+      - name: Restore
+        run: dotnet restore --locked-mode
+
+      - name: Verify tag matches derived version
+        if: inputs.verify-tag && matrix.os == 'ubuntu-latest'
+        run: |
+          version=$(dotnet msbuild src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj -target:MinVer -getProperty:PackageVersion)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not match derived package version 'v$version'."
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release
+
+      - name: Test npm launcher
+        run: node --test "npm/tests/*.test.mjs"
+
+  pack:
+    name: Pack the tool
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      package-id: ${{ steps.pack.outputs.package-id }}
+      package-version: ${{ steps.pack.outputs.package-version }}
+      tool-command: ${{ steps.pack.outputs.tool-command }}
+      schema-file: ${{ steps.pack.outputs.schema-file }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Restore
+        run: dotnet restore --locked-mode
+
+      - name: Pack
+        id: pack
+        env:
+          VERIFY_TAG: ${{ inputs.verify-tag }}
+        run: |
+          set -euo pipefail
+          project=src/YouTubeUpload.Cli/YouTubeUpload.Cli.csproj
+          TOOL_PACKAGE=$(dotnet msbuild "$project" -getProperty:PackageId)
+          TOOL_VERSION=$(dotnet msbuild "$project" -target:MinVer -getProperty:PackageVersion)
+          TOOL_COMMAND=$(dotnet msbuild "$project" -getProperty:ToolCommandName)
+          SCHEMA_FILE="$(dotnet msbuild "$project" -getProperty:AppName).schema.json"
+          TOOL_RIDS=$(dotnet msbuild "$project" -getProperty:RuntimeIdentifiers)
+
+          if [ "$VERIFY_TAG" = "true" ] && [ "$GITHUB_REF_NAME" != "v$TOOL_VERSION" ]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' does not match derived package version 'v$TOOL_VERSION'."
+            exit 1
+          fi
+
+          dotnet pack "$project" --no-restore --configuration Release --output "$GITHUB_WORKSPACE/artifacts/packages"
+
+          test -f "$GITHUB_WORKSPACE/artifacts/packages/${TOOL_PACKAGE}.${TOOL_VERSION}.nupkg"
+          IFS=';' read -ra rids <<< "$TOOL_RIDS"
+          for rid in "${rids[@]}"; do
+            test -f "$GITHUB_WORKSPACE/artifacts/packages/${TOOL_PACKAGE}.${rid}.${TOOL_VERSION}.nupkg"
+          done
+
+          expected_count=$(( ${#rids[@]} + 1 ))
+          actual_count=$(find "$GITHUB_WORKSPACE/artifacts/packages" -maxdepth 1 -name '*.nupkg' | wc -l)
+          if [ "$actual_count" -ne "$expected_count" ]; then
+            echo "::error::Expected $expected_count .nupkg files, found $actual_count."
+            exit 1
+          fi
+
+          {
+            echo "package-id=$TOOL_PACKAGE"
+            echo "package-version=$TOOL_VERSION"
+            echo "tool-command=$TOOL_COMMAND"
+            echo "schema-file=$SCHEMA_FILE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Pack npm packages
+        env:
+          TOOL_VERSION: ${{ steps.pack.outputs.package-version }}
+        run: node npm/scripts/pack.mjs --version "$TOOL_VERSION"
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+      - name: Upload the npm packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-packages
+          path: artifacts/npm/*.tgz
+          if-no-files-found: error
+
+  smoke-test:
+    name: Smoke-test the packed tool (${{ matrix.rid }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: artifacts/packages
+
+      # Map the tool and its RID sub-packages strictly to the local folder so they can never resolve from nuget.org, while
+      # still letting dotnet tool install resolve Microsoft.NETCore.App.Host.* if the shim installer needs it.
+      - name: Install and run the packed tool
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        env:
+          TOOL_PACKAGE: ${{ needs.pack.outputs.package-id }}
+          TOOL_VERSION: ${{ needs.pack.outputs.package-version }}
+          TOOL_COMMAND: ${{ needs.pack.outputs.tool-command }}
+          SCHEMA_FILE: ${{ needs.pack.outputs.schema-file }}
+          EXPECTED_RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          cat > smoke.nuget.config <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="${GITHUB_WORKSPACE}/artifacts/packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="${TOOL_PACKAGE}" />
+                <package pattern="${TOOL_PACKAGE}.*" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          XML
+
+          dotnet tool install "$TOOL_PACKAGE" --tool-path tool --configfile smoke.nuget.config --version "$TOOL_VERSION"
+          test -d "tool/.store/${TOOL_PACKAGE}/${TOOL_VERSION}/${TOOL_PACKAGE}.${EXPECTED_RID}"
+
+          # On Windows, dotnet tool install creates a .cmd shim for RID-specific (Runner="executable") tools, while Git Bash
+          # only auto-resolves .exe when invoking a path without an extension.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            TOOL_BIN="./tool/${TOOL_COMMAND}.cmd"
+          else
+            TOOL_BIN="./tool/${TOOL_COMMAND}"
+          fi
+          test -f "$TOOL_BIN"
+
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --help
+          VERSION_OUT=$(DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" --version | tr -d '\r')
+          echo "$VERSION_OUT"
+          case "$VERSION_OUT" in
+            "$TOOL_VERSION" | "$TOOL_VERSION"+*) ;;
+            *)
+              echo "::error::Tool --version '$VERSION_OUT' does not match '$TOOL_VERSION'."
+              exit 1
+              ;;
+          esac
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" schema > schema.json
+          diff --strip-trailing-cr schema.json "$GITHUB_WORKSPACE/schemas/$SCHEMA_FILE"
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 "$TOOL_BIN" validate "$GITHUB_WORKSPACE/samples/video.json"
+          DOTNET_ROOT="$RUNNER_TEMP/no-dotnet" DOTNET_MULTILEVEL_LOOKUP=0 YTUP_HOME="$RUNNER_TEMP/ytup-empty-home" "$TOOL_BIN" upload --meta "$GITHUB_WORKSPACE/samples/video.json" --dry-run
+
+  smoke-test-npm:
+    name: Smoke-test the npm package (${{ matrix.pkg }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            pkg: '@ytup/win32-x64'
+          - os: macos-latest
+            pkg: '@ytup/darwin-arm64'
+          - os: ubuntu-latest
+            pkg: '@ytup/linux-x64'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Download the npm packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-packages
+          path: artifacts/npm
+
+      - name: Install and run the npm package from local registry
+        shell: bash
+        env:
+          TOOL_VERSION: ${{ needs.pack.outputs.package-version }}
+          EXPECTED_PKG: ${{ matrix.pkg }}
+        run: node npm/scripts/smoke-test.mjs --version "$TOOL_VERSION" --expected-pkg "$EXPECTED_PKG"
