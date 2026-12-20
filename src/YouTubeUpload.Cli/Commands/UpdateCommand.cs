@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Spectre.Console;
 using YouTubeUpload.Cli.Interactive;
+using YouTubeUpload.Cli.Json;
 using YouTubeUpload.Cli.Rendering;
 using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
@@ -28,12 +29,14 @@ internal static class UpdateCommand
     private static async Task<int> RunAsync(CliEnvironment environment, UpdateOptions options, ParseResult parseResult, bool verbose, CancellationToken cancellationToken)
     {
         var console = environment.Console;
+        var isJson = parseResult.GetValue(options.Json);
+        var isDryRun = parseResult.GetValue(options.DryRun);
         var paths = environment.ResolveAppPaths();
         var resolvedProfile = environment.ResolveProfile(paths, parseResult.GetValue(options.Profile));
         var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(options.ClientSecret), resolvedProfile.Name);
         var guard = new InputFileGuard(paths, resolvedSecret.Path);
         var stateStore = new ProtectedUploadStateStore(paths, resolvedProfile.Name);
-        var interactive = environment.IsInteractive && !parseResult.GetValue(options.NoInput);
+        var interactive = environment.IsInteractive && !parseResult.GetValue(options.NoInput) && !isJson;
 
         // 1. Parse CLI options and optional --meta JSON file (profile upload defaults are never applied on update).
         var (fromOptions, addPlaylistsFromOptions, removePlaylists, removeLocalizations, optionIssues) = options.ToInputs(parseResult, environment);
@@ -44,7 +47,13 @@ internal static class UpdateCommand
             var loaded = MetadataLoader.Load(environment.ResolvePath(metaPath), guard);
             if (!loaded.Succeeded)
             {
-                IssueRenderer.Render(environment.ErrorConsole, [.. optionIssues, .. loaded.Issues]);
+                var combined = new List<ValidationIssue>([.. optionIssues, .. loaded.Issues]);
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, combined[0].Message, issues: combined);
+                }
+
+                IssueRenderer.Render(environment.ErrorConsole, combined);
                 return ExitCodes.InvalidInput;
             }
 
@@ -53,6 +62,11 @@ internal static class UpdateCommand
 
         if (optionIssues.Count > 0)
         {
+            if (isJson)
+            {
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, optionIssues[0].Message, issues: optionIssues);
+            }
+
             IssueRenderer.Render(environment.ErrorConsole, optionIssues);
             return ExitCodes.InvalidInput;
         }
@@ -62,7 +76,13 @@ internal static class UpdateCommand
         var rawCliVideo = parseResult.GetValue(options.Video);
         if (!string.IsNullOrWhiteSpace(rawVideoId) && !string.IsNullOrWhiteSpace(rawCliVideo))
         {
-            environment.ErrorConsole.MarkupLine("[red]error:[/] Specify either --video-id or --video, not both.");
+            const string bothMsg = "Specify either --video-id or --video, not both.";
+            if (isJson)
+            {
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, bothMsg);
+            }
+
+            environment.ErrorConsole.MarkupLine($"[red]error:[/] {bothMsg}");
             return ExitCodes.InvalidInput;
         }
 
@@ -73,7 +93,13 @@ internal static class UpdateCommand
         {
             if (!VideoReference.TryParse(rawVideoId, out var parsedVideoId))
             {
-                environment.ErrorConsole.MarkupLine($"[red]error:[/] '{Markup.Escape(rawVideoId)}' isn't a YouTube video ID or URL (such as youtu.be/<id>, youtube.com/watch?v=<id>, or studio.youtube.com/video/<id>/edit).");
+                var badRef = $"'{rawVideoId}' isn't a YouTube video ID or URL (such as youtu.be/<id>, youtube.com/watch?v=<id>, or studio.youtube.com/video/<id>/edit).";
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, badRef);
+                }
+
+                environment.ErrorConsole.MarkupLine($"[red]error:[/] {Markup.Escape(badRef)}");
                 return ExitCodes.InvalidInput;
             }
 
@@ -90,6 +116,11 @@ internal static class UpdateCommand
             }
             catch (InputFileRejectedException ex)
             {
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, ex.Message);
+                }
+
                 environment.ErrorConsole.MarkupLine($"[red]error:[/] {Markup.Escape(ex.Message)}");
                 return ExitCodes.InvalidInput;
             }
@@ -98,9 +129,15 @@ internal static class UpdateCommand
             var saved = stateStore.Load(stateKey);
             if (saved?.VideoId is null)
             {
-                environment.ErrorConsole.MarkupLine(
-                    $"[red]error:[/] No completed upload was found for '{Markup.Escape(videoSnapshot.DisplayPath)}' in profile '{Markup.Escape(resolvedProfile.Name)}'. " +
-                    "Pass --video-id <id or URL> instead.");
+                var missingUpload =
+                    $"No completed upload was found for '{videoSnapshot.DisplayPath}' in profile '{resolvedProfile.Name}'. " +
+                    "Pass --video-id <id or URL> instead.";
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, missingUpload);
+                }
+
+                environment.ErrorConsole.MarkupLine($"[red]error:[/] {Markup.Escape(missingUpload)}");
                 return ExitCodes.InvalidInput;
             }
 
@@ -121,17 +158,24 @@ internal static class UpdateCommand
         }
         else
         {
-            environment.ErrorConsole.MarkupLine("[red]error:[/] Specify the video with --video-id <id or URL> or --video <file>.");
+            const string missingTarget = "Specify the video with --video-id <id or URL> or --video <file>.";
+            if (isJson)
+            {
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, missingTarget);
+            }
+
+            environment.ErrorConsole.MarkupLine($"[red]error:[/] {missingTarget}");
             return ExitCodes.InvalidInput;
         }
 
         if (verbose)
         {
-            console.MarkupLine($"[grey]Profile: {Markup.Escape(resolvedProfile.Name)}[/]");
-            console.MarkupLine($"[grey]Target video ID: {Markup.Escape(videoId)}[/]");
+            var diagConsole = isJson ? environment.ErrorConsole : console;
+            diagConsole.MarkupLine($"[grey]Profile: {Markup.Escape(resolvedProfile.Name)}[/]");
+            diagConsole.MarkupLine($"[grey]Target video ID: {Markup.Escape(videoId)}[/]");
             if (storedState is not null)
             {
-                console.MarkupLine($"[grey]Matched upload state: {Markup.Escape(stateStore.Describe(storedState.Key))}[/]");
+                diagConsole.MarkupLine($"[grey]Matched upload state: {Markup.Escape(stateStore.Describe(storedState.Key))}[/]");
             }
         }
 
@@ -152,16 +196,33 @@ internal static class UpdateCommand
         var validation = validator.Validate(initialInput);
         if (validation.HasErrors)
         {
+            if (isJson)
+            {
+                var firstError = validation.Issues.First(issue => issue.Severity == IssueSeverity.Error);
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, firstError.Message, issues: validation.Issues, videoId: videoId);
+            }
+
             IssueRenderer.Render(environment.ErrorConsole, validation.Issues);
             return ExitCodes.InvalidInput;
         }
 
-        IssueRenderer.Render(console, validation.Issues);
+        var collectedIssues = new List<ValidationIssue>(validation.Issues);
+        if (!isJson)
+        {
+            IssueRenderer.Render(console, validation.Issues);
+        }
+
         var patch = validation.Patch!;
 
         if (!patch.HasAnyChange && !interactive)
         {
-            environment.ErrorConsole.MarkupLine("[red]error:[/] No changes were specified. Pass at least one option (such as --title) or --meta <file>.");
+            const string noChanges = "No changes were specified. Pass at least one option (such as --title) or --meta <file>.";
+            if (isJson)
+            {
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, noChanges, videoId: videoId);
+            }
+
+            environment.ErrorConsole.MarkupLine($"[red]error:[/] {noChanges}");
             return ExitCodes.InvalidInput;
         }
 
@@ -188,13 +249,25 @@ internal static class UpdateCommand
         {
         }
 
-        if (!string.IsNullOrWhiteSpace(authStatus?.Identity?.ChannelId)
+        var jsonWarnings = new List<string>();
+        var channelMismatch = !string.IsNullOrWhiteSpace(authStatus?.Identity?.ChannelId)
             && !string.IsNullOrWhiteSpace(current.ChannelId)
-            && !string.Equals(authStatus.Identity.ChannelId, current.ChannelId, StringComparison.Ordinal))
+            && !string.Equals(authStatus.Identity.ChannelId, current.ChannelId, StringComparison.Ordinal);
+        if (channelMismatch)
         {
-            console.MarkupLine(
-                $"[yellow]warning:[/] This video belongs to channel '[bold]{Markup.Escape(current.ChannelTitle ?? current.ChannelId)}[/]', " +
-                $"but profile '[bold]{Markup.Escape(resolvedProfile.Name)}[/]' is signed into a different channel. Updating it may fail with 403.");
+            var mismatchWarning =
+                $"This video belongs to channel '{current.ChannelTitle ?? current.ChannelId}', " +
+                $"but profile '{resolvedProfile.Name}' is signed into a different channel. Updating it may fail with 403.";
+            if (isJson)
+            {
+                jsonWarnings.Add(mismatchWarning);
+            }
+            else
+            {
+                console.MarkupLine(
+                    $"[yellow]warning:[/] This video belongs to channel '[bold]{Markup.Escape(current.ChannelTitle ?? current.ChannelId!)}[/]', " +
+                    $"but profile '[bold]{Markup.Escape(resolvedProfile.Name)}[/]' is signed into a different channel. Updating it may fail with 403.");
+            }
         }
 
         // 5. Interactive field selection if no edits were passed on the command line or --meta.
@@ -246,14 +319,61 @@ internal static class UpdateCommand
         var planResult = UpdatePlanner.Create(current, patch, storedState?.State, existingCaptions, existingPlaylistItems);
         if (planResult.HasErrors)
         {
+            if (isJson)
+            {
+                var firstError = planResult.Issues.First(issue => issue.Severity == IssueSeverity.Error);
+                return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, firstError.Message, issues: planResult.Issues, videoId: videoId);
+            }
+
             IssueRenderer.Render(environment.ErrorConsole, planResult.Issues);
             return ExitCodes.InvalidInput;
         }
 
-        IssueRenderer.Render(console, planResult.Issues);
+        collectedIssues.AddRange(planResult.Issues);
+        if (!isJson)
+        {
+            IssueRenderer.Render(console, planResult.Issues);
+        }
+
         var plan = planResult.Plan!;
+        var watchUrl = $"https://youtu.be/{videoId}";
+        var studioUrl = $"https://studio.youtube.com/video/{videoId}/edit";
+        var readCallsJson = plan.ReadCalls.Select(call => new UpdateReadCallJson(call.ApiCall, call.QuotaUnits, YouTubeScopes.ShortName(call.Scope))).ToList();
+        var changesJson = plan.Changes.Select(change => new UpdateChangeJson(change.Field, change.Current, change.New)).ToList();
+        var quotaJson = new UpdateQuotaJson(plan.ReadQuotaUnits, plan.WriteQuotaUnits, plan.TotalQuotaUnits, CliJsonMapper.DailyQuotaUnits);
+
         if (plan.IsNoOp)
         {
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new UpdateJsonResponse(
+                        Command: "update",
+                        Ok: true,
+                        DryRun: isDryRun,
+                        Profile: resolvedProfile.Name,
+                        Identity: CliJsonMapper.ToIdentity(authStatus?.Identity),
+                        VideoId: videoId,
+                        WatchUrl: watchUrl,
+                        StudioUrl: studioUrl,
+                        VideoTitle: current.Snippet.Title,
+                        VideoChannel: current.ChannelTitle,
+                        ChannelMismatch: channelMismatch,
+                        IsNoOp: true,
+                        AppliedStepCount: isDryRun ? null : 0,
+                        Changes: changesJson,
+                        Notes: plan.Notes,
+                        ReadCalls: readCallsJson,
+                        Steps: [],
+                        Quota: quotaJson,
+                        Authorization: CliJsonMapper.ToUpdateAuth(plan, authStatus),
+                        Issues: collectedIssues.Count > 0 ? CliJsonMapper.ToIssues(collectedIssues) : null,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.UpdateJsonResponse);
+                return ExitCodes.Success;
+            }
+
             foreach (var note in plan.Notes)
             {
                 console.MarkupLine($"[grey]Note: {Markup.Escape(note)}[/]");
@@ -264,10 +384,42 @@ internal static class UpdateCommand
         }
 
         // 8. Summary, dry-run, and confirmation.
-        UpdateSummaryRenderer.Render(console, plan, authStatus, resolvedProfile.Name);
-
-        if (parseResult.GetValue(options.DryRun))
+        if (!isJson)
         {
+            UpdateSummaryRenderer.Render(console, plan, authStatus, resolvedProfile.Name);
+        }
+
+        if (isDryRun)
+        {
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new UpdateJsonResponse(
+                        Command: "update",
+                        Ok: true,
+                        DryRun: true,
+                        Profile: resolvedProfile.Name,
+                        Identity: CliJsonMapper.ToIdentity(authStatus?.Identity),
+                        VideoId: videoId,
+                        WatchUrl: watchUrl,
+                        StudioUrl: studioUrl,
+                        VideoTitle: current.Snippet.Title,
+                        VideoChannel: current.ChannelTitle,
+                        ChannelMismatch: channelMismatch,
+                        IsNoOp: false,
+                        Changes: changesJson,
+                        Notes: plan.Notes,
+                        ReadCalls: readCallsJson,
+                        Steps: CliJsonMapper.ToUpdateSteps(plan.Steps),
+                        Quota: quotaJson,
+                        Authorization: CliJsonMapper.ToUpdateAuth(plan, authStatus),
+                        Issues: collectedIssues.Count > 0 ? CliJsonMapper.ToIssues(collectedIssues) : null,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.UpdateJsonResponse);
+                return ExitCodes.Success;
+            }
+
             console.MarkupLine("[blue]Dry run:[/] nothing was updated.");
             return ExitCodes.Success;
         }
@@ -276,7 +428,13 @@ internal static class UpdateCommand
         {
             if (!interactive)
             {
-                environment.ErrorConsole.MarkupLine("[red]error:[/] Refusing to update without confirmation because prompts are off. Review the summary, then run again with --yes.");
+                const string refuseMsg = "Refusing to update without confirmation because prompts are off. Review the summary, then run again with --yes.";
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "update", ExitCodes.InvalidInput, refuseMsg, videoId: videoId);
+                }
+
+                environment.ErrorConsole.MarkupLine($"[red]error:[/] {refuseMsg}");
                 return ExitCodes.InvalidInput;
             }
 
@@ -301,9 +459,16 @@ internal static class UpdateCommand
 
         // 10. Execute update steps.
         UpdateResult result;
+        CollectingUpdateObserver? jsonObserver = null;
         try
         {
-            if (console.Profile.Capabilities.Interactive)
+            if (isJson)
+            {
+                jsonObserver = new CollectingUpdateObserver(verbose ? environment.ErrorConsole : null);
+                var orchestrator = new UpdateOrchestrator(client, stateStore, guard, environment.TimeProvider, jsonObserver);
+                result = await orchestrator.ExecuteAsync(plan, storedState, cancellationToken).ConfigureAwait(false);
+            }
+            else if (console.Profile.Capabilities.Interactive)
             {
                 var live = new LiveUpdateObserver(console);
                 var orchestrator = new UpdateOrchestrator(client, stateStore, guard, environment.TimeProvider, live);
@@ -317,8 +482,43 @@ internal static class UpdateCommand
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
-            console.MarkupLine("[grey]Stopped. Earlier steps may have already been applied on YouTube.[/]");
+            (isJson ? environment.ErrorConsole : console).MarkupLine("[grey]Stopped. Earlier steps may have already been applied on YouTube.[/]");
             throw;
+        }
+
+        if (isJson)
+        {
+            if (jsonObserver is not null)
+            {
+                jsonWarnings.AddRange(jsonObserver.Warnings);
+            }
+
+            CliJsonWriter.Write(
+                environment,
+                new UpdateJsonResponse(
+                    Command: "update",
+                    Ok: true,
+                    DryRun: false,
+                    Profile: resolvedProfile.Name,
+                    Identity: CliJsonMapper.ToIdentity(authStatus?.Identity),
+                    VideoId: result.VideoId,
+                    WatchUrl: result.WatchUrl,
+                    StudioUrl: result.StudioUrl,
+                    VideoTitle: current.Snippet.Title,
+                    VideoChannel: current.ChannelTitle,
+                    ChannelMismatch: channelMismatch,
+                    IsNoOp: false,
+                    AppliedStepCount: result.AppliedStepCount,
+                    Changes: changesJson,
+                    Notes: plan.Notes,
+                    ReadCalls: readCallsJson,
+                    Steps: CliJsonMapper.ToUpdateSteps(plan.Steps),
+                    Quota: quotaJson,
+                    Authorization: CliJsonMapper.ToUpdateAuth(plan, authStatus),
+                    Issues: collectedIssues.Count > 0 ? CliJsonMapper.ToIssues(collectedIssues) : null,
+                    Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                CliJsonContext.Default.UpdateJsonResponse);
+            return ExitCodes.Success;
         }
 
         console.MarkupLine($"[green]Done.[/] Updated {result.AppliedStepCount} step{(result.AppliedStepCount == 1 ? string.Empty : "s")}.");
@@ -536,6 +736,8 @@ internal static class UpdateCommand
             Description = "Read current values from YouTube and show the planned diff without modifying anything.",
         };
 
+        public Option<bool> Json { get; } = CliJsonWriter.CreateOption();
+
         public Option<string?> Profile { get; } = AuthCommands.CreateProfileOption();
 
         public Option<string?> ClientSecret { get; } = AuthCommands.CreateClientSecretOption();
@@ -549,7 +751,7 @@ internal static class UpdateCommand
                 LocalizedTitles, LocalizedDescriptions, LocalizedDescriptionFiles, RemoveLocalizations,
                 Thumbnail, ForceThumbnail, Captions, Playlists, RemovePlaylists,
                 Privacy, PublishAt, MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License,
-                NoInput, Yes, DryRun, Profile, ClientSecret,
+                NoInput, Yes, DryRun, Json, Profile, ClientSecret,
             })
             {
                 command.Add(option);

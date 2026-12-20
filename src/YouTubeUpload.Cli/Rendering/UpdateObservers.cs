@@ -65,3 +65,19 @@ internal sealed class LiveUpdateObserver(IAnsiConsole console) : IUpdateObserver
 
     public void OnWarning(string message) => warnings.Add(message);
 }
+
+/// <summary>Quiet observer for <c>--json</c> mode that captures warnings without writing to standard output.</summary>
+internal sealed class CollectingUpdateObserver(IAnsiConsole? verboseErrorConsole = null) : IUpdateObserver
+{
+    private readonly List<string> warnings = [];
+
+    public IReadOnlyList<string> Warnings => warnings;
+
+    public void OnStepStarted(UpdateStep step, int number, int total) =>
+        verboseErrorConsole?.MarkupLine($"[[{number}/{total}]] {Markup.Escape(step.Title)}…");
+
+    public void OnStepCompleted(UpdateStep step) =>
+        verboseErrorConsole?.MarkupLine("      [green]done[/]");
+
+    public void OnWarning(string message) => warnings.Add(message);
+}

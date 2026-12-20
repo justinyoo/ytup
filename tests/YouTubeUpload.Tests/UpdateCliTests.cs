@@ -362,6 +362,62 @@ public sealed class UpdateCliTests : IDisposable
         Assert.DoesNotContain("warning:", console.Output);
     }
 
+    [Fact]
+    public async Task Update_JsonCoversDryRunDiffLiveExecutionNoOpAndErrors()
+    {
+        // Dry-run diff JSON.
+        var exitCode = await RunAsync("update", "--video-id", "dQw4w9WgXcQ", "--title", "Updated JSON Title", "--dry-run", "--no-input", "--json");
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(string.Empty, console.Output);
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("update", root.GetProperty("command").GetString());
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.True(root.GetProperty("dryRun").GetBoolean());
+            Assert.False(root.GetProperty("isNoOp").GetBoolean());
+            Assert.Equal("dQw4w9WgXcQ", root.GetProperty("videoId").GetString());
+            var change = Assert.Single(root.GetProperty("changes").EnumerateArray());
+            Assert.Equal("Title", change.GetProperty("field").GetString());
+            Assert.Equal("Updated JSON Title", change.GetProperty("new").GetString());
+            Assert.Equal(50, root.GetProperty("quota").GetProperty("writeUnits").GetInt32());
+            Assert.Equal(1, root.GetProperty("quota").GetProperty("readUnits").GetInt32());
+        }
+
+        // Live update JSON.
+        output.GetStringBuilder().Clear();
+        exitCode = await RunAsync("update", "--video-id", "dQw4w9WgXcQ", "--title", "Updated JSON Title", "--yes", "--no-input", "--json");
+        Assert.Equal(ExitCodes.Success, exitCode);
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.False(root.GetProperty("dryRun").GetBoolean());
+            Assert.Equal(1, root.GetProperty("appliedStepCount").GetInt32());
+            Assert.Equal("https://youtu.be/dQw4w9WgXcQ", root.GetProperty("watchUrl").GetString());
+        }
+
+        // No-op JSON when requested title already matches current video.
+        output.GetStringBuilder().Clear();
+        exitCode = await RunAsync("update", "--video-id", "dQw4w9WgXcQ", "--title", "Updated JSON Title", "--dry-run", "--no-input", "--json");
+        Assert.Equal(ExitCodes.Success, exitCode);
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.True(doc.RootElement.GetProperty("isNoOp").GetBoolean());
+        }
+
+        // Invalid video ID emits structured JSON error with exit code 2.
+        output.GetStringBuilder().Clear();
+        exitCode = await RunAsync("update", "--video-id", "not-a-valid-id", "--title", "X", "--no-input", "--json");
+        Assert.Equal(ExitCodes.InvalidInput, exitCode);
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(ExitCodes.InvalidInput, doc.RootElement.GetProperty("exitCode").GetInt32());
+        }
+    }
+
     private Task<int> RunAsync(params string[] args) => RunAsync(interactive: false, args);
 
     private Task<int> RunAsync(bool interactive, params string[] args)

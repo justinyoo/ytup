@@ -2,11 +2,12 @@ using System.CommandLine;
 using System.Globalization;
 using Google.Apis.Auth.OAuth2.Responses;
 using Spectre.Console;
+using YouTubeUpload.Cli.Interactive;
+using YouTubeUpload.Cli.Json;
 using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
-using YouTubeUpload.Cli.Interactive;
 
 namespace YouTubeUpload.Cli.Commands;
 
@@ -65,6 +66,7 @@ internal static class AuthCommands
         {
             Description = "Validate and show what would be installed or changed without modifying files or sign-ins.",
         };
+        var json = CliJsonWriter.CreateOption();
 
         var command = new Command("init", $"Install the OAuth client file you downloaded as ~/{AppInfo.AppFolderName}/client_secret.json (or per profile with --profile), readable only by you, and delete the download.")
         {
@@ -74,6 +76,7 @@ internal static class AuthCommands
             force,
             noInput,
             dryRun,
+            json,
         };
 
         command.SetAction((parseResult, cancellationToken) => InitAsync(
@@ -82,8 +85,9 @@ internal static class AuthCommands
             parseResult.GetValue(profile),
             parseResult.GetValue(keep),
             parseResult.GetValue(force),
-            environment.IsInteractive && !parseResult.GetValue(noInput),
+            environment.IsInteractive && !parseResult.GetValue(noInput) && !parseResult.GetValue(json),
             parseResult.GetValue(dryRun),
+            parseResult.GetValue(json),
             cancellationToken));
 
         return command;
@@ -97,6 +101,7 @@ internal static class AuthCommands
         bool force,
         bool interactive,
         bool dryRun,
+        bool isJson,
         CancellationToken cancellationToken)
     {
         var console = environment.Console;
@@ -112,7 +117,7 @@ internal static class AuthCommands
         }
         else if (installer.IsInstalled)
         {
-            return FixInstalledClient(environment, paths, installer, dryRun);
+            return FixInstalledClient(environment, paths, installer, dryRun, isJson);
         }
         else if (await PickDownloadAsync(environment, targetProfile, interactive, cancellationToken).ConfigureAwait(false) is { } picked)
         {
@@ -128,11 +133,44 @@ internal static class AuthCommands
         var invalidatesSharedSignIn = installer.WouldInvalidateProfileSharedSignIn(source, change, out var sharedClientId);
         var conflictingClientId = previousClientId ?? sharedClientId;
         var requiresForce = (change == ClientSecretsChange.Replaced && previousClientId is not null || invalidatesSharedSignIn) && !force;
+        var envOverride = GetClientSecretEnvOverride(environment, paths, installer);
 
         if (dryRun)
         {
             var affectedProfiles = installer.PreviewInvalidatedSignIns(change, invalidatesSharedSignIn);
             var previewPermissions = installer.InspectPermissions();
+            if (isJson)
+            {
+                var warnings = new List<string>();
+                if (envOverride is not null)
+                {
+                    warnings.Add($"{AppInfo.ClientSecretEnvironmentVariable} is set, so {AppInfo.Name} keeps using {envOverride}. Unset it to use the installed file.");
+                }
+
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthInitJsonResponse(
+                        Command: "auth init",
+                        Ok: true,
+                        DryRun: true,
+                        Profile: targetProfile,
+                        InstalledPath: installer.InstalledPath,
+                        SourcePath: source.Path,
+                        ClientId: ClientSecretsLoader.DescribeClientId(source.ClientId),
+                        Change: CliJsonMapper.FormatClientSecretsChange(change),
+                        PreviousClientId: conflictingClientId is null ? null : ClientSecretsLoader.DescribeClientId(conflictingClientId),
+                        RequiresForce: requiresForce,
+                        SignInRemoved: affectedProfiles.Count > 0,
+                        AffectedSignInProfiles: affectedProfiles,
+                        KeptDownload: source.IsInstalledFile ? null : keep,
+                        DownloadDeleted: source.IsInstalledFile ? null : !keep,
+                        Permissions: CliJsonMapper.ToPermissionReport(previewPermissions),
+                        EnvClientSecretOverride: envOverride,
+                        Warnings: warnings.Count > 0 ? warnings : null),
+                    CliJsonContext.Default.AuthInitJsonResponse);
+                return ExitCodes.Success;
+            }
+
             var dryClient = Markup.Escape(ClientSecretsLoader.DescribeClientId(source.ClientId));
             var dryLocation = Markup.Escape(installer.InstalledPath) + (OperatingSystem.IsWindows() ? string.Empty : ", readable only by you");
             var dryScopeText = targetProfile is null ? string.Empty : $" for profile '{Markup.Escape(targetProfile)}'";
@@ -198,6 +236,56 @@ internal static class AuthCommands
         }
 
         var result = installer.Install(source, change);
+        var jsonWarnings = new List<string>();
+        bool? downloadDeleted = null;
+        if (!source.IsInstalledFile)
+        {
+            if (keep)
+            {
+                downloadDeleted = false;
+            }
+            else if (ClientSecretsInstaller.TryDelete(source.Path))
+            {
+                downloadDeleted = true;
+            }
+            else
+            {
+                downloadDeleted = false;
+                jsonWarnings.Add($"Couldn't delete the downloaded file {source.Path}. Delete it yourself.");
+            }
+        }
+
+        if (envOverride is not null)
+        {
+            jsonWarnings.Add($"{AppInfo.ClientSecretEnvironmentVariable} is set, so {AppInfo.Name} keeps using {envOverride}. Unset it to use the installed file.");
+        }
+
+        if (isJson)
+        {
+            CliJsonWriter.Write(
+                environment,
+                new AuthInitJsonResponse(
+                    Command: "auth init",
+                    Ok: true,
+                    DryRun: false,
+                    Profile: targetProfile,
+                    InstalledPath: installer.InstalledPath,
+                    SourcePath: source.Path,
+                    ClientId: ClientSecretsLoader.DescribeClientId(source.ClientId),
+                    Change: CliJsonMapper.FormatClientSecretsChange(result.Change),
+                    PreviousClientId: conflictingClientId is null ? null : ClientSecretsLoader.DescribeClientId(conflictingClientId),
+                    RequiresForce: false,
+                    SignInRemoved: result.SignInRemoved,
+                    AffectedSignInProfiles: result.RemovedSignInProfiles ?? [],
+                    KeptDownload: source.IsInstalledFile ? null : keep,
+                    DownloadDeleted: downloadDeleted,
+                    Permissions: CliJsonMapper.ToPermissionReport(result.Permissions),
+                    EnvClientSecretOverride: envOverride,
+                    Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                CliJsonContext.Default.AuthInitJsonResponse);
+            return ExitCodes.Success;
+        }
+
         var client = Markup.Escape(ClientSecretsLoader.DescribeClientId(source.ClientId));
         var location = Markup.Escape(installer.InstalledPath) + (OperatingSystem.IsWindows() ? string.Empty : ", readable only by you");
         var scopeText = targetProfile is null ? string.Empty : $" for profile '{Markup.Escape(targetProfile)}'";
@@ -227,7 +315,7 @@ internal static class AuthCommands
             {
                 console.MarkupLine($"Kept the downloaded file {download}.");
             }
-            else if (ClientSecretsInstaller.TryDelete(source.Path))
+            else if (downloadDeleted == true)
             {
                 console.MarkupLine($"Deleted the downloaded file {download}.");
             }
@@ -246,20 +334,68 @@ internal static class AuthCommands
         return ExitCodes.Success;
     }
 
-    private static int FixInstalledClient(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer, bool dryRun)
+    private static int FixInstalledClient(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer, bool dryRun, bool isJson)
     {
         var profileArg = installer.Profile is null ? string.Empty : $" --profile {installer.Profile}";
         var report = dryRun ? installer.InspectPermissions() : installer.FixPermissions();
+        string? clientId = null;
         string? problem = null;
         try
         {
-            var clientId = ClientSecretsLoader.Load(installer.InstalledPath).ClientId;
-            environment.Console.MarkupLine(
-                $"The OAuth client {Markup.Escape(ClientSecretsLoader.DescribeClientId(clientId))} is already installed as {Markup.Escape(installer.InstalledPath)}.");
+            clientId = ClientSecretsLoader.Load(installer.InstalledPath).ClientId;
+            if (!isJson)
+            {
+                environment.Console.MarkupLine(
+                    $"The OAuth client {Markup.Escape(ClientSecretsLoader.DescribeClientId(clientId))} is already installed as {Markup.Escape(installer.InstalledPath)}.");
+            }
         }
         catch (ClientSecretsException ex)
         {
             problem = ex.Message;
+        }
+
+        if (problem is not null)
+        {
+            if (!isJson)
+            {
+                RenderPermissions(environment, report, dryRun);
+                WarnIfClientSecretIsOverridden(environment, paths, installer);
+            }
+
+            throw new CliUsageException($"{problem} Install the file you downloaded with '{AppInfo.Name} auth init <file>{profileArg}'.");
+        }
+
+        var envOverride = GetClientSecretEnvOverride(environment, paths, installer);
+        if (isJson)
+        {
+            var warnings = new List<string>();
+            if (envOverride is not null)
+            {
+                warnings.Add($"{AppInfo.ClientSecretEnvironmentVariable} is set, so {AppInfo.Name} keeps using {envOverride}. Unset it to use the installed file.");
+            }
+
+            CliJsonWriter.Write(
+                environment,
+                new AuthInitJsonResponse(
+                    Command: "auth init",
+                    Ok: true,
+                    DryRun: dryRun,
+                    Profile: installer.Profile,
+                    InstalledPath: installer.InstalledPath,
+                    SourcePath: null,
+                    ClientId: clientId is null ? null : ClientSecretsLoader.DescribeClientId(clientId),
+                    Change: "permissionsOnly",
+                    PreviousClientId: null,
+                    RequiresForce: false,
+                    SignInRemoved: false,
+                    AffectedSignInProfiles: [],
+                    KeptDownload: null,
+                    DownloadDeleted: null,
+                    Permissions: CliJsonMapper.ToPermissionReport(report),
+                    EnvClientSecretOverride: envOverride,
+                    Warnings: warnings.Count > 0 ? warnings : null),
+                CliJsonContext.Default.AuthInitJsonResponse);
+            return ExitCodes.Success;
         }
 
         RenderPermissions(environment, report, dryRun);
@@ -269,11 +405,6 @@ internal static class AuthCommands
         }
 
         WarnIfClientSecretIsOverridden(environment, paths, installer);
-        if (problem is not null)
-        {
-            throw new CliUsageException($"{problem} Install the file you downloaded with '{AppInfo.Name} auth init <file>{profileArg}'.");
-        }
-
         if (dryRun)
         {
             environment.Console.MarkupLine("[blue]Dry run:[/] nothing was changed.");
@@ -335,13 +466,18 @@ internal static class AuthCommands
         }
     }
 
-    private static void WarnIfClientSecretIsOverridden(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer)
+    private static string? GetClientSecretEnvOverride(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer)
     {
         var used = environment.ResolveClientSecret(paths, option: null, installer.Profile ?? ProfileName.Default);
-        if (used.Source == ClientSecretSourceKind.EnvironmentVariable)
+        return used.Source == ClientSecretSourceKind.EnvironmentVariable ? used.Path : null;
+    }
+
+    private static void WarnIfClientSecretIsOverridden(CliEnvironment environment, AppPaths paths, ClientSecretsInstaller installer)
+    {
+        if (GetClientSecretEnvOverride(environment, paths, installer) is { } overridePath)
         {
             environment.ErrorConsole.MarkupLine(
-                $"[yellow]warning:[/] {AppInfo.ClientSecretEnvironmentVariable} is set, so {AppInfo.Name} keeps using {Markup.Escape(used.Path)}. Unset it to use the installed file.");
+                $"[yellow]warning:[/] {AppInfo.ClientSecretEnvironmentVariable} is set, so {AppInfo.Name} keeps using {Markup.Escape(overridePath)}. Unset it to use the installed file.");
         }
     }
 
@@ -388,6 +524,7 @@ internal static class AuthCommands
             }
         });
 
+        var json = CliJsonWriter.CreateOption();
         var command = new Command("login", "Sign in with Google in your browser for a profile. Prompts for a profile name on first sign-in if --profile isn't given; requests youtube.force-ssl plus account identification by default.")
         {
             profile,
@@ -395,11 +532,14 @@ internal static class AuthCommands
             uploadOnly,
             force,
             timeout,
+            json,
             clientSecret,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
+            var isJson = parseResult.GetValue(json);
+            var interactive = environment.IsInteractive && !isJson;
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var profileOption = parseResult.GetValue(profile);
@@ -412,7 +552,10 @@ internal static class AuthCommands
             var clientSecretOption = parseResult.GetValue(clientSecret);
             var timeoutSpan = TimeSpan.FromSeconds(parseResult.GetValue(timeout));
             IReadOnlyList<string> scopes = isUploadOnly ? [YouTubeScopes.Upload] : [YouTubeScopes.ForceSsl];
-            Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
+            var jsonWarnings = new List<string>();
+            Action<string> warn = isJson
+                ? warning => jsonWarnings.Add(SecretRedactor.Redact(warning))
+                : warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
 
             var hadActiveBefore = profileStore.GetActiveProfile() is not null;
             var createdNewFromPrompt = false;
@@ -420,7 +563,7 @@ internal static class AuthCommands
             if (resolved is null)
             {
                 var suggested = profileStore.SuggestNewProfileName();
-                var chosenName = environment.IsInteractive
+                var chosenName = interactive
                     ? await PromptProfileNameAsync(environment.Console, suggested, mustBeNew: false, profileStore, cancellationToken).ConfigureAwait(false)
                     : suggested;
                 resolved = new ResolvedProfile(chosenName, ProfileSource.Option);
@@ -438,7 +581,7 @@ internal static class AuthCommands
             var resolvedSecret = environment.ResolveClientSecret(paths, clientSecretOption, loginProfileName);
             var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, loginProfileName);
 
-            var interaction = CreateLoginInteraction(environment, timeoutSpan, loginProfileName);
+            var interaction = CreateLoginInteraction(environment, timeoutSpan, loginProfileName, useErrorConsole: isJson);
             var result = await connector.LoginAsync(scopes, interaction, forceSignIn, warn, cancellationToken).ConfigureAwait(false);
 
             var displayName = result.UsedBrowser && explicitDisplayName is not null
@@ -456,19 +599,26 @@ internal static class AuthCommands
             var profileLabel = Markup.Escape(displayName);
             if (!result.UsedBrowser)
             {
-                environment.Console.MarkupLine(environment.IsInteractive
-                    ? $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}."
-                    : $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}. Use --force to sign in again.");
-
-                RenderLoginIdentity(environment.Console, result.Identity);
-
-                if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+                if (!isJson)
                 {
-                    environment.Console.MarkupLine(
-                        $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout --profile {profileLabel}' first and then '{AppInfo.Name} auth login --upload-only --profile {profileLabel}'.[/]");
+                    environment.Console.MarkupLine(interactive
+                        ? $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}."
+                        : $"[green]Already signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}. Use --force to sign in again.");
+
+                    RenderLoginIdentity(environment.Console, result.Identity);
+
+                    if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+                    {
+                        environment.Console.MarkupLine(
+                            $"[grey]This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout --profile {profileLabel}' first and then '{AppInfo.Name} auth login --upload-only --profile {profileLabel}'.[/]");
+                    }
+                }
+                else if (isUploadOnly && result.GrantedScopes.Contains(YouTubeScopes.ForceSsl))
+                {
+                    jsonWarnings.Add($"This profile already holds youtube.force-ssl. To narrow permissions to upload-only, run '{AppInfo.Name} auth logout --profile {displayName}' first and then '{AppInfo.Name} auth login --upload-only --profile {displayName}'.");
                 }
 
-                if (environment.IsInteractive)
+                if (interactive)
                 {
                     if (profileOption is null && resolved.Source is ProfileSource.ActiveConfig or ProfileSource.Default)
                     {
@@ -535,18 +685,26 @@ internal static class AuthCommands
                     }
                 }
             }
-            else
+            else if (!isJson)
             {
                 environment.Console.MarkupLine(
                     $"[green]Signed in[/] to profile '[bold]{profileLabel}[/]' with {Markup.Escape(FormatScopes(result.GrantedScopes))}.");
                 RenderLoginIdentity(environment.Console, result.Identity);
             }
 
+            var switchedActive = false;
+            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+            var envOverride = string.IsNullOrWhiteSpace(envProfile) ? null : envProfile.Trim();
+
             if (!hadActiveBefore)
             {
                 profileStore.EnsureRegistered(displayName);
                 profileStore.SetActiveProfile(displayName);
-                environment.Console.MarkupLine($"[grey]Active profile set to '[bold]{profileLabel}[/]'.[/]");
+                switchedActive = true;
+                if (!isJson)
+                {
+                    environment.Console.MarkupLine($"[grey]Active profile set to '[bold]{profileLabel}[/]'.[/]");
+                }
             }
             else
             {
@@ -554,7 +712,7 @@ internal static class AuthCommands
                 if (active is null || !ProfileName.Equals(displayName, active))
                 {
                     var shouldSwitch = autoSwitch;
-                    if (!shouldSwitch && environment.IsInteractive)
+                    if (!shouldSwitch && interactive)
                     {
                         shouldSwitch = await environment.Console.PromptAsync(
                             ConfirmationPrompts.Create($"Switch active profile to '{profileLabel}'?", defaultValue: false),
@@ -565,20 +723,51 @@ internal static class AuthCommands
                     {
                         profileStore.EnsureRegistered(displayName);
                         profileStore.SetActiveProfile(displayName);
-                        environment.Console.MarkupLine($"Active profile is now '[bold]{profileLabel}[/]'.");
-
-                        var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-                        if (!string.IsNullOrWhiteSpace(envProfile) && !ProfileName.Equals(envProfile.Trim(), displayName))
+                        switchedActive = true;
+                        if (!isJson)
                         {
-                            environment.ErrorConsole.MarkupLine(
-                                $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile)}' in this shell, which overrides the active profile until unset.");
+                            environment.Console.MarkupLine($"Active profile is now '[bold]{profileLabel}[/]'.");
+                        }
+
+                        if (envOverride is not null && !ProfileName.Equals(envOverride, displayName))
+                        {
+                            var warningText = $"{AppInfo.ProfileEnvironmentVariable} is set to '{envProfile}' in this shell, which overrides the active profile until unset.";
+                            if (isJson)
+                            {
+                                jsonWarnings.Add(warningText);
+                            }
+                            else
+                            {
+                                environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warningText)}");
+                            }
                         }
                     }
-                    else if (resolved.Source == ProfileSource.Option || createdNewFromPrompt)
+                    else if (!isJson && (resolved.Source == ProfileSource.Option || createdNewFromPrompt))
                     {
                         environment.Console.MarkupLine($"[grey]To make '{profileLabel}' the active profile, run '{AppInfo.Name} auth switch --profile {profileLabel}'.[/]");
                     }
                 }
+            }
+
+            if (isJson)
+            {
+                var currentActive = profileStore.GetActiveProfile();
+                var isActive = currentActive is not null && ProfileName.Equals(displayName, currentActive);
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthLoginJsonResponse(
+                        Command: "auth login",
+                        Ok: true,
+                        Profile: displayName,
+                        UsedBrowser: result.UsedBrowser,
+                        AlreadySignedIn: !result.UsedBrowser,
+                        GrantedScopes: CliJsonMapper.FormatScopes(result.GrantedScopes),
+                        Identity: CliJsonMapper.ToIdentity(result.Identity),
+                        IsActive: isActive,
+                        SwitchedActive: switchedActive,
+                        EnvProfileOverride: envOverride,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.AuthLoginJsonResponse);
             }
 
             return ExitCodes.Success;
@@ -625,13 +814,16 @@ internal static class AuthCommands
             Required = true,
         };
 
+        var json = CliJsonWriter.CreateOption();
         var command = new Command("switch", "Make an existing profile the active one.")
         {
             profile,
+            json,
         };
 
         command.SetAction(async parseResult =>
         {
+            var isJson = parseResult.GetValue(json);
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var target = profileStore.GetDisplayName(parseResult.GetValue(profile)!);
@@ -649,6 +841,35 @@ internal static class AuthCommands
             profileStore.SetActiveProfile(target);
             var resolvedSecret = environment.ResolveClientSecret(paths, option: null, target);
             var status = await new GoogleAuthenticator(paths, resolvedSecret.Path, target).GetStatusAsync().ConfigureAwait(false);
+            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+            var envOverride = string.IsNullOrWhiteSpace(envProfile) ? null : envProfile.Trim();
+
+            if (isJson)
+            {
+                var warnings = new List<string>();
+                if (!status.SignedIn)
+                {
+                    warnings.Add($"Profile '{target}' isn't signed in yet. Run '{AppInfo.Name} auth login' to sign in.");
+                }
+
+                if (envOverride is not null && !string.Equals(envOverride, target, StringComparison.OrdinalIgnoreCase))
+                {
+                    warnings.Add($"{AppInfo.ProfileEnvironmentVariable} is set to '{envProfile}' in this shell, which overrides the active profile until unset.");
+                }
+
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthSwitchJsonResponse(
+                        Command: "auth switch",
+                        Ok: true,
+                        Profile: target,
+                        SignedIn: status.SignedIn,
+                        Identity: status.SignedIn ? CliJsonMapper.ToIdentity(status.Identity) : null,
+                        EnvProfileOverride: envOverride,
+                        Warnings: warnings.Count > 0 ? warnings : null),
+                    CliJsonContext.Default.AuthSwitchJsonResponse);
+                return ExitCodes.Success;
+            }
 
             var details = DescribeIdentityInline(status);
             environment.Console.MarkupLine(details is null
@@ -660,11 +881,10 @@ internal static class AuthCommands
                 environment.Console.MarkupLine($"[yellow]Note:[/] profile '{Markup.Escape(target)}' isn't signed in yet. Run '{AppInfo.Name} auth login' to sign in.");
             }
 
-            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-            if (!string.IsNullOrWhiteSpace(envProfile) && !string.Equals(envProfile.Trim(), target, StringComparison.OrdinalIgnoreCase))
+            if (envOverride is not null && !string.Equals(envOverride, target, StringComparison.OrdinalIgnoreCase))
             {
                 environment.ErrorConsole.MarkupLine(
-                    $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile)}' in this shell, which overrides the active profile until unset.");
+                    $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile!)}' in this shell, which overrides the active profile until unset.");
             }
 
             return ExitCodes.Success;
@@ -675,23 +895,56 @@ internal static class AuthCommands
 
     private static Command CreateList(CliEnvironment environment)
     {
-        var command = new Command("list", "List all profiles, mark the active one, and show sign-in, account, channel, OAuth client, and defaults.");
-
-        command.SetAction(async _ =>
+        var json = CliJsonWriter.CreateOption();
+        var command = new Command("list", "List all profiles, mark the active one, and show sign-in, account, channel, OAuth client, and defaults.")
         {
+            json,
+        };
+
+        command.SetAction(async parseResult =>
+        {
+            var isJson = parseResult.GetValue(json);
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var active = profileStore.GetActiveProfile();
             var profiles = profileStore.ListProfiles();
+            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+            var envOverride = string.IsNullOrWhiteSpace(envProfile) ? null : envProfile.Trim();
+
+            if (isJson)
+            {
+                var items = new List<AuthListProfileJson>(profiles.Count);
+                foreach (var name in profiles)
+                {
+                    var secret = environment.ResolveClientSecret(paths, option: null, name);
+                    var status = await new GoogleAuthenticator(paths, secret.Path, name).GetStatusAsync().ConfigureAwait(false);
+                    var defaults = TryLoadDefaults(profileStore, name);
+                    var isActive = active is not null && ProfileName.Equals(name, active);
+                    items.Add(new AuthListProfileJson(
+                        Name: name,
+                        IsActive: isActive,
+                        SignedIn: status.SignedIn,
+                        TokenProblem: status.TokenProblem is null ? null : SecretRedactor.Redact(status.TokenProblem),
+                        Identity: status.SignedIn ? CliJsonMapper.ToIdentity(status.Identity) : null,
+                        ClientSecretSource: CliJsonMapper.FormatClientSecretSource(secret.Source),
+                        ClientSecretFound: status.ClientSecretFound,
+                        DefaultsConfiguredFields: defaults is { HasAny: true } ? defaults.ConfiguredFields() : []));
+                }
+
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthListJsonResponse("auth list", Ok: true, active, envOverride, items),
+                    CliJsonContext.Default.AuthListJsonResponse);
+                return ExitCodes.Success;
+            }
 
             if (profiles.Count == 0)
             {
                 environment.Console.MarkupLine($"No profiles configured yet. Run '{AppInfo.Name} auth login' to sign in.");
-                var env = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-                if (!string.IsNullOrWhiteSpace(env))
+                if (envOverride is not null)
                 {
                     environment.Console.MarkupLine(
-                        $"[grey]{AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(env)}' in this shell.[/]");
+                        $"[grey]{AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile!)}' in this shell.[/]");
                 }
 
                 return ExitCodes.Success;
@@ -738,11 +991,10 @@ internal static class AuthCommands
 
             environment.Console.Write(table);
 
-            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-            if (!string.IsNullOrWhiteSpace(envProfile))
+            if (envOverride is not null)
             {
                 environment.Console.MarkupLine(
-                    $"[grey]{AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile)}' in this shell and overrides the active profile (*).[/]");
+                    $"[grey]{AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile!)}' in this shell and overrides the active profile (*).[/]");
             }
 
             return ExitCodes.Success;
@@ -753,16 +1005,19 @@ internal static class AuthCommands
 
     private static Command CreateStatus(CliEnvironment environment)
     {
+        var json = CliJsonWriter.CreateOption();
         var profile = CreateProfileOption();
         var clientSecret = CreateClientSecretOption();
         var command = new Command("status", "Show the active (or specified) profile's OAuth client, sign-in state, account, channel, permissions, and upload defaults. Token values are never shown.")
         {
+            json,
             profile,
             clientSecret,
         };
 
         command.SetAction(async parseResult =>
         {
+            var isJson = parseResult.GetValue(json);
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile));
@@ -772,6 +1027,46 @@ internal static class AuthCommands
             var status = await new GoogleAuthenticator(paths, resolvedSecret.Path, lookupProfile)
                 .GetStatusAsync().ConfigureAwait(false);
             var defaults = resolved is null ? null : profileStore.LoadProfile(resolved.Name)?.Defaults;
+
+            if (isJson)
+            {
+                IReadOnlyList<CliJsonLoosePermission>? loosePermissions = null;
+                if (status.ClientSecretFound && !OperatingSystem.IsWindows())
+                {
+                    var installerProfile = resolved is not null && resolvedSecret.Source == ClientSecretSourceKind.ProfileInstalled ? resolved.Name : null;
+                    var loose = new ClientSecretsInstaller(paths, environment.GetEnvironmentVariable, installerProfile)
+                        .FindLoosePermissions(status.ClientSecretPath);
+                    loosePermissions = [.. loose.Select(entry => new CliJsonLoosePermission(entry.Path, PrivateFile.FormatMode(entry.Mode)))];
+                }
+
+                var isActive = resolved is not null && active is not null && ProfileName.Equals(resolved.Name, active);
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthStatusJsonResponse(
+                        Command: "auth status",
+                        Ok: true,
+                        Profile: resolved?.Name,
+                        ProfileSource: resolved is null ? null : CliJsonMapper.FormatProfileSource(resolved.Source),
+                        IsActive: isActive,
+                        ClientSecret: new CliJsonClientSecretInfo(
+                            Path: status.ClientSecretPath,
+                            Source: CliJsonMapper.FormatClientSecretSource(resolvedSecret.Source),
+                            Found: status.ClientSecretFound,
+                            ClientId: status.ClientId is null ? null : ClientSecretsLoader.DescribeClientId(status.ClientId),
+                            Problem: status.ClientSecretProblem is null ? null : SecretRedactor.Redact(status.ClientSecretProblem),
+                            LoosePermissions: loosePermissions),
+                        TokenDirectory: status.TokenDirectory,
+                        TokenProtection: ProtectedFile.ProtectionDescription,
+                        SignedIn: status.SignedIn,
+                        TokenProblem: status.TokenProblem is null ? null : SecretRedactor.Redact(status.TokenProblem),
+                        Identity: status.SignedIn && resolved is not null ? CliJsonMapper.ToIdentity(status.Identity) : null,
+                        GrantedScopes: status.SignedIn ? CliJsonMapper.FormatScopes(status.GrantedScopes) : [],
+                        HasRefreshToken: status.SignedIn && status.HasRefreshToken,
+                        AccessTokenExpiresAt: status.SignedIn ? status.AccessTokenExpiresAt : null,
+                        DefaultsConfiguredFields: defaults is { HasAny: true } ? defaults.ConfiguredFields() : []),
+                    CliJsonContext.Default.AuthStatusJsonResponse);
+                return ExitCodes.Success;
+            }
 
             var table = new Table().Border(TableBorder.Rounded).HideHeaders().AddColumn("Item").AddColumn("Value");
             table.AddRow("Profile", resolved is null ? "[grey](none)[/]" : DescribeProfileCell(resolved, active));
@@ -846,6 +1141,7 @@ internal static class AuthCommands
         {
             Description = "Show which profile(s) would be signed out without revoking grants or deleting tokens.",
         };
+        var json = CliJsonWriter.CreateOption();
         var clientSecret = CreateClientSecretOption();
 
         var command = new Command("logout", "Revoke the grant at Google and delete the local token for one profile, or for all profiles with --all.")
@@ -854,6 +1150,7 @@ internal static class AuthCommands
             all,
             noRevoke,
             dryRun,
+            json,
             clientSecret,
         };
 
@@ -863,6 +1160,7 @@ internal static class AuthCommands
             var signOutAll = parseResult.GetValue(all);
             var revoke = !parseResult.GetValue(noRevoke);
             var isDryRun = parseResult.GetValue(dryRun);
+            var isJson = parseResult.GetValue(json);
             var clientSecretOption = parseResult.GetValue(clientSecret);
 
             if (signOutAll && profileOption is not null)
@@ -871,7 +1169,10 @@ internal static class AuthCommands
             }
 
             var paths = environment.ResolveAppPaths();
-            Action<string> warn = warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
+            var jsonWarnings = new List<string>();
+            Action<string> warn = isJson
+                ? warning => jsonWarnings.Add(SecretRedactor.Redact(warning))
+                : warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}");
 
             if (signOutAll)
             {
@@ -885,6 +1186,23 @@ internal static class AuthCommands
                         .Where(name => tokenStore.HasKey<TokenResponse>(ProfileName.Normalize(name)))
                         .ToList();
                     var orphanCount = tokenStore.CountOrphans<TokenResponse>(knownProfiles.Select(ProfileName.Normalize));
+                    if (isJson)
+                    {
+                        CliJsonWriter.Write(
+                            environment,
+                            new AuthLogoutJsonResponse(
+                                Command: "auth logout",
+                                Ok: true,
+                                DryRun: true,
+                                All: true,
+                                Revoke: revoke,
+                                Profiles: wouldSignOut,
+                                OrphanTokenCount: orphanCount,
+                                NothingToDo: wouldSignOut.Count == 0 && orphanCount == 0),
+                            CliJsonContext.Default.AuthLogoutJsonResponse);
+                        return ExitCodes.Success;
+                    }
+
                     if (wouldSignOut.Count == 0 && orphanCount == 0)
                     {
                         environment.Console.MarkupLine("Not signed in to any profile; nothing to do.");
@@ -927,6 +1245,24 @@ internal static class AuthCommands
 
                 // Sweep any orphan token files that weren't linked to a known profile directory.
                 var orphanDeleted = tokenStore.DeleteAll();
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new AuthLogoutJsonResponse(
+                            Command: "auth logout",
+                            Ok: true,
+                            DryRun: false,
+                            All: true,
+                            Revoke: revoke,
+                            Profiles: signedOut,
+                            OrphanTokenCount: orphanDeleted,
+                            NothingToDo: signedOut.Count == 0 && orphanDeleted == 0,
+                            Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                        CliJsonContext.Default.AuthLogoutJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 if (signedOut.Count == 0 && orphanDeleted == 0)
                 {
                     environment.Console.MarkupLine("Not signed in to any profile; nothing to do.");
@@ -951,6 +1287,15 @@ internal static class AuthCommands
             var resolved = environment.TryResolveProfile(paths, profileOption);
             if (resolved is null)
             {
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new AuthLogoutJsonResponse("auth logout", Ok: true, isDryRun, All: false, revoke, [], 0, NothingToDo: true),
+                        CliJsonContext.Default.AuthLogoutJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine("Not signed in; nothing to do.");
                 if (isDryRun)
                 {
@@ -963,6 +1308,23 @@ internal static class AuthCommands
             if (isDryRun)
             {
                 var hasToken = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(resolved.Key);
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new AuthLogoutJsonResponse(
+                            Command: "auth logout",
+                            Ok: true,
+                            DryRun: true,
+                            All: false,
+                            Revoke: revoke,
+                            Profiles: hasToken ? [resolved.Name] : [],
+                            OrphanTokenCount: 0,
+                            NothingToDo: !hasToken),
+                        CliJsonContext.Default.AuthLogoutJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine(hasToken
                     ? $"Would sign out of profile '{Markup.Escape(resolved.Name)}'{(revoke ? " and revoke access at Google" : string.Empty)}."
                     : $"Not signed in for profile '{Markup.Escape(resolved.Name)}'; nothing to do.");
@@ -973,6 +1335,24 @@ internal static class AuthCommands
             var secret = environment.ResolveClientSecret(paths, clientSecretOption, resolved.Name);
             var single = new GoogleAuthenticator(paths, secret.Path, resolved.Name);
             var existed = await single.SignOutAsync(revoke, warn, cancellationToken).ConfigureAwait(false);
+
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthLogoutJsonResponse(
+                        Command: "auth logout",
+                        Ok: true,
+                        DryRun: false,
+                        All: false,
+                        Revoke: revoke,
+                        Profiles: existed ? [resolved.Name] : [],
+                        OrphanTokenCount: 0,
+                        NothingToDo: !existed,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.AuthLogoutJsonResponse);
+                return ExitCodes.Success;
+            }
 
             environment.Console.MarkupLine(existed
                 ? $"Signed out of profile '{Markup.Escape(resolved.Name)}'{(revoke ? " and revoked access at Google" : string.Empty)}."
@@ -1007,6 +1387,7 @@ internal static class AuthCommands
         {
             Description = "Show what would be removed for this profile without revoking grants or deleting files.",
         };
+        var json = CliJsonWriter.CreateOption();
         var clientSecret = CreateClientSecretOption();
 
         var command = new Command("remove", "Remove a profile, revoking its sign-in and deleting its local token, upload defaults, saved upload progress, and profile-specific OAuth client.")
@@ -1016,11 +1397,13 @@ internal static class AuthCommands
             noRevoke,
             noInput,
             dryRun,
+            json,
             clientSecret,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
+            var isJson = parseResult.GetValue(json);
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
             var target = profileStore.GetDisplayName(parseResult.GetValue(profile)!);
@@ -1037,12 +1420,44 @@ internal static class AuthCommands
             var isForce = parseResult.GetValue(force);
             var revoke = !parseResult.GetValue(noRevoke);
             var isDryRun = parseResult.GetValue(dryRun);
-            var interactive = environment.IsInteractive && !parseResult.GetValue(noInput);
+            var interactive = environment.IsInteractive && !parseResult.GetValue(noInput) && !isJson;
+            var preview = profileStore.PreviewDeleteProfile(target);
+            var hasSignIn = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(ProfileName.Normalize(target));
+            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
+            var envOverride = string.IsNullOrWhiteSpace(envProfile) ? null : envProfile.Trim();
+            var envMatchesTarget = envOverride is not null && ProfileName.Equals(envOverride, target);
 
             if (isDryRun)
             {
-                var preview = profileStore.PreviewDeleteProfile(target);
-                var hasSignIn = new ProtectedTokenDataStore(paths.TokensDirectory).HasKey<TokenResponse>(ProfileName.Normalize(target));
+                if (isJson)
+                {
+                    var warnings = new List<string>();
+                    if (envMatchesTarget)
+                    {
+                        warnings.Add($"{AppInfo.ProfileEnvironmentVariable} is set to '{envProfile}' in this shell. Unset it or point it to another profile after removing.");
+                    }
+
+                    CliJsonWriter.Write(
+                        environment,
+                        new AuthRemoveJsonResponse(
+                            Command: "auth remove",
+                            Ok: true,
+                            DryRun: true,
+                            Profile: target,
+                            Revoke: revoke,
+                            WasActive: preview.WasActive,
+                            NewActiveProfile: preview.NewActiveProfile,
+                            HasSignIn: hasSignIn,
+                            HasDefaults: preview.HasDefaults,
+                            HasProfileClientSecret: preview.HasProfileClientSecret,
+                            SavedProgressCount: preview.SavedProgressCount,
+                            RequiresForce: !isForce,
+                            EnvProfileOverride: envOverride,
+                            Warnings: warnings.Count > 0 ? warnings : null),
+                        CliJsonContext.Default.AuthRemoveJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine(
                     $"Would remove profile '[bold]{Markup.Escape(target)}[/]'{(hasSignIn && revoke ? " and revoke access at Google" : string.Empty)}.");
 
@@ -1084,11 +1499,10 @@ internal static class AuthCommands
                     environment.Console.MarkupLine("[yellow]Note:[/] Removing a profile requires confirmation (or --force without prompts).");
                 }
 
-                var dryEnvProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-                if (!string.IsNullOrWhiteSpace(dryEnvProfile) && ProfileName.Equals(dryEnvProfile.Trim(), target))
+                if (envMatchesTarget)
                 {
                     environment.ErrorConsole.MarkupLine(
-                        $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(dryEnvProfile)}' in this shell. Unset it or point it to another profile after removing.");
+                        $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is set to '{Markup.Escape(envProfile!)}' in this shell. Unset it or point it to another profile after removing.");
                 }
 
                 environment.Console.MarkupLine("[blue]Dry run:[/] nothing was removed.");
@@ -1115,14 +1529,45 @@ internal static class AuthCommands
             }
 
             // Resolve client_secret before deleting the profile folder so a per-profile client can still revoke the token.
+            var jsonWarnings = new List<string>();
             var secret = environment.ResolveClientSecret(paths, parseResult.GetValue(clientSecret), target);
             var authenticator = new GoogleAuthenticator(paths, secret.Path, target);
             var signedOut = await authenticator.SignOutAsync(
                 revoke,
-                warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}"),
+                isJson
+                    ? warning => jsonWarnings.Add(SecretRedactor.Redact(warning))
+                    : warning => environment.ErrorConsole.MarkupLine($"[yellow]warning:[/] {Markup.Escape(warning)}"),
                 cancellationToken).ConfigureAwait(false);
 
             var deletion = profileStore.DeleteProfile(target);
+            if (isJson)
+            {
+                if (envMatchesTarget)
+                {
+                    jsonWarnings.Add($"{AppInfo.ProfileEnvironmentVariable} is still set to '{envProfile}' in this shell. Unset it or point it to another profile.");
+                }
+
+                CliJsonWriter.Write(
+                    environment,
+                    new AuthRemoveJsonResponse(
+                        Command: "auth remove",
+                        Ok: true,
+                        DryRun: false,
+                        Profile: target,
+                        Revoke: revoke,
+                        WasActive: deletion.WasActive,
+                        NewActiveProfile: deletion.NewActiveProfile,
+                        HasSignIn: signedOut,
+                        HasDefaults: preview.HasDefaults,
+                        HasProfileClientSecret: preview.HasProfileClientSecret,
+                        SavedProgressCount: preview.SavedProgressCount,
+                        RequiresForce: false,
+                        EnvProfileOverride: envOverride,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.AuthRemoveJsonResponse);
+                return ExitCodes.Success;
+            }
+
             environment.Console.MarkupLine(
                 $"Removed profile '[bold]{Markup.Escape(target)}[/]'{(signedOut && revoke ? " and revoked access at Google" : string.Empty)}.");
             if (deletion.WasActive)
@@ -1132,11 +1577,10 @@ internal static class AuthCommands
                     : "No profiles remain.");
             }
 
-            var envProfile = environment.GetEnvironmentVariable(AppInfo.ProfileEnvironmentVariable);
-            if (!string.IsNullOrWhiteSpace(envProfile) && ProfileName.Equals(envProfile.Trim(), target))
+            if (envMatchesTarget)
             {
                 environment.ErrorConsole.MarkupLine(
-                    $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is still set to '{Markup.Escape(envProfile)}' in this shell. Unset it or point it to another profile.");
+                    $"[yellow]warning:[/] {AppInfo.ProfileEnvironmentVariable} is still set to '{Markup.Escape(envProfile!)}' in this shell. Unset it or point it to another profile.");
             }
 
             return ExitCodes.Success;
@@ -1145,11 +1589,11 @@ internal static class AuthCommands
         return command;
     }
 
-    internal static LoginInteraction CreateLoginInteraction(CliEnvironment environment, TimeSpan timeout, string profile = ProfileName.Default) => new(
+    internal static LoginInteraction CreateLoginInteraction(CliEnvironment environment, TimeSpan timeout, string profile = ProfileName.Default, bool useErrorConsole = false) => new(
         timeout,
         notice =>
         {
-            var console = environment.Console;
+            var console = useErrorConsole ? environment.ErrorConsole : environment.Console;
             if (notice.ExtendsExistingSignIn && notice.NewScopes.Count > 0)
             {
                 console.MarkupLine($"[yellow]This needs an additional permission:[/] {Markup.Escape(FormatScopes(notice.NewScopes))}.");
@@ -1165,8 +1609,9 @@ internal static class AuthCommands
         },
         url =>
         {
-            environment.Console.MarkupLine("[grey]If the browser doesn't open, visit this URL:[/]");
-            environment.Console.WriteLine(url);
+            var console = useErrorConsole ? environment.ErrorConsole : environment.Console;
+            console.MarkupLine("[grey]If the browser doesn't open, visit this URL:[/]");
+            console.WriteLine(url);
         });
 
     internal static string FormatScopes(IEnumerable<string> scopes)

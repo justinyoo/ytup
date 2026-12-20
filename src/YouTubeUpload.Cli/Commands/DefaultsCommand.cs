@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Spectre.Console;
+using YouTubeUpload.Cli.Json;
 using YouTubeUpload.Core;
 using YouTubeUpload.Core.Metadata;
 using YouTubeUpload.Core.Profiles;
@@ -12,43 +13,71 @@ internal static class DefaultsCommand
 {
     public static Command Create(CliEnvironment environment)
     {
+        var json = CliJsonWriter.CreateOption();
         var profile = AuthCommands.CreateProfileOption();
         var command = new Command("defaults", "Show, set, or clear per-profile upload defaults.")
         {
+            json,
             profile,
             CreateShow(environment),
             CreateSet(environment),
             CreateClear(environment),
         };
 
-        command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile)));
+        command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile), parseResult.GetValue(json)));
         return command;
     }
 
     private static Command CreateShow(CliEnvironment environment)
     {
+        var json = CliJsonWriter.CreateOption();
         var profile = AuthCommands.CreateProfileOption();
         var command = new Command("show", "Show the upload defaults configured for the active or specified profile.")
         {
+            json,
             profile,
         };
 
-        command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile)));
+        command.SetAction(parseResult => Show(environment, parseResult.GetValue(profile), parseResult.GetValue(json)));
         return command;
     }
 
-    private static int Show(CliEnvironment environment, string? profileOption)
+    private static int Show(CliEnvironment environment, string? profileOption, bool isJson)
     {
         var paths = environment.ResolveAppPaths();
         var profileStore = new ProfileStore(paths);
         var resolved = environment.TryResolveProfile(paths, profileOption);
         if (resolved is null)
         {
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new DefaultsShowJsonResponse("defaults show", Ok: true, Profile: null, HasDefaults: false, ConfiguredFields: [], Defaults: null),
+                    CliJsonContext.Default.DefaultsShowJsonResponse);
+                return ExitCodes.Success;
+            }
+
             environment.Console.MarkupLine($"No profiles configured yet. Run '{AppInfo.Name} auth login' first, or pass --profile <name>.");
             return ExitCodes.Success;
         }
 
         var defaults = profileStore.LoadProfile(resolved.Name)?.Defaults;
+        if (isJson)
+        {
+            var hasDefaults = defaults is { HasAny: true };
+            CliJsonWriter.Write(
+                environment,
+                new DefaultsShowJsonResponse(
+                    "defaults show",
+                    Ok: true,
+                    resolved.Name,
+                    hasDefaults,
+                    hasDefaults ? defaults!.ConfiguredFields() : [],
+                    CliJsonMapper.ToDefaults(defaults)),
+                CliJsonContext.Default.DefaultsShowJsonResponse);
+            return ExitCodes.Success;
+        }
 
         if (defaults is not { HasAny: true })
         {
@@ -127,6 +156,7 @@ internal static class DefaultsCommand
         {
             Description = "Validate and show the resulting defaults without saving them.",
         };
+        var json = CliJsonWriter.CreateOption();
         var profile = AuthCommands.CreateProfileOption();
 
         var command = new Command("set", "Set or update per-profile upload defaults. Omitted fields keep their existing values.")
@@ -144,11 +174,14 @@ internal static class DefaultsCommand
             publicStatsViewable,
             license,
             dryRun,
+            json,
             profile,
         };
 
         command.SetAction(parseResult =>
         {
+            var isJson = parseResult.GetValue(json);
+            var isDryRun = parseResult.GetValue(dryRun);
             var hasDescription = parseResult.GetResult(description) is not null;
             var hasDescriptionFile = parseResult.GetResult(descriptionFile) is not null;
             var hasTags = parseResult.GetResult(tags) is not null;
@@ -171,7 +204,13 @@ internal static class DefaultsCommand
 
             if (hasDescription && hasDescriptionFile)
             {
-                IssueRenderer.Render(environment.ErrorConsole, [ValidationIssue.Error("description", "Set either --description or --description-file, not both.")]);
+                var conflict = new[] { ValidationIssue.Error("description", "Set either --description or --description-file, not both.") };
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "defaults set", ExitCodes.InvalidInput, conflict[0].Message, issues: conflict);
+                }
+
+                IssueRenderer.Render(environment.ErrorConsole, conflict);
                 return ExitCodes.InvalidInput;
             }
 
@@ -226,6 +265,11 @@ internal static class DefaultsCommand
 
             if (inputIssues.Count > 0)
             {
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "defaults set", ExitCodes.InvalidInput, inputIssues[0].Message, issues: inputIssues);
+                }
+
                 IssueRenderer.Render(environment.ErrorConsole, inputIssues);
                 return ExitCodes.InvalidInput;
             }
@@ -253,12 +297,39 @@ internal static class DefaultsCommand
             var relevantIssues = validation.Issues.Where(issue => issue.Field is not ("video" or "title")).ToList();
             if (relevantIssues.Any(issue => issue.Severity == IssueSeverity.Error))
             {
+                if (isJson)
+                {
+                    var firstError = relevantIssues.First(issue => issue.Severity == IssueSeverity.Error);
+                    return CliJsonWriter.WriteError(environment, "defaults set", ExitCodes.InvalidInput, firstError.Message, issues: relevantIssues);
+                }
+
                 IssueRenderer.Render(environment.ErrorConsole, relevantIssues);
                 return ExitCodes.InvalidInput;
             }
 
+            if (!isDryRun)
+            {
+                profileStore.SetDefaults(resolved.Name, merged);
+            }
+
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new DefaultsSetJsonResponse(
+                        "defaults set",
+                        Ok: true,
+                        isDryRun,
+                        resolved.Name,
+                        merged.ConfiguredFields(),
+                        CliJsonMapper.ToDefaults(merged)!,
+                        relevantIssues.Count > 0 ? CliJsonMapper.ToIssues(relevantIssues) : null),
+                    CliJsonContext.Default.DefaultsSetJsonResponse);
+                return ExitCodes.Success;
+            }
+
             IssueRenderer.Render(environment.Console, relevantIssues);
-            if (parseResult.GetValue(dryRun))
+            if (isDryRun)
             {
                 environment.Console.MarkupLine($"Would save upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                 RenderDefaultsTable(environment.Console, resolved.Name, merged);
@@ -266,7 +337,6 @@ internal static class DefaultsCommand
                 return ExitCodes.Success;
             }
 
-            profileStore.SetDefaults(resolved.Name, merged);
             environment.Console.MarkupLine($"[green]Saved[/] upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
             RenderDefaultsTable(environment.Console, resolved.Name, merged);
             return ExitCodes.Success;
@@ -294,6 +364,7 @@ internal static class DefaultsCommand
         {
             Description = "Show which defaults would be cleared without modifying the profile.",
         };
+        var json = CliJsonWriter.CreateOption();
         var profile = AuthCommands.CreateProfileOption();
 
         var command = new Command("clear", "Clear all or selected per-profile upload defaults.")
@@ -312,6 +383,7 @@ internal static class DefaultsCommand
             publicStatsViewable,
             license,
             dryRun,
+            json,
             profile,
         };
 
@@ -330,6 +402,8 @@ internal static class DefaultsCommand
             var clearEmbeddable = parseResult.GetValue(embeddable);
             var clearPublicStats = parseResult.GetValue(publicStatsViewable);
             var clearLicense = parseResult.GetValue(license);
+            var isDryRun = parseResult.GetValue(dryRun);
+            var isJson = parseResult.GetValue(json);
 
             var anyField = clearDescription || clearDescriptionFile || clearTags || clearCategory || clearLanguage || clearPlaylist
                 || clearPrivacy || clearMadeForKids || clearSyntheticMedia || clearEmbeddable || clearPublicStats || clearLicense;
@@ -346,10 +420,18 @@ internal static class DefaultsCommand
 
             var paths = environment.ResolveAppPaths();
             var profileStore = new ProfileStore(paths);
-            var isDryRun = parseResult.GetValue(dryRun);
             var resolved = environment.TryResolveProfile(paths, parseResult.GetValue(profile));
             if (resolved is null)
             {
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new DefaultsClearJsonResponse("defaults clear", Ok: true, isDryRun, Profile: null, clearAll, [], [], null, NothingToDo: true),
+                        CliJsonContext.Default.DefaultsClearJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine("No profiles configured; nothing to clear.");
                 if (isDryRun)
                 {
@@ -363,6 +445,15 @@ internal static class DefaultsCommand
 
             if (existing is not { HasAny: true })
             {
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new DefaultsClearJsonResponse("defaults clear", Ok: true, isDryRun, resolved.Name, clearAll, [], [], null, NothingToDo: true),
+                        CliJsonContext.Default.DefaultsClearJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine($"No upload defaults configured for profile '[bold]{Markup.Escape(resolved.Name)}[/]'; nothing to clear.");
                 if (isDryRun)
                 {
@@ -374,14 +465,28 @@ internal static class DefaultsCommand
 
             if (clearAll)
             {
+                var allConfigured = existing.ConfiguredFields();
+                if (!isDryRun)
+                {
+                    profileStore.SetDefaults(resolved.Name, null);
+                }
+
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new DefaultsClearJsonResponse("defaults clear", Ok: true, isDryRun, resolved.Name, All: true, allConfigured, [], null, NothingToDo: false),
+                        CliJsonContext.Default.DefaultsClearJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 if (isDryRun)
                 {
-                    environment.Console.MarkupLine($"Would clear all upload defaults ({Markup.Escape(string.Join(", ", existing.ConfiguredFields()))}) for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
+                    environment.Console.MarkupLine($"Would clear all upload defaults ({Markup.Escape(string.Join(", ", allConfigured))}) for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                     environment.Console.MarkupLine("[blue]Dry run:[/] defaults were not modified.");
                     return ExitCodes.Success;
                 }
 
-                profileStore.SetDefaults(resolved.Name, null);
                 environment.Console.MarkupLine($"[green]Cleared[/] all upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                 return ExitCodes.Success;
             }
@@ -404,6 +509,24 @@ internal static class DefaultsCommand
 
             if (updated == existing)
             {
+                if (isJson)
+                {
+                    CliJsonWriter.Write(
+                        environment,
+                        new DefaultsClearJsonResponse(
+                            "defaults clear",
+                            Ok: true,
+                            isDryRun,
+                            resolved.Name,
+                            All: false,
+                            [],
+                            existing.ConfiguredFields(),
+                            CliJsonMapper.ToDefaults(existing),
+                            NothingToDo: true),
+                        CliJsonContext.Default.DefaultsClearJsonResponse);
+                    return ExitCodes.Success;
+                }
+
                 environment.Console.MarkupLine($"None of the specified defaults were set for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                 if (isDryRun)
                 {
@@ -413,9 +536,32 @@ internal static class DefaultsCommand
                 return ExitCodes.Success;
             }
 
+            var clearedFields = existing.ConfiguredFields().Except(updated.ConfiguredFields(), StringComparer.Ordinal).ToList();
+            if (!isDryRun)
+            {
+                profileStore.SetDefaults(resolved.Name, updated);
+            }
+
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new DefaultsClearJsonResponse(
+                        "defaults clear",
+                        Ok: true,
+                        isDryRun,
+                        resolved.Name,
+                        All: false,
+                        clearedFields,
+                        updated.HasAny ? updated.ConfiguredFields() : [],
+                        CliJsonMapper.ToDefaults(updated),
+                        NothingToDo: false),
+                    CliJsonContext.Default.DefaultsClearJsonResponse);
+                return ExitCodes.Success;
+            }
+
             if (isDryRun)
             {
-                var clearedFields = existing.ConfiguredFields().Except(updated.ConfiguredFields(), StringComparer.Ordinal).ToList();
                 environment.Console.MarkupLine($"Would clear upload defaults ({Markup.Escape(string.Join(", ", clearedFields))}) for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
                 if (updated.HasAny)
                 {
@@ -430,7 +576,6 @@ internal static class DefaultsCommand
                 return ExitCodes.Success;
             }
 
-            profileStore.SetDefaults(resolved.Name, updated);
             environment.Console.MarkupLine($"[green]Updated[/] upload defaults for profile '[bold]{Markup.Escape(resolved.Name)}[/]'.");
             if (updated.HasAny)
             {

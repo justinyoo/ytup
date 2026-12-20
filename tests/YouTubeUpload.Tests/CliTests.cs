@@ -1652,6 +1652,241 @@ public sealed class CliTests : IDisposable
         Assert.Contains("--dry-run", error.ToString());
     }
 
+    [Fact]
+    public async Task AuthStatusAndList_JsonEmitsStructuredIdentityWithoutSecrets()
+    {
+        workspace.CreateClientSecret("GOCSPX-super-secret");
+        var profileStore = new ProfileStore(workspace.Paths);
+        profileStore.SetActiveProfile("default");
+        profileStore.SetIdentity("default", new ProfileIdentity
+        {
+            AccountEmail = "safe@example.com",
+            ChannelId = "UC123",
+            ChannelTitle = "Test Channel",
+            ChannelHandle = "@test",
+        });
+        profileStore.SetDefaults("default", new ProfileUploadDefaults { Privacy = PrivacyStatus.Unlisted });
+        var header = System.Buffers.Text.Base64Url.EncodeToString(System.Text.Encoding.UTF8.GetBytes("""{"alg":"RS256"}"""));
+        var payload = System.Buffers.Text.Base64Url.EncodeToString(System.Text.Encoding.UTF8.GetBytes("""{"email":"safe@example.com"}"""));
+        await StoreSignInAsync("default", $"{YouTubeScopes.ForceSsl} {YouTubeScopes.OpenId} {YouTubeScopes.Email}", $"{header}.{payload}.secret-sig");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "status", "--json"));
+        Assert.Equal(string.Empty, console.Output);
+        var statusRaw = output.ToString();
+        Assert.DoesNotContain("GOCSPX-super-secret", statusRaw);
+        Assert.DoesNotContain("secret-sig", statusRaw);
+        Assert.DoesNotContain("ya29.secret-access", statusRaw);
+        Assert.DoesNotContain("1//secret-refresh-token", statusRaw);
+
+        using (var doc = System.Text.Json.JsonDocument.Parse(statusRaw))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("auth status", root.GetProperty("command").GetString());
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("default", root.GetProperty("profile").GetString());
+            Assert.True(root.GetProperty("signedIn").GetBoolean());
+            Assert.True(root.GetProperty("hasRefreshToken").GetBoolean());
+            Assert.Equal("safe@example.com", root.GetProperty("identity").GetProperty("accountEmail").GetString());
+            Assert.Equal("UC123", root.GetProperty("identity").GetProperty("channelId").GetString());
+            Assert.Contains("youtube.force-ssl", root.GetProperty("grantedScopes").EnumerateArray().Select(e => e.GetString()));
+            Assert.Contains("privacy", root.GetProperty("defaultsConfiguredFields").EnumerateArray().Select(e => e.GetString()));
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "list", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("auth list", root.GetProperty("command").GetString());
+            Assert.Equal("default", root.GetProperty("activeProfile").GetString());
+            var first = Assert.Single(root.GetProperty("profiles").EnumerateArray());
+            Assert.Equal("default", first.GetProperty("name").GetString());
+            Assert.True(first.GetProperty("isActive").GetBoolean());
+            Assert.True(first.GetProperty("signedIn").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task AuthMutatingCommands_JsonCoversInitDryRunLoginSwitchLogoutAndRemove()
+    {
+        var download = workspace.WriteText(
+            "downloaded_client.json",
+            """{"installed":{"client_id":"111-first.apps.googleusercontent.com","client_secret":"GOCSPX-one","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token"}}""");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--no-input", "--dry-run", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("auth init", root.GetProperty("command").GetString());
+            Assert.True(root.GetProperty("dryRun").GetBoolean());
+            Assert.Equal("installed", root.GetProperty("change").GetString());
+            Assert.True(root.GetProperty("downloadDeleted").GetBoolean());
+            Assert.DoesNotContain("GOCSPX-one", output.ToString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "init", download, "--keep", "--no-input", "--json"));
+        Assert.True(File.Exists(workspace.Paths.DefaultClientSecretPath));
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "login", "--profile", "work", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("auth login", root.GetProperty("command").GetString());
+            Assert.Equal("work", root.GetProperty("profile").GetString());
+            Assert.True(root.GetProperty("usedBrowser").GetBoolean());
+            Assert.True(root.GetProperty("isActive").GetBoolean());
+        }
+
+        await StoreSignInAsync("work");
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "switch", "--profile", "work", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.Equal("auth switch", doc.RootElement.GetProperty("command").GetString());
+            Assert.Equal("work", doc.RootElement.GetProperty("profile").GetString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "logout", "--profile", "work", "--dry-run", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("dryRun").GetBoolean());
+            Assert.Equal("work", Assert.Single(doc.RootElement.GetProperty("profiles").EnumerateArray()).GetString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("auth", "remove", "--profile", "work", "--no-input", "--dry-run", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.Equal("auth remove", doc.RootElement.GetProperty("command").GetString());
+            Assert.True(doc.RootElement.GetProperty("dryRun").GetBoolean());
+            Assert.True(doc.RootElement.GetProperty("requiresForce").GetBoolean());
+            Assert.True(doc.RootElement.GetProperty("hasSignIn").GetBoolean());
+        }
+
+        Assert.Equal(string.Empty, console.Output);
+    }
+
+    [Fact]
+    public async Task DefaultsAndValidate_JsonEmitStructuredPayloadsAndValidationIssues()
+    {
+        new ProfileStore(workspace.Paths).SetActiveProfile("default");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--privacy", "unlisted", "--language", "ko", "--dry-run", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("dryRun").GetBoolean());
+            Assert.Equal("unlisted", doc.RootElement.GetProperty("defaults").GetProperty("privacy").GetString());
+            Assert.Equal("ko", doc.RootElement.GetProperty("defaults").GetProperty("language").GetString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "set", "--privacy", "unlisted", "--language", "ko", "--json"));
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "show", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("hasDefaults").GetBoolean());
+            Assert.Equal("unlisted", doc.RootElement.GetProperty("defaults").GetProperty("privacy").GetString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("defaults", "clear", "--privacy", "--dry-run", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("dryRun").GetBoolean());
+            Assert.Equal("privacy", Assert.Single(doc.RootElement.GetProperty("clearedFields").EnumerateArray()).GetString());
+            Assert.Equal("language", Assert.Single(doc.RootElement.GetProperty("remainingFields").EnumerateArray()).GetString());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("validate", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"), "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Empty(doc.RootElement.GetProperty("issues").EnumerateArray());
+        }
+
+        output.GetStringBuilder().Clear();
+        workspace.WriteText("bad.json", """{ "title": "bad<title>" }""");
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("validate", "bad.json", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+            var issues = doc.RootElement.GetProperty("issues").EnumerateArray().ToList();
+            Assert.Contains(issues, issue => issue.GetProperty("severity").GetString() == "error" && issue.GetProperty("field").GetString() == "title");
+            Assert.Contains(issues, issue => issue.GetProperty("severity").GetString() == "warning" && issue.GetProperty("field").GetString() == "video");
+        }
+    }
+
+    [Fact]
+    public async Task Upload_JsonCoversDryRunLiveExecutionAndStructuredErrors()
+    {
+        workspace.CreateVideo();
+
+        // Dry-run emits structured plan, quota, and scopes on stdout with zero Spectre output.
+        Assert.Equal(ExitCodes.Success, await RunAsync(
+            "upload", "--video", "talk.mp4", "--meta", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"),
+            "--dry-run", "--no-input", "--json"));
+        Assert.Equal(string.Empty, console.Output);
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.Equal("upload", root.GetProperty("command").GetString());
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.True(root.GetProperty("dryRun").GetBoolean());
+            Assert.Equal(1, root.GetProperty("quota").GetProperty("videoInsertCalls").GetInt32());
+            Assert.Equal(10000, root.GetProperty("quota").GetProperty("dailyLimit").GetInt32());
+            Assert.NotEmpty(root.GetProperty("steps").EnumerateArray());
+            Assert.Contains("youtube.force-ssl", root.GetProperty("authorization").GetProperty("requiredScopes").EnumerateArray().Select(e => e.GetString()));
+        }
+
+        // Missing --yes without prompts emits structured JSON error with exit code 2.
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--no-input", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(ExitCodes.InvalidInput, doc.RootElement.GetProperty("exitCode").GetInt32());
+            Assert.Contains("--yes", doc.RootElement.GetProperty("error").GetString());
+        }
+
+        // Live upload with --yes --json returns videoId, watchUrl, studioUrl.
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--video", "talk.mp4", "--title", "Keynote", "--no-input", "--yes", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            var root = doc.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.False(root.GetProperty("dryRun").GetBoolean());
+            Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("videoId").GetString()));
+            Assert.StartsWith("https://youtu.be/", root.GetProperty("watchUrl").GetString());
+            Assert.StartsWith("https://studio.youtube.com/video/", root.GetProperty("studioUrl").GetString());
+        }
+
+        // Parse error with --json emits structured JSON error envelope.
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--not-a-real-option", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(ExitCodes.InvalidInput, doc.RootElement.GetProperty("exitCode").GetInt32());
+        }
+
+        // Authentication failure with --json emits exit code 3 JSON error envelope with secrets redacted.
+        output.GetStringBuilder().Clear();
+        connector.ConnectException = new AuthenticationRequiredException("Not signed in (ya29.leaked-token).");
+        Assert.Equal(ExitCodes.AuthenticationError, await RunAsync("upload", "--video", "talk.mp4", "--title", "New", "--restart", "--no-input", "--yes", "--json"));
+        using (var doc = System.Text.Json.JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(ExitCodes.AuthenticationError, doc.RootElement.GetProperty("exitCode").GetInt32());
+            Assert.DoesNotContain("ya29.leaked-token", doc.RootElement.GetProperty("error").GetString());
+        }
+    }
+
     private Task StoreSignInAsync(string profile = ProfileName.Default, string scope = YouTubeScopes.Upload, string? idToken = null) =>
         new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(ProfileName.Normalize(profile), new Google.Apis.Auth.OAuth2.Responses.TokenResponse
         {

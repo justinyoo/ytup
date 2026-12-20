@@ -1,4 +1,5 @@
 using Spectre.Console;
+using YouTubeUpload.Cli.Json;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
@@ -13,16 +14,7 @@ internal static class ErrorReporter
     public static int Report(CliEnvironment environment, Exception exception, bool verbose)
     {
         var console = environment.ErrorConsole;
-        var (exitCode, message, hint) = exception switch
-        {
-            AuthenticationRequiredException or AuthenticationFailedException or ClientSecretsException or CredentialStoreException or OAuthStateMismatchException
-                => (ExitCodes.AuthenticationError, exception.Message, null),
-            InputFileRejectedException or ProfileException or CliUsageException => (ExitCodes.InvalidInput, exception.Message, null),
-            UploadStepFailedException failed => (ExitCodes.Error, failed.Message, DescribeResume(failed)),
-            UpdateStepFailedException failed => (ExitCodes.Error, failed.Message, $"Earlier update steps for video {failed.VideoId} may have already succeeded on YouTube. Fix the problem and run the command again."),
-            UploadException or UploadStateException or YouTubeApiException => (ExitCodes.Error, exception.Message, null),
-            _ => (ExitCodes.Error, $"Unexpected error ({exception.GetType().Name}): {exception.Message}", verbose ? null : "Run with --verbose for details."),
-        };
+        var (exitCode, message, hint, _, _) = Classify(exception, verbose);
 
         console.MarkupLine($"[red]error:[/] {Markup.Escape(SecretRedactor.Redact(message))}");
         if (hint is not null)
@@ -37,6 +29,33 @@ internal static class ErrorReporter
 
         return exitCode;
     }
+
+    public static int ReportJson(CliEnvironment environment, string command, Exception exception, bool verbose)
+    {
+        var (exitCode, message, hint, videoId, step) = Classify(exception, verbose);
+        if (verbose)
+        {
+            environment.ErrorConsole.WriteLine(SecretRedactor.Redact(exception.ToString()));
+        }
+
+        return CliJsonWriter.WriteError(environment, command, exitCode, message, hint, videoId: videoId, step: step);
+    }
+
+    private static (int ExitCode, string Message, string? Hint, string? VideoId, string? Step) Classify(Exception exception, bool verbose) =>
+        exception switch
+        {
+            AuthenticationRequiredException or AuthenticationFailedException or ClientSecretsException or CredentialStoreException or OAuthStateMismatchException
+                => (ExitCodes.AuthenticationError, exception.Message, null, null, null),
+            InputFileRejectedException or ProfileException or CliUsageException
+                => (ExitCodes.InvalidInput, exception.Message, null, null, null),
+            UploadStepFailedException failed
+                => (ExitCodes.Error, failed.Message, DescribeResume(failed), failed.VideoId, failed.Step.Title),
+            UpdateStepFailedException failed
+                => (ExitCodes.Error, failed.Message, $"Earlier update steps for video {failed.VideoId} may have already succeeded on YouTube. Fix the problem and run the command again.", failed.VideoId, failed.Step.Title),
+            UploadException or UploadStateException or YouTubeApiException
+                => (ExitCodes.Error, exception.Message, null, null, null),
+            _ => (ExitCodes.Error, $"Unexpected error ({exception.GetType().Name}): {exception.Message}", verbose ? null : "Run with --verbose for details.", null, null),
+        };
 
     private static string DescribeResume(UploadStepFailedException failed) => failed.VideoId is null
         ? "Progress is saved. Run the same command again to resume."
