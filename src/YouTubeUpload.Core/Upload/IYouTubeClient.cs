@@ -39,7 +39,82 @@ public interface IYouTubeClient
 
     /// <summary>Replaces the video's <c>status</c> part. Unset fields are reset by YouTube, so send every mutable field.</summary>
     Task UpdateVideoStatusAsync(string videoId, VideoStatusSettings status, CancellationToken cancellationToken);
+
+    /// <summary>Reads the video's <c>snippet</c>, <c>status</c>, and <c>localizations</c> parts via <c>videos.list</c>.</summary>
+    Task<VideoDetails> GetVideoAsync(string videoId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Updates only the parts present on <paramref name="payload"/> in a single <c>videos.update</c> call.
+    /// Every included part replaces all mutable fields in that part on YouTube.
+    /// </summary>
+    Task UpdateVideoAsync(VideoUpdatePayload payload, CancellationToken cancellationToken);
+
+    /// <summary>Lists existing caption tracks on <paramref name="videoId"/> via <c>captions.list</c> (requires <c>youtube.force-ssl</c>).</summary>
+    Task<IReadOnlyList<ExistingCaptionTrack>> ListCaptionsAsync(string videoId, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the caption file for an existing non-ASR caption track via <c>captions.update</c>.</summary>
+    Task UpdateCaptionAsync(string captionId, Stream content, CancellationToken cancellationToken);
+
+    /// <summary>Lists items matching <paramref name="videoId"/> inside <paramref name="playlistId"/> via <c>playlistItems.list</c>.</summary>
+    Task<IReadOnlyList<ExistingPlaylistItem>> ListPlaylistItemsAsync(string playlistId, string videoId, CancellationToken cancellationToken);
+
+    /// <summary>Removes a video from a playlist by its playlist item ID via <c>playlistItems.delete</c>.</summary>
+    Task DeletePlaylistItemAsync(string playlistItemId, CancellationToken cancellationToken);
 }
+
+public sealed record VideoSnippetSettings
+{
+    public required string Title { get; init; }
+
+    public string? Description { get; init; }
+
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    public required string CategoryId { get; init; }
+
+    public string? DefaultLanguage { get; init; }
+
+    public string? DefaultAudioLanguage { get; init; }
+}
+
+public sealed record VideoDetails
+{
+    public required string VideoId { get; init; }
+
+    public string? ChannelId { get; init; }
+
+    public string? ChannelTitle { get; init; }
+
+    public required VideoSnippetSettings Snippet { get; init; }
+
+    public required VideoStatusSettings Status { get; init; }
+
+    public IReadOnlyDictionary<string, LocalizedMetadata> Localizations { get; init; } =
+        new Dictionary<string, LocalizedMetadata>(StringComparer.Ordinal);
+}
+
+/// <summary>The exact parts to send in a single <c>videos.update</c> request. Null parts are not sent.</summary>
+public sealed record VideoUpdatePayload
+{
+    public required string VideoId { get; init; }
+
+    public VideoSnippetSettings? Snippet { get; init; }
+
+    public VideoStatusSettings? Status { get; init; }
+
+    public IReadOnlyList<LocalizedMetadata>? Localizations { get; init; }
+
+    public bool HasAnyPart => Snippet is not null || Status is not null || Localizations is { Count: > 0 };
+}
+
+public sealed record ExistingCaptionTrack(string Id, string Language, string? Name, string? TrackKind, bool IsDraft)
+{
+    public bool IsAutomatic => string.Equals(TrackKind, "ASR", StringComparison.OrdinalIgnoreCase);
+
+    public string Key => $"{Language.Trim().ToLowerInvariant()}|{(string.IsNullOrWhiteSpace(Name) ? null : Name.Trim())}";
+}
+
+public sealed record ExistingPlaylistItem(string Id, string PlaylistId, string VideoId);
 
 public sealed record VideoInsertRequest(
     string Title,

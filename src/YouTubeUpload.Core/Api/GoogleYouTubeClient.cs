@@ -157,6 +157,184 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
         await ExecuteAsync(() => service.Videos.Update(video, "status").ExecuteAsync(cancellationToken), "videos.update").ConfigureAwait(false);
     }
 
+    public async Task<VideoDetails> GetVideoAsync(string videoId, CancellationToken cancellationToken)
+    {
+        var list = service.Videos.List("snippet,status,localizations");
+        list.Id = videoId;
+        var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "videos.list").ConfigureAwait(false);
+        var video = response.Items?.FirstOrDefault()
+            ?? throw new YouTubeApiException(
+                $"YouTube didn't find the video {videoId}. Check the video ID and that the video belongs to the signed-in channel.",
+                "videoNotFound",
+                404);
+
+        var snippet = video.Snippet ?? new VideoSnippet();
+        var status = video.Status ?? new VideoStatus();
+        var localizations = new Dictionary<string, LocalizedMetadata>(StringComparer.Ordinal);
+        if (video.Localizations is not null)
+        {
+            foreach (var (lang, entry) in video.Localizations)
+            {
+                if (string.IsNullOrWhiteSpace(lang) || entry is null)
+                {
+                    continue;
+                }
+
+                localizations[lang] = new LocalizedMetadata(
+                    lang,
+                    entry.Title ?? string.Empty,
+                    MetadataValidator.NormalizeText(entry.Description ?? string.Empty));
+            }
+        }
+
+        return new VideoDetails
+        {
+            VideoId = string.IsNullOrWhiteSpace(video.Id) ? videoId : video.Id,
+            ChannelId = string.IsNullOrWhiteSpace(snippet.ChannelId) ? null : snippet.ChannelId,
+            ChannelTitle = string.IsNullOrWhiteSpace(snippet.ChannelTitle) ? null : snippet.ChannelTitle,
+            Snippet = new VideoSnippetSettings
+            {
+                Title = snippet.Title ?? string.Empty,
+                Description = string.IsNullOrEmpty(snippet.Description) ? null : MetadataValidator.NormalizeText(snippet.Description),
+                Tags = snippet.Tags?.Where(tag => !string.IsNullOrWhiteSpace(tag)).ToList() ?? [],
+                CategoryId = string.IsNullOrWhiteSpace(snippet.CategoryId) ? "22" : snippet.CategoryId,
+                DefaultLanguage = string.IsNullOrWhiteSpace(snippet.DefaultLanguage) ? null : snippet.DefaultLanguage,
+                DefaultAudioLanguage = string.IsNullOrWhiteSpace(snippet.DefaultAudioLanguage) ? null : snippet.DefaultAudioLanguage,
+            },
+            Status = new VideoStatusSettings
+            {
+                PrivacyStatus = status.PrivacyStatus ?? "private",
+                PublishAt = status.PublishAtDateTimeOffset,
+                Embeddable = status.Embeddable,
+                License = status.License,
+                PublicStatsViewable = status.PublicStatsViewable,
+                SelfDeclaredMadeForKids = status.SelfDeclaredMadeForKids,
+                ContainsSyntheticMedia = status.ContainsSyntheticMedia,
+            },
+            Localizations = localizations,
+        };
+    }
+
+    public async Task UpdateVideoAsync(VideoUpdatePayload payload, CancellationToken cancellationToken)
+    {
+        var (video, part) = BuildUpdatePayload(payload);
+        await ExecuteAsync(() => service.Videos.Update(video, part).ExecuteAsync(cancellationToken), "videos.update").ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ExistingCaptionTrack>> ListCaptionsAsync(string videoId, CancellationToken cancellationToken)
+    {
+        var list = service.Captions.List("snippet", videoId);
+        var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "captions.list").ConfigureAwait(false);
+        var tracks = new List<ExistingCaptionTrack>();
+        foreach (var item in response.Items ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(item.Id) || item.Snippet is null || string.IsNullOrWhiteSpace(item.Snippet.Language))
+            {
+                continue;
+            }
+
+            tracks.Add(new ExistingCaptionTrack(
+                item.Id,
+                item.Snippet.Language.Trim(),
+                string.IsNullOrWhiteSpace(item.Snippet.Name) ? null : item.Snippet.Name.Trim(),
+                item.Snippet.TrackKind,
+                item.Snippet.IsDraft ?? false));
+        }
+
+        return tracks;
+    }
+
+    public async Task UpdateCaptionAsync(string captionId, Stream content, CancellationToken cancellationToken)
+    {
+        var caption = new Caption { Id = captionId };
+        var upload = service.Captions.Update(caption, "snippet", content, "application/octet-stream");
+        var result = await upload.UploadAsync(cancellationToken).ConfigureAwait(false);
+        if (result.Status == UploadStatus.Failed)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw Translate(result.Exception, "captions.update");
+        }
+    }
+
+    public async Task<IReadOnlyList<ExistingPlaylistItem>> ListPlaylistItemsAsync(string playlistId, string videoId, CancellationToken cancellationToken)
+    {
+        var items = new List<ExistingPlaylistItem>();
+        string? pageToken = null;
+
+        do
+        {
+            var list = service.PlaylistItems.List("id,snippet");
+            list.PlaylistId = playlistId;
+            list.VideoId = videoId;
+            list.MaxResults = 50;
+            list.PageToken = pageToken;
+
+            var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "playlistItems.list").ConfigureAwait(false);
+            foreach (var item in response.Items ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(item.Id))
+                {
+                    continue;
+                }
+
+                items.Add(new ExistingPlaylistItem(
+                    item.Id,
+                    item.Snippet?.PlaylistId ?? playlistId,
+                    item.Snippet?.ResourceId?.VideoId ?? videoId));
+            }
+
+            pageToken = response.NextPageToken;
+        }
+        while (!string.IsNullOrEmpty(pageToken));
+
+        return items;
+    }
+
+    public async Task DeletePlaylistItemAsync(string playlistItemId, CancellationToken cancellationToken) =>
+        await ExecuteAsync(() => service.PlaylistItems.Delete(playlistItemId).ExecuteAsync(cancellationToken), "playlistItems.delete").ConfigureAwait(false);
+
+    internal static (Video Video, string Part) BuildUpdatePayload(VideoUpdatePayload payload)
+    {
+        var parts = new List<string>(3);
+        var video = new Video { Id = payload.VideoId };
+
+        if (payload.Snippet is { } snippet)
+        {
+            parts.Add("snippet");
+            video.Snippet = new VideoSnippet
+            {
+                Title = snippet.Title,
+                Description = snippet.Description ?? string.Empty,
+                Tags = snippet.Tags.Count > 0 ? [.. snippet.Tags] : null,
+                CategoryId = snippet.CategoryId,
+                DefaultLanguage = snippet.DefaultLanguage,
+                DefaultAudioLanguage = snippet.DefaultAudioLanguage,
+            };
+        }
+
+        if (payload.Status is { } status)
+        {
+            parts.Add("status");
+            video.Status = ToApiStatus(status);
+        }
+
+        if (payload.Localizations is { Count: > 0 } localizations)
+        {
+            parts.Add("localizations");
+            video.Localizations = localizations.ToDictionary(
+                entry => entry.Language,
+                entry => new VideoLocalization { Title = entry.Title, Description = entry.Description },
+                StringComparer.Ordinal);
+        }
+
+        if (parts.Count == 0)
+        {
+            throw new InvalidOperationException("At least one part must be included in a videos.update request.");
+        }
+
+        return (video, string.Join(',', parts));
+    }
+
     internal static (Video Video, string Part) BuildInsertPayload(VideoInsertRequest request)
     {
         var hasLocalizations = request.Localizations is { Count: > 0 };
@@ -232,7 +410,16 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             (_, "thumbnails.set") when status == 403 =>
                 " Custom thumbnails need a verified channel (https://www.youtube.com/verify). Verify the channel, or remove the thumbnail and run the command again.",
             ("playlistNotFound", _) => " Check the playlist ID and that the playlist belongs to the signed-in channel.",
+            ("playlistOperationUnsupported", _) => " Items can't be removed from system playlists such as the channel's uploaded videos playlist.",
             ("captionExists", _) => " A caption track with this language and name already exists on the video.",
+            (_, "captions.update") when status == 403 =>
+                " Automatic (ASR) caption tracks can't be replaced, and you need permission to edit this video's captions.",
+            ("UPDATE_TITLE_NOT_ALLOWED_DURING_TEST_AND_COMPARE", _) =>
+                " YouTube blocks title changes while a Title Test & Compare experiment is active on this video. End the experiment in YouTube Studio first.",
+            ("forbiddenPrivacySetting", _) =>
+                " YouTube rejected the privacy setting for this video (for example, a forced-private or members-only video, or temporary channel restrictions).",
+            ("forbiddenLicenseSetting", _) =>
+                " YouTube doesn't allow changing the license setting for this video.",
             ("invalidPublishAt", _) => " The scheduled time must be in the future.",
             ("invalidDescription", _) => string.Create(CultureInfo.InvariantCulture,
                 $" YouTube documents a limit of {MetadataLimits.DescriptionMaxCharacters:N0} characters, but its older API documentation said {MetadataLimits.DescriptionMaxUtf8Bytes:N0} bytes. " +
@@ -241,6 +428,10 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
                 " Set language (--language or \"language\" in JSON) when using localizations.",
             ("localizationValidationError", _) =>
                 " Check each localization's language code, title, and description.",
+            ("invalidVideoMetadata", _) =>
+                " Check the language code and each localization's language code, title, and description.",
+            ("videoNotFound", "videos.list" or "videos.update" or "captions.list") =>
+                " Check the video ID and that the video belongs to the signed-in channel.",
             ("videoNotFound", _) => " The video may have been deleted. Run the command again with --restart to upload it again.",
             _ => string.Empty,
         };

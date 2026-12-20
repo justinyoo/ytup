@@ -169,6 +169,7 @@ public sealed class UploadOrchestrator(
                 UploadSessionUri = null,
                 AppliedPrivacy = PrivacyStatus.Private,
                 AppliedPublishAt = null,
+                AppliedMetadata = AppliedMetadataState.FromRequest(request),
             });
         }
 
@@ -183,7 +184,17 @@ public sealed class UploadOrchestrator(
         {
             using var file = owner.guard.Open(caption.File.Path, InputFileKind.Caption);
             await owner.client.InsertCaptionAsync(VideoId, caption.Language, caption.Name, file.Stream, cancellationToken).ConfigureAwait(false);
-            Save(State with { Captions = [.. State.Captions, caption.Key] });
+            var fingerprints = new Dictionary<string, string>(
+                State.CaptionFingerprints ?? new Dictionary<string, string>(StringComparer.Ordinal),
+                StringComparer.Ordinal)
+            {
+                [caption.Key] = caption.File.Fingerprint,
+            };
+            Save(State with
+            {
+                Captions = State.Captions.Contains(caption.Key, StringComparer.Ordinal) ? State.Captions : [.. State.Captions, caption.Key],
+                CaptionFingerprints = fingerprints,
+            });
         }
 
         public async Task AddToPlaylistAsync(CancellationToken cancellationToken)
@@ -217,7 +228,22 @@ public sealed class UploadOrchestrator(
             };
 
             await owner.client.UpdateVideoStatusAsync(videoId, target, cancellationToken).ConfigureAwait(false);
-            Save(State with { AppliedPrivacy = request.Privacy, AppliedPublishAt = request.PublishAt });
+            var updatedMetadata = State.AppliedMetadata is { } applied
+                ? applied with
+                {
+                    Embeddable = request.Embeddable ?? applied.Embeddable,
+                    License = request.License?.ToApiValue() ?? applied.License,
+                    PublicStatsViewable = request.PublicStatsViewable ?? applied.PublicStatsViewable,
+                    SelfDeclaredMadeForKids = request.SelfDeclaredMadeForKids ?? applied.SelfDeclaredMadeForKids,
+                    ContainsSyntheticMedia = request.ContainsSyntheticMedia ?? applied.ContainsSyntheticMedia,
+                }
+                : null;
+            Save(State with
+            {
+                AppliedPrivacy = request.Privacy,
+                AppliedPublishAt = request.PublishAt,
+                AppliedMetadata = updatedMetadata,
+            });
         }
 
         private void Save(UploadState updated)
