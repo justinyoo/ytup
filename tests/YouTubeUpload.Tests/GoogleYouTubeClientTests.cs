@@ -78,6 +78,67 @@ public sealed class GoogleYouTubeClientTests
         Assert.Contains("\"description\":\"한국어 설명\"", json);
     }
 
+    [Fact]
+    public void BuildUpdatePayload_SendsOnlyIncludedPartsAndPreservesAudioLanguageAndClearsEmptyFields()
+    {
+        var (video, part) = GoogleYouTubeClient.BuildUpdatePayload(new VideoUpdatePayload
+        {
+            VideoId = "dQw4w9WgXcQ",
+            Snippet = new VideoSnippetSettings
+            {
+                Title = "Updated",
+                Description = null,
+                Tags = [],
+                CategoryId = "28",
+                DefaultLanguage = "ko",
+                DefaultAudioLanguage = "ko",
+            },
+        });
+
+        Assert.Equal("snippet", part);
+        var json = NewtonsoftJsonSerializer.Instance.Serialize(video);
+        Assert.Contains("\"id\":\"dQw4w9WgXcQ\"", json);
+        Assert.Contains("\"title\":\"Updated\"", json);
+        Assert.Contains("\"description\":\"\"", json);
+        Assert.Contains("\"categoryId\":\"28\"", json);
+        Assert.Contains("\"defaultAudioLanguage\":\"ko\"", json);
+        Assert.DoesNotContain("\"tags\"", json);
+        Assert.DoesNotContain("\"status\"", json);
+        Assert.DoesNotContain("\"localizations\"", json);
+    }
+
+    [Fact]
+    public void BuildUpdatePayload_CombinesChangedPartsIntoSingleRequest()
+    {
+        var (video, part) = GoogleYouTubeClient.BuildUpdatePayload(new VideoUpdatePayload
+        {
+            VideoId = "dQw4w9WgXcQ",
+            Snippet = new VideoSnippetSettings
+            {
+                Title = "Updated",
+                Description = "Desc",
+                Tags = ["dotnet"],
+                CategoryId = "28",
+                DefaultLanguage = "en",
+                DefaultAudioLanguage = "en",
+            },
+            Status = new VideoStatusSettings
+            {
+                PrivacyStatus = "private",
+                Embeddable = true,
+                License = "youtube",
+                PublicStatsViewable = true,
+            },
+            Localizations = [new LocalizedMetadata("ko", "한국어", "한국어 설명")],
+        });
+
+        Assert.Equal("snippet,status,localizations", part);
+        var json = NewtonsoftJsonSerializer.Instance.Serialize(video);
+        Assert.Contains("\"privacyStatus\":\"private\"", json);
+        Assert.Contains("\"embeddable\":true", json);
+        Assert.Contains("\"ko\"", json);
+    }
+
     [Theory]
     [InlineData("thumbnails.set", "forbidden", HttpStatusCode.Forbidden, "verified channel")]
     [InlineData("videos.insert", "quotaExceeded", HttpStatusCode.Forbidden, "quota")]
@@ -85,6 +146,13 @@ public sealed class GoogleYouTubeClientTests
     [InlineData("videos.insert", "invalidDescription", HttpStatusCode.BadRequest, "shorten it to 5,000 bytes")]
     [InlineData("videos.insert", "defaultLanguageNotSet", HttpStatusCode.BadRequest, "Set language")]
     [InlineData("videos.insert", "localizationValidationError", HttpStatusCode.BadRequest, "Check each localization")]
+    [InlineData("videos.update", "UPDATE_TITLE_NOT_ALLOWED_DURING_TEST_AND_COMPARE", HttpStatusCode.BadRequest, "Title Test & Compare")]
+    [InlineData("videos.update", "forbiddenPrivacySetting", HttpStatusCode.Forbidden, "forced-private")]
+    [InlineData("videos.update", "forbiddenLicenseSetting", HttpStatusCode.Forbidden, "license")]
+    [InlineData("videos.update", "invalidVideoMetadata", HttpStatusCode.BadRequest, "language code")]
+    [InlineData("playlistItems.delete", "playlistOperationUnsupported", HttpStatusCode.BadRequest, "system playlists")]
+    [InlineData("captions.update", "forbidden", HttpStatusCode.Forbidden, "ASR")]
+    [InlineData("videos.list", "videoNotFound", HttpStatusCode.NotFound, "signed-in channel")]
     public void Translate_AddsActionableHints(string operation, string reason, HttpStatusCode status, string hint)
     {
         var exception = new GoogleApiException("youtube", "failed")
