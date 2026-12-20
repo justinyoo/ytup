@@ -1,0 +1,7 @@
+{
+  "name": "ytup-prepare",
+  "version": "1.0.0",
+  "description": "Draft and validate video.json, descriptions, chapters, tags, captions, and localizations locally with zero API quota.",
+  "license": "MIT",
+  "skills": "./"
+}

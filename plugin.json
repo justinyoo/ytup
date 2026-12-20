@@ -12,7 +12,11 @@
     "youtube",
     "ytup",
     "skills",
-    "agent-skills"
+    "agent-skills",
+    "ytup-prepare",
+    "ytup-setup",
+    "ytup-update",
+    "ytup-upload"
   ],
   "repository": "https://github.com/justinyoo/ytup"
 }
