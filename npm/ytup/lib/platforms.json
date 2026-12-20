@@ -1,0 +1,56 @@
+[
+  {
+    "rid": "win-x64",
+    "pkgName": "@ytup/win32-x64",
+    "os": "win32",
+    "cpu": "x64",
+    "libc": null,
+    "binary": "ytup.exe",
+    "label": "Windows x64"
+  },
+  {
+    "rid": "win-arm64",
+    "pkgName": "@ytup/win32-arm64",
+    "os": "win32",
+    "cpu": "arm64",
+    "libc": null,
+    "binary": "ytup.exe",
+    "label": "Windows ARM64"
+  },
+  {
+    "rid": "osx-arm64",
+    "pkgName": "@ytup/darwin-arm64",
+    "os": "darwin",
+    "cpu": "arm64",
+    "libc": null,
+    "binary": "ytup",
+    "label": "macOS Apple Silicon (arm64)"
+  },
+  {
+    "rid": "osx-x64",
+    "pkgName": "@ytup/darwin-x64",
+    "os": "darwin",
+    "cpu": "x64",
+    "libc": null,
+    "binary": "ytup",
+    "label": "macOS Intel (x64)"
+  },
+  {
+    "rid": "linux-x64",
+    "pkgName": "@ytup/linux-x64",
+    "os": "linux",
+    "cpu": "x64",
+    "libc": "glibc",
+    "binary": "ytup",
+    "label": "Linux x64 (glibc)"
+  },
+  {
+    "rid": "linux-arm64",
+    "pkgName": "@ytup/linux-arm64",
+    "os": "linux",
+    "cpu": "arm64",
+    "libc": "glibc",
+    "binary": "ytup",
+    "label": "Linux ARM64 (glibc)"
+  }
+]

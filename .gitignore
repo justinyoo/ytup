@@ -425,6 +425,10 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# ytup: keep the npm launcher under npm/ytup/bin/ tracked despite Visual Studio's **/[Bb]in/* rule.
+!npm/ytup/bin/
+!npm/ytup/bin/**
+
 # ytup: never commit OAuth client secrets, tokens, or local upload state.
 client_secret*.json
 *.token

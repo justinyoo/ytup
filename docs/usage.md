@@ -4,6 +4,13 @@ Complete command and metadata reference for `ytup`. For initial OAuth setup and 
 
 ## Running without installing
 
+With [Node.js 22 LTS](https://nodejs.org/) or later, run `ytup` directly from npm with `npx` on Windows, macOS, or glibc-based Linux (`x64`/`arm64`)—no .NET runtime is required:
+
+```bash
+npx @ytup/cli auth status
+npx @ytup/cli --help
+```
+
 With the .NET 10 SDK or later, run `ytup` directly from nuget.org with `dnx` (self-contained packages are picked automatically on Windows, macOS, and Linux `x64`/`arm64`; other platforms use the framework-dependent fallback and need the .NET 11 runtime or later):
 
 ```bash
@@ -33,7 +40,7 @@ dotnet build
 .\src\YouTubeUpload.Cli\bin\Debug\net11.0\ytup.exe auth status
 ```
 
-Where this documentation shows `ytup`, use the form you chose. All of them share the settings folder `~/.ytup`, so you stay signed in.
+Where this documentation shows `ytup`, use whichever form you prefer. Every installation and execution method—including npm and the .NET tool—shares the `~/.ytup` settings folder, so sign-ins, profiles, defaults, and saved progress carry over. If both global tools are installed, `PATH` order determines which `ytup` runs.
 
 ## Commands
 
