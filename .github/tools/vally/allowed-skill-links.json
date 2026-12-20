@@ -1,0 +1,22 @@
+{
+  "ytup-setup": [
+    "../ytup-prepare/SKILL.md",
+    "../ytup-upload/SKILL.md",
+    "../ytup-update/SKILL.md"
+  ],
+  "ytup-prepare": [
+    "../ytup-setup/SKILL.md",
+    "../ytup-upload/SKILL.md",
+    "../ytup-update/SKILL.md"
+  ],
+  "ytup-upload": [
+    "../ytup-setup/SKILL.md",
+    "../ytup-prepare/SKILL.md",
+    "../ytup-update/SKILL.md"
+  ],
+  "ytup-update": [
+    "../ytup-setup/SKILL.md",
+    "../ytup-prepare/SKILL.md",
+    "../ytup-upload/SKILL.md"
+  ]
+}
