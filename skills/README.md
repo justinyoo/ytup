@@ -4,11 +4,11 @@ Focused, job-to-be-done Agent Skills that guide AI coding agents through `ytup` 
 
 ## Typical workflow
 
-```text
-ytup-setup  ->  ytup-prepare  ->  ytup-upload  ->  ytup-update
- (OAuth,          (local            (dry-run,        (live diff,
-  profiles,        video.json &      approval,        approval,
-  defaults)        validation)       upload/resume)   edit video)
+```mermaid
+flowchart LR
+    A["ytup-setup<br/>OAuth, profiles, defaults"] --> B["ytup-prepare<br/>video.json & validation<br/>(local, 0 quota)"]
+    B --> C["ytup-upload<br/>dry-run -> approval -> upload"]
+    C --> D["ytup-update<br/>live diff -> approval -> edit"]
 ```
 
 ## Available skills
