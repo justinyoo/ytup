@@ -32,6 +32,7 @@ dnx ytup upload --video my-video.mp4
 ```
 
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
+- Without .NET installed, you can also install from [npmjs.com](https://www.npmjs.com/package/ytup) with `npm install --global ytup` or run once with `npx ytup` (Node.js 22 LTS or later). Both installs share `~/.ytup`; if both are installed, `PATH` order decides which `ytup` runs.
 
 ## Quickstart
 
