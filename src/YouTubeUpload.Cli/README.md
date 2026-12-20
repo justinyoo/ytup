@@ -6,7 +6,7 @@
 - **Options**: pass the title, tags, localizations, thumbnail, captions, playlist, and privacy or schedule on the command line.
 - **JSON metadata**: keep the metadata in a JSON file with schema-backed completion and validation in VS Code.
 
-Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. You can also edit already uploaded videos with `ytup update`, and manage multiple Google accounts and YouTube channels with named **profiles** (`auth login --profile`, `auth switch --profile`, `auth list`) and per-profile upload defaults (`ytup defaults`).
+Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. You can also edit uploaded videos with `ytup update`, and manage multiple Google accounts and YouTube channels with named **profiles** (`auth login --profile`, `auth switch --profile`, `auth list`) and per-profile upload defaults (`ytup defaults`).
 
 ## Requirements
 
@@ -46,7 +46,7 @@ ytup auth login
 # Upload your video; ytup asks for the rest
 ytup upload --video my-video.mp4
 
-# Edit an uploaded video's metadata, localizations, thumbnail, captions, playlists, or visibility
+# Preview an edit to an uploaded video without writing anything (requires a sign-in)
 ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry-run
 ```
 

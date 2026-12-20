@@ -6,7 +6,7 @@
 - **Options**: pass the title, tags, localizations, thumbnail, captions, playlist, and privacy or schedule on the command line.
 - **JSON metadata**: keep the metadata in a JSON file with schema-backed completion and validation in VS Code.
 
-Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. You can also edit already uploaded videos with `ytup update`, and manage multiple Google accounts and YouTube channels with named **profiles** (`auth login --profile`, `auth switch --profile`, `auth list`) and per-profile upload defaults (`ytup defaults`).
+Every upload is validated against YouTube's limits first, uploaded as **private**, then gets its thumbnail, captions, and playlist, and only then becomes public or unlisted (or is scheduled). If anything fails, the video stays private, and running the same command again resumes where it stopped, including an interrupted upload. You can also edit uploaded videos with `ytup update`, and manage multiple Google accounts and YouTube channels with named **profiles** (`auth login --profile`, `auth switch --profile`, `auth list`) and per-profile upload defaults (`ytup defaults`).
 
 ## Documentation quick links
 
@@ -51,8 +51,8 @@ ytup upload --video my-video.mp4
 ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry-run
 ```
 
-- `--dry-run` needs neither a client secret nor a sign-in. With an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder.
-- The last step uploads your own video interactively rather than the sample: the sample sets a custom thumbnail, which needs a [verified channel](https://www.youtube.com/verify), so on an unverified channel the run stops at the thumbnail step and the video stays private.
+- `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff.
+- The `ytup upload --video my-video.mp4` step uploads your own video interactively rather than the sample: the sample sets a custom thumbnail, which needs a [verified channel](https://www.youtube.com/verify), so on an unverified channel the run stops at the thumbnail step and the video stays private.
 
 ## Security
 
