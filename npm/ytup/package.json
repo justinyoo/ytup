@@ -1,0 +1,45 @@
+{
+  "name": "ytup",
+  "version": "0.0.0-dev",
+  "description": "Upload, update, and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.",
+  "license": "MIT",
+  "author": "Justin Yoo",
+  "homepage": "https://github.com/justinyoo/ytup#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/justinyoo/ytup.git"
+  },
+  "bugs": {
+    "url": "https://github.com/justinyoo/ytup/issues"
+  },
+  "keywords": [
+    "youtube",
+    "upload",
+    "video",
+    "cli",
+    "ytup"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "ytup": "bin/ytup.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "optionalDependencies": {
+    "@ytup/win32-x64": "0.0.0-dev",
+    "@ytup/win32-arm64": "0.0.0-dev",
+    "@ytup/darwin-arm64": "0.0.0-dev",
+    "@ytup/darwin-x64": "0.0.0-dev",
+    "@ytup/linux-x64": "0.0.0-dev",
+    "@ytup/linux-arm64": "0.0.0-dev"
+  }
+}
