@@ -5,6 +5,7 @@ import {
   BUGS_URL,
   HOMEPAGE_URL,
   MAIN_PACKAGE_NAME,
+  NUGET_PACKAGE_ID,
   PLATFORMS,
   REPO_ROOT,
   REPOSITORY_URL,
@@ -57,7 +58,7 @@ export function detectVersionFromNupkgs(nupkgDir) {
   }
 
   const firstRid = PLATFORMS[0].rid;
-  const prefix = `${MAIN_PACKAGE_NAME}.${firstRid}.`;
+  const prefix = `${NUGET_PACKAGE_ID}.${firstRid}.`;
   const suffix = ".nupkg";
   const matches = readdirSync(nupkgDir).filter((name) => name.startsWith(prefix) && name.endsWith(suffix));
   if (matches.length !== 1) {
@@ -86,7 +87,7 @@ export function packNpmPackages({
   const packedTarballs = [];
 
   for (const platform of PLATFORMS) {
-    const nupkgName = `${MAIN_PACKAGE_NAME}.${platform.rid}.${resolvedVersion}.nupkg`;
+    const nupkgName = `${NUGET_PACKAGE_ID}.${platform.rid}.${resolvedVersion}.nupkg`;
     const nupkgPath = path.join(nupkgDir, nupkgName);
     if (!existsSync(nupkgPath)) {
       throw new Error(`Missing RID NuGet package: ${nupkgPath}`);
@@ -127,8 +128,8 @@ export function packNpmPackages({
     packedTarballs.push({ name: platform.pkgName, path: tgzPath });
   }
 
-  // Stage and pack the main 'ytup' package.
-  const mainStage = path.join(stageDir, MAIN_PACKAGE_NAME);
+  // Stage and pack the main '@ytup/cli' package.
+  const mainStage = path.join(stageDir, MAIN_PACKAGE_NAME.replace(/^@/, "").replaceAll("/", "-"));
   cpSync(mainSourceDir, mainStage, { recursive: true });
   copyFileSync(licensePath, path.join(mainStage, "LICENSE"));
   chmodSync(path.join(mainStage, "bin", "ytup.js"), 0o755);

@@ -43,6 +43,8 @@ public sealed class NpmPackageTests
             .ToArray();
         Assert.Equal(npmPkgNames, optionalDeps);
 
+        Assert.Equal("@ytup/cli", root.GetProperty("name").GetString());
+        Assert.Equal("bin/ytup.js", root.GetProperty("bin").GetProperty("ytup").GetString());
         Assert.Equal(">=22", root.GetProperty("engines").GetProperty("node").GetString());
         Assert.False(root.TryGetProperty("scripts", out _), "npm/ytup/package.json must not declare lifecycle scripts such as postinstall.");
         Assert.False(root.TryGetProperty("dependencies", out _), "npm/ytup/package.json must not declare runtime npm dependencies.");

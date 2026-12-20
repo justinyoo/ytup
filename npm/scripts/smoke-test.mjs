@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAIN_PACKAGE_NAME, PLATFORMS, REPO_ROOT } from "./platforms.mjs";
+import { CLI_COMMAND_NAME, MAIN_PACKAGE_NAME, PLATFORMS, REPO_ROOT } from "./platforms.mjs";
 import { startLocalRegistry } from "./smoke-registry.mjs";
 import { runNpmAsync } from "./tar-zip.mjs";
 
@@ -98,9 +98,9 @@ export async function runSmokeTest({ tarballDir, version, expectedPkg }) {
     assertStatus(install, 0, "npm install --global");
 
     const globalModules = getGlobalNodeModules(globalPrefix);
-    const ytupModules = path.join(globalModules, MAIN_PACKAGE_NAME, "node_modules");
+    const ytupModules = path.join(globalModules, ...MAIN_PACKAGE_NAME.split("/"), "node_modules");
 
-    // npm may hoist the optional dependency to globalModules or nest it under ytup/node_modules.
+    // npm may hoist the optional dependency to globalModules or nest it under @ytup/cli/node_modules.
     const isInstalled = (pkgName) =>
       existsSync(path.join(globalModules, ...pkgName.split("/"), "package.json")) ||
       existsSync(path.join(ytupModules, ...pkgName.split("/"), "package.json"));
@@ -116,7 +116,7 @@ export async function runSmokeTest({ tarballDir, version, expectedPkg }) {
     }
     console.log(`Verified only '${targetPkg}' was installed among ${PLATFORMS.length} platform packages.`);
 
-    const binPath = getGlobalBin(globalPrefix, MAIN_PACKAGE_NAME);
+    const binPath = getGlobalBin(globalPrefix, CLI_COMMAND_NAME);
     if (!existsSync(binPath)) {
       throw new Error(`Installed launcher shim not found at '${binPath}'.`);
     }
@@ -192,7 +192,7 @@ export async function runSmokeTest({ tarballDir, version, expectedPkg }) {
       omitOptionalPrefix,
       "node_modules",
       ".bin",
-      process.platform === "win32" ? `${MAIN_PACKAGE_NAME}.cmd` : MAIN_PACKAGE_NAME,
+      process.platform === "win32" ? `${CLI_COMMAND_NAME}.cmd` : CLI_COMMAND_NAME,
     );
     const omitResult = runCommand(omitBin, ["--version"], isolatedEnv);
     assertStatus(omitResult, 1, "ytup --version with --omit=optional");

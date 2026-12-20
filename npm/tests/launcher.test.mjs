@@ -257,6 +257,8 @@ test("package.json builders set libc on Linux only, exact optionalDependencies, 
 
   const template = JSON.parse(readFileSync(path.join(REPO_ROOT, "npm", "ytup", "package.json"), "utf8"));
   const mainPkg = buildMainPackageJson(template, "0.6.0");
+  assert.equal(mainPkg.name, "@ytup/cli");
+  assert.equal(mainPkg.bin.ytup, "bin/ytup.js");
   assert.equal(mainPkg.version, "0.6.0");
   assert.equal(mainPkg.engines.node, ">=22");
   for (const platform of PLATFORMS) {

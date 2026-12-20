@@ -64,7 +64,7 @@ function resolveBinary({
     throw new Error(
       `ytup: Platform package '${entry.pkgName}' is not installed. ` +
         `This usually happens when optional dependencies were skipped (for example with '--omit=optional' or '--no-optional'). ` +
-        `Reinstall without skipping optional dependencies: 'npm install --global ytup'.`,
+        `Reinstall without skipping optional dependencies: 'npm install --global @ytup/cli'.`,
     );
   }
 
@@ -72,7 +72,7 @@ function resolveBinary({
   if (!existsSync(binaryPath)) {
     throw new Error(
       `ytup: Expected binary '${binaryPath}' was not found inside '${entry.pkgName}'. ` +
-        `Reinstall the package: 'npm install --global ytup'.`,
+        `Reinstall the package: 'npm install --global @ytup/cli'.`,
     );
   }
 

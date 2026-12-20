@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(scriptsDir, "..", "..");
-export const MAIN_PACKAGE_NAME = "ytup";
+export const CLI_COMMAND_NAME = "ytup";
+export const NUGET_PACKAGE_ID = "ytup";
+export const MAIN_PACKAGE_NAME = "@ytup/cli";
 export const ORG_SCOPE = "@ytup";
 export const REPOSITORY_URL = "git+https://github.com/justinyoo/ytup.git";
 export const HOMEPAGE_URL = "https://github.com/justinyoo/ytup#readme";
