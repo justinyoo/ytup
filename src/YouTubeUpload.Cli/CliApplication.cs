@@ -15,12 +15,13 @@ public static class CliApplication
             Recursive = true,
         };
 
-        var root = new RootCommand("Upload and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.")
+        var root = new RootCommand("Upload, update, and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.")
         {
             verbose,
             AuthCommands.Create(environment),
             DefaultsCommand.Create(environment),
             UploadCommand.Create(environment, verbose),
+            UpdateCommand.Create(environment, verbose),
             ValidateCommand.Create(environment),
             SchemaCommand.Create(environment),
         };
@@ -39,6 +40,10 @@ public static class CliApplication
                 if (parseResult.CommandResult.Command.Name == "upload")
                 {
                     await environment.Error.WriteLineAsync("Give the video file with --video <file> or -v <file>.").ConfigureAwait(false);
+                }
+                else if (parseResult.CommandResult.Command.Name == "update")
+                {
+                    await environment.Error.WriteLineAsync("Give the video ID or URL with --video-id <id>, or a local file with --video <file>.").ConfigureAwait(false);
                 }
                 else if (parseResult.CommandResult.Command.Name is "switch" or "remove")
                 {
