@@ -54,6 +54,10 @@ public static partial class MetadataLoader
     {
         Video = Resolve(metadata.Video, baseDirectory),
         DescriptionFile = Resolve(metadata.DescriptionFile, baseDirectory),
+        Localizations = metadata.Localizations?.ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value with { DescriptionFile = Resolve(entry.Value.DescriptionFile, baseDirectory) },
+            StringComparer.Ordinal),
         Thumbnail = Resolve(metadata.Thumbnail, baseDirectory),
         Captions = metadata.Captions?.Select(caption => caption with { File = Resolve(caption.File, baseDirectory)! }).ToList(),
     };
@@ -97,6 +101,7 @@ public static partial class MetadataLoader
         _ when typeName.Contains("VideoLicense", StringComparison.Ordinal) => "one of youtube, creativeCommon",
         _ when typeName.Contains("String", StringComparison.Ordinal) && typeName.Contains("List", StringComparison.Ordinal) => "an array of strings",
         _ when typeName.Contains("CaptionMetadata", StringComparison.Ordinal) && typeName.Contains("List", StringComparison.Ordinal) => "an array of caption objects",
+        _ when typeName.Contains("LocalizationMetadata", StringComparison.Ordinal) => "a localization object with title and description or descriptionFile",
         _ when typeName.Contains("String", StringComparison.Ordinal) => "a string",
         _ => "the expected type",
     };

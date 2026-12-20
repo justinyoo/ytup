@@ -21,15 +21,15 @@ public static class MetadataSchema
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    private static readonly JsonSchemaExporterOptions ExporterOptions = new()
+    {
+        TreatNullObliviousAsNonNullable = true,
+        TransformSchemaNode = Annotate,
+    };
+
     public static JsonObject Create()
     {
-        var exporterOptions = new JsonSchemaExporterOptions
-        {
-            TreatNullObliviousAsNonNullable = true,
-            TransformSchemaNode = Annotate,
-        };
-
-        var exported = MetadataJsonContext.Default.VideoMetadata.GetJsonSchemaAsNode(exporterOptions).AsObject();
+        var exported = MetadataJsonContext.Default.VideoMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject();
 
         var schema = new JsonObject
         {
@@ -57,22 +57,29 @@ public static class MetadataSchema
 
     private static JsonNode Annotate(JsonSchemaExporterContext context, JsonNode schema)
     {
-        if (schema is not JsonObject node)
-        {
-            return schema;
-        }
-
         var provider = context.PropertyInfo?.AttributeProvider;
         var description = provider is not null
             ? GetAttribute<DescriptionAttribute>(provider)?.Description
             : context.TypeInfo.Type.GetCustomAttribute<DescriptionAttribute>()?.Description;
+        var constraint = provider is not null ? GetAttribute<SchemaConstraintAttribute>(provider) : null;
+
+        // Custom converter properties export as an empty/true schema; build the Draft-07 map schema explicitly.
+        if (context.PropertyInfo?.PropertyType == typeof(IReadOnlyDictionary<string, LocalizationMetadata>))
+        {
+            return CreateLocalizationsSchema(description, constraint);
+        }
+
+        if (schema is not JsonObject node)
+        {
+            return schema;
+        }
 
         if (description is not null && !node.ContainsKey("description"))
         {
             node.Insert(0, "description", description);
         }
 
-        if (provider is not null && GetAttribute<SchemaConstraintAttribute>(provider) is { } constraint)
+        if (constraint is not null)
         {
             if (constraint.MinLength >= 0)
             {
@@ -96,6 +103,47 @@ public static class MetadataSchema
         }
 
         return node;
+    }
+
+    private static JsonObject CreateLocalizationsSchema(string? description, SchemaConstraintAttribute? constraint)
+    {
+        var entry = MetadataJsonContext.Default.LocalizationMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject();
+        if (entry["properties"] is JsonObject properties)
+        {
+            foreach (var (_, value) in properties)
+            {
+                if (value is JsonObject property)
+                {
+                    property["type"] = "string";
+                }
+            }
+        }
+
+        var additionalProperties = entry["additionalProperties"];
+        entry.Remove("additionalProperties");
+        entry["required"] = new JsonArray("title");
+        entry["oneOf"] = new JsonArray(
+            new JsonObject { ["required"] = new JsonArray("description") },
+            new JsonObject { ["required"] = new JsonArray("descriptionFile") });
+        if (additionalProperties is not null)
+        {
+            entry["additionalProperties"] = additionalProperties;
+        }
+
+        var map = new JsonObject();
+        if (description is not null)
+        {
+            map["description"] = description;
+        }
+
+        map["type"] = new JsonArray("object", "null");
+        if (constraint?.KeyPattern is { } keyPattern)
+        {
+            map["propertyNames"] = new JsonObject { ["pattern"] = keyPattern };
+        }
+
+        map["additionalProperties"] = entry;
+        return map;
     }
 
     private static T? GetAttribute<T>(ICustomAttributeProvider provider)

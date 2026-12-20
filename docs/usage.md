@@ -138,7 +138,7 @@ ytup defaults clear --profile work --description --tags
 ytup defaults clear --profile work --all
 ```
 
-- Supported fields: `--description` (`-d`), `--description-file` (stored as an absolute path), `--tags`, `--category`, `--language`, `--playlist`, `--privacy` (`private`, `unlisted`, `public`), `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license`. Per-video fields (`--video`, `--title`, `--thumbnail`, `--caption`, `--publish-at`) are intentionally excluded.
+- Supported fields: `--description` (`-d`), `--description-file` (stored as an absolute path), `--tags`, `--category`, `--language`, `--playlist`, `--privacy` (`private`, `unlisted`, `public`), `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license`. Per-video fields (`--video`, `--title`, `--localized-*`, `--thumbnail`, `--caption`, `--publish-at`) are intentionally excluded.
 - `defaults set` merges incrementally with existing defaults and validates every field before saving. Setting `--description` replaces any saved `--description-file`, and vice versa.
 - During `ytup upload`, CLI options and `--meta` values overwrite profile defaults field by field (including `description` and `tags`). In interactive guided mode (`ytup upload`):
   - Declining the description editor keeps the default description; opening the editor pre-fills it with the default description or description file so you can edit it as a template.
@@ -152,7 +152,7 @@ ytup defaults clear --profile work --all
 ytup upload
 ```
 
-With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, and privacy or schedule. If you give only the video (`ytup upload --video demo.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
+With no metadata, `ytup` asks for the video file, title, description, tags, thumbnail, captions, optional localized titles and descriptions, and privacy or schedule. If you give only the video (`ytup upload --video demo.mp4`), it skips the file question and asks for the rest. The description opens in `$VISUAL` or `$EDITOR`, or else in Notepad on Windows and in `nano` or `vi` elsewhere; for each localization you can either write the required description in your editor or point to a `.txt`/`.md` file. `ytup` then shows a summary of every value and step and asks for confirmation. If your editor returns right away (for example VS Code without `--wait`, or Notepad opening the file as a tab in an existing window), `ytup` waits until you press Enter.
 
 ## Command-line options
 
@@ -161,6 +161,9 @@ ytup upload --video demo.mp4 \
   --title "Building AI apps with .NET" \
   --description-file description.md \
   --tags dotnet ai \
+  --language en \
+  --localized-title "ko=.NET으로 AI 앱 만들기" \
+  --localized-description-file ko=description-ko.md \
   --thumbnail thumb.png \
   --caption en=en.srt ko=ko.vtt \
   --playlist "https://www.youtube.com/playlist?list=PL..." \
@@ -170,7 +173,7 @@ ytup upload --video demo.mp4 \
 
 - In PowerShell, end each line with a backtick (`` ` ``) instead of `\`, or put the command on one line.
 - `-v` is short for `--video`.
-- `--tags` and `--caption` take several values separated by spaces, or you can repeat them. Tags can also be separated by commas; quote a tag that contains a space.
+- `--tags`, `--caption`, and `--localized-*` take several values separated by spaces, or you can repeat them. Tags can also be separated by commas; quote a value that contains a space.
 - Replace `PL...` with your playlist's ID or URL.
 - `--publish-at` must be in the future. Without an offset, it's your local time.
 - When you pass any metadata besides the video, `ytup` prompts only for required values that are still missing: the video file and the title.
@@ -187,7 +190,10 @@ ytup upload --video demo.mp4 \
 | `--description-file <file>` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description. |
 | `--tags <tags>` | `tags` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
-| `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. |
+| `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. Required when `localizations` is set. |
+| `--localized-title <lang>=<title>` | `localizations.<lang>.title` | Repeatable (or space-separated when quoted). 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
+| `--localized-description <lang>=<text>` | `localizations.<lang>.description` | Repeatable. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
+| `--localized-description-file <lang>=<file>` | `localizations.<lang>.descriptionFile` | Repeatable. `.txt` or `.md` file holding the localized description. Merges with `--meta` by language. |
 | `--thumbnail <file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
 | `--caption <lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
@@ -215,6 +221,12 @@ ytup upload --video demo.mp4 \
   "tags": ["dotnet", "ai"],
   "category": "Science & Technology",
   "language": "en",
+  "localizations": {
+    "ko": {
+      "title": ".NET으로 AI 앱 만들기",
+      "descriptionFile": "description-ko.md"
+    }
+  },
   "thumbnail": "thumb.png",
   "captions": [{ "lang": "en", "file": "en.srt" }],
   "playlist": "PL...",
@@ -234,7 +246,8 @@ ytup upload --video demo.mp4 --meta video.json
 - Relative paths in the JSON file resolve against the JSON file's folder (relative paths on the command line and in prompts resolve against the current directory). The video can also go in the file as `"video"`.
 - Unknown properties are errors, so typos don't go unnoticed. Comments and trailing commas are allowed.
 - `publish.privacy` is `private` (the default: the video stays private), `unlisted`, or `public`. `publish.at` schedules a public release; YouTube only schedules public releases.
-- Values merge field by field in this order: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults (`private`)**. `description` and `descriptionFile` count as one field, `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
+- Values merge field by field in this order: **CLI options > JSON metadata > interactive prompts > profile upload defaults > built-in defaults (`private`)**. `description` and `descriptionFile` count as one field, `localizations` merges by language (and field by field within the same language, so `--localized-title` can override a JSON localization's title while keeping its `descriptionFile`), `--caption` replaces the file's track for the same language, and `--privacy` or `--publish-at` replaces the whole `publish` setting.
+- Each entry under `localizations` is keyed by a BCP-47 language code that differs from `language` (compared case-insensitively) and requires both `title` and either `description` or `descriptionFile`. Setting `localizations` requires `language` (which can come from JSON, `--language`, or `ytup defaults set --language`).
 
 A complete example, including a 10-second test video, is in [samples/](../samples/): `ytup upload --meta samples/video.json --dry-run`. Add `--video <your-video>` to try the same metadata with your own video.
 
@@ -262,12 +275,12 @@ Ctrl+C stops `ytup` at any prompt or step without an error message. If it doesn'
 
 Progress is saved after every step. If a run fails or you press Ctrl+C, fix the problem and run the same command again: finished steps are skipped and an interrupted upload continues from where it stopped. If everything is already done, `ytup` says so instead of uploading a duplicate. `--restart` uploads the file as a new video (the earlier one stays on YouTube); the saved progress is discarded only when the new upload starts, so `--restart --dry-run` is safe to try.
 
-The title, description, and tags are set by the upload step. Changing them after the video exists has no effect yet (there is no `update` command in this version).
+The title, description, tags, and localizations are set by the upload step. Changing them after the video exists has no effect yet (there is no `update` command in this version).
 
 ## Limits worth knowing
 
 - Custom thumbnails need a [verified channel](https://www.youtube.com/verify) and can be up to 50 MB (2 MB for videos in the Movies category).
-- Descriptions can be up to 5,000 characters. YouTube's older API documentation said 5,000 bytes, so `ytup` warns when a description is over 5,000 bytes in UTF-8 (about 1,666 Korean characters). If YouTube rejects it, shorten it.
+- Descriptions (including localized descriptions) can be up to 5,000 characters. YouTube's older API documentation said 5,000 bytes, so `ytup` warns when a description is over 5,000 bytes in UTF-8 (about 1,666 Korean characters). If YouTube rejects it, shorten it.
 - YouTube silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags (such as `a`), and duplicates; `ytup` warns about them before the upload.
-- `videos.insert` has its own quota of 100 calls a day by default. Other calls share 10,000 units a day; the summary shows the estimate (captions cost 400 units each).
-- End screens and cards can't be set through the API.
+- `videos.insert` has its own quota of 100 calls a day by default; `localizations` goes in the same `videos.insert` call and adds no extra quota. Other calls share 10,000 units a day; the summary shows the estimate (captions cost 400 units each).
+- End screens, cards, dubbed audio tracks, per-language thumbnails, and per-language tags can't be set through the public YouTube Data API.

@@ -98,6 +98,8 @@ public sealed class CliTests : IDisposable
         var exitCode = await RunAsync("upload", "--video", "talk.mp4", "--meta", Path.Combine(TestData.RepositoryRoot, "samples", "video.json"), "--dry-run", "--no-input");
 
         Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Localizations", console.Output);
+        Assert.Contains("ko: ytup 샘플 동영상", console.Output);
         Assert.Contains("Upload the video as private", console.Output);
         Assert.Contains("Add the 'en' captions", console.Output);
         Assert.Contains("Add the 'ko' captions", console.Output);
@@ -257,6 +259,7 @@ public sealed class CliTests : IDisposable
         console.Input.PushTextWithEnter("dotnet, ai");
         console.Input.PushTextWithEnter("\"thumb.png\"");
         console.Input.PushTextWithEnter("");
+        console.Input.PushTextWithEnter("n");
         console.Input.PushKey(ConsoleKey.DownArrow);
         console.Input.PushKey(ConsoleKey.DownArrow);
         console.Input.PushKey(ConsoleKey.Enter);
@@ -1043,6 +1046,7 @@ public sealed class CliTests : IDisposable
         console.Input.PushTextWithEnter(""); // Empty tags -> keeps profile default tags
         console.Input.PushTextWithEnter(""); // No thumbnail
         console.Input.PushTextWithEnter(""); // No captions
+        console.Input.PushTextWithEnter("n"); // No localizations
         console.Input.PushKey(ConsoleKey.Enter); // First choice is profile default (Unlisted)
         console.Input.PushTextWithEnter("y"); // Confirm upload
 
@@ -1142,6 +1146,7 @@ public sealed class CliTests : IDisposable
         console.Input.PushTextWithEnter("");  // No tags
         console.Input.PushTextWithEnter("");  // No thumbnail
         console.Input.PushTextWithEnter("");  // No captions
+        console.Input.PushTextWithEnter("n"); // No localizations
         console.Input.PushKey(ConsoleKey.Enter); // Private
         console.Input.PushTextWithEnter("y"); // Confirm
 
@@ -1349,6 +1354,164 @@ public sealed class CliTests : IDisposable
         Assert.DoesNotContain("GOCSPX-super-secret", console.Output);
     }
 
+    [Fact]
+    public async Task Upload_LocalizationsFromMetaAndCliOptionsMergeAndRenderInSummary()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("desc-ko.md", "한국어 설명 파일 내용");
+        workspace.WriteText("video.json", """
+            {
+              "video": "talk.mp4",
+              "title": "English title",
+              "description": "English description",
+              "language": "en",
+              "localizations": {
+                "ko": { "title": "기존 한국어 제목", "descriptionFile": "desc-ko.md" },
+                "ja": { "title": "日本語タイトル", "description": "日本語の説明" }
+              }
+            }
+            """);
+
+        var exitCode = await RunAsync(
+            "upload", "--meta", "video.json",
+            "--localized-title", "ko=수정된 한국어 제목", "fr=Titre français",
+            "--localized-description", "fr=Description en français",
+            "--yes", "--no-input");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains("Localizations", console.Output);
+        Assert.Contains("ko: 수정된 한국어 제목", console.Output);
+        Assert.Contains("ja: 日本語タイトル", console.Output);
+        Assert.Contains("fr: Titre français", console.Output);
+
+        var inserted = connector.Client.Inserted!;
+        Assert.Equal("en", inserted.DefaultLanguage);
+        Assert.Equal(
+            [
+                new LocalizedMetadata("ko", "수정된 한국어 제목", "한국어 설명 파일 내용"),
+                new LocalizedMetadata("ja", "日本語タイトル", "日本語の説明"),
+                new LocalizedMetadata("fr", "Titre français", "Description en français"),
+            ],
+            inserted.Localizations);
+    }
+
+    [Fact]
+    public async Task Upload_LocalizationsValidateWarnsWithoutLanguageAndUploadUsesProfileDefaultLanguage()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("video.json", """
+            {
+              "video": "talk.mp4",
+              "title": "English title",
+              "localizations": {
+                "ko": { "title": "한국어 제목", "description": "한국어 설명" }
+              }
+            }
+            """);
+
+        // validate warns (doesn't fail) when language is omitted because defaults or --language can provide it.
+        Assert.Equal(ExitCodes.Success, await RunAsync("validate", "video.json"));
+        Assert.Contains("warning language:", console.Output);
+
+        // upload without language or profile default fails with exit code 2.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("upload", "--meta", "video.json", "--yes", "--no-input"));
+        Assert.Contains("No language is set", errorConsole.Output);
+
+        // Once profile defaults provide language, upload succeeds and sends the localization.
+        new ProfileStore(workspace.Paths).SetDefaults("default", new ProfileUploadDefaults { Language = "en" });
+        Assert.Equal(ExitCodes.Success, await RunAsync("upload", "--meta", "video.json", "--yes", "--no-input"));
+        Assert.Equal("en", connector.Client.Inserted!.DefaultLanguage);
+        Assert.Single(connector.Client.Inserted.Localizations!);
+    }
+
+    [Fact]
+    public async Task Upload_RejectsMalformedDuplicateAndIncompleteLocalizedCliOptions()
+    {
+        workspace.CreateVideo();
+
+        // Malformed lang=value.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync(
+            "upload", "--video", "talk.mp4", "--title", "Keynote", "--language", "en",
+            "--localized-title", "ko-without-equals", "--yes", "--no-input"));
+        Assert.Contains("--localized-title", errorConsole.Output);
+
+        // Duplicate language within the same option.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync(
+            "upload", "--video", "talk.mp4", "--title", "Keynote", "--language", "en",
+            "--localized-title", "ko=하나", "KO=둘", "--localized-description", "ko=설명", "--yes", "--no-input"));
+        Assert.Contains("more than one", errorConsole.Output);
+
+        // Missing localized description fails validation.
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync(
+            "upload", "--video", "talk.mp4", "--title", "Keynote", "--language", "en",
+            "--localized-title", "ko=제목만", "--yes", "--no-input"));
+        Assert.Contains("localizations.ko.description", errorConsole.Output);
+    }
+
+    [Fact]
+    public async Task Upload_GuidedPromptsAddLocalizationsViaEditorAndFile()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("desc-ja.md", "日本語ファイル説明");
+        descriptionEditor = new SequenceEditor("English edited description", "한국어 에디터 설명");
+
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("talk.mp4");           // Video
+        console.Input.PushTextWithEnter("English title");      // Title
+        console.Input.PushTextWithEnter("y");                  // Top-level description in editor
+        console.Input.PushTextWithEnter("");                   // Tags
+        console.Input.PushTextWithEnter("");                   // Thumbnail
+        console.Input.PushTextWithEnter("");                   // Captions
+        console.Input.PushTextWithEnter("y");                  // Add localizations?
+        console.Input.PushTextWithEnter("en");                 // Default language
+        console.Input.PushTextWithEnter("ko");                 // First localized language
+        console.Input.PushTextWithEnter("Korean title");       // Title (ko)
+        console.Input.PushKey(ConsoleKey.Enter);               // Description (ko): Write in editor
+        console.Input.PushTextWithEnter("ja");                 // Second localized language
+        console.Input.PushTextWithEnter("Japanese title");     // Title (ja)
+        console.Input.PushKey(ConsoleKey.DownArrow);           // Description (ja): Use a .txt or .md file
+        console.Input.PushKey(ConsoleKey.Enter);
+        console.Input.PushTextWithEnter("desc-ja.md");         // Description file (ja)
+        console.Input.PushTextWithEnter("");                   // Finish localizations
+        console.Input.PushKey(ConsoleKey.Enter);               // Visibility: Private
+        console.Input.PushTextWithEnter("y");                  // Confirm upload
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "upload"));
+
+        var inserted = connector.Client.Inserted!;
+        Assert.Equal("en", inserted.DefaultLanguage);
+        Assert.Equal("English edited description", inserted.Description);
+        Assert.Equal(
+            [
+                new LocalizedMetadata("ko", "Korean title", "한국어 에디터 설명"),
+                new LocalizedMetadata("ja", "Japanese title", "日本語ファイル説明"),
+            ],
+            inserted.Localizations);
+    }
+
+    [Fact]
+    public async Task Upload_InteractiveNonGuidedPromptsForMissingDefaultLanguageWhenLocalizationsSet()
+    {
+        workspace.CreateVideo();
+        workspace.WriteText("video.json", """
+            {
+              "video": "talk.mp4",
+              "title": "English title",
+              "localizations": {
+                "ko": { "title": "한국어 제목", "description": "한국어 설명" }
+              }
+            }
+            """);
+
+        console.Profile.Capabilities.Interactive = true;
+        console.Input.PushTextWithEnter("en"); // Prompted missing default language
+        console.Input.PushTextWithEnter("y");  // Confirm upload
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(interactive: true, "upload", "--meta", "video.json"));
+        Assert.Equal("en", connector.Client.Inserted!.DefaultLanguage);
+        Assert.Single(connector.Client.Inserted.Localizations!);
+    }
+
     private Task StoreSignInAsync(string profile = ProfileName.Default, string scope = YouTubeScopes.Upload, string? idToken = null) =>
         new ProtectedTokenDataStore(workspace.Paths.TokensDirectory).StoreAsync(ProfileName.Normalize(profile), new Google.Apis.Auth.OAuth2.Responses.TokenResponse
         {
@@ -1495,5 +1658,13 @@ public sealed class CliTests : IDisposable
             onEdit?.Invoke();
             return Task.FromResult<string?>(text);
         }
+    }
+
+    private sealed class SequenceEditor(params string?[] responses) : IDescriptionEditor
+    {
+        private readonly Queue<string?> queue = new(responses);
+
+        public Task<string?> EditAsync(string initialText, CancellationToken cancellationToken) =>
+            Task.FromResult(queue.Count > 0 ? queue.Dequeue() : null);
     }
 }

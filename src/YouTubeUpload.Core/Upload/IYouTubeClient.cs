@@ -1,3 +1,5 @@
+using YouTubeUpload.Core.Metadata;
+
 namespace YouTubeUpload.Core.Upload;
 
 public sealed record ChannelInfo(string Id, string Title, string? Handle);
@@ -46,7 +48,8 @@ public sealed record VideoInsertRequest(
     string? CategoryId,
     string? DefaultLanguage,
     string? DefaultAudioLanguage,
-    VideoStatusSettings Status);
+    VideoStatusSettings Status,
+    IReadOnlyList<LocalizedMetadata>? Localizations = null);
 
 /// <summary>The mutable fields of a video's <c>status</c> part. <see langword="null"/> means "not sent".</summary>
 public sealed record VideoStatusSettings

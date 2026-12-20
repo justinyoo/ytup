@@ -140,7 +140,8 @@ public sealed class UploadOrchestrator(
                     PublicStatsViewable = request.PublicStatsViewable,
                     SelfDeclaredMadeForKids = request.SelfDeclaredMadeForKids,
                     ContainsSyntheticMedia = request.ContainsSyntheticMedia,
-                });
+                },
+                request.Localizations);
 
             void OnSessionStarted(Uri sessionUri) => Save(State with { UploadSessionUri = sessionUri.AbsoluteUri });
 

@@ -116,6 +116,28 @@ public sealed class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task Execute_SendsLocalizationsOnInsertWithoutEscalatingScopeOrQuota()
+    {
+        var request = Request(new VideoMetadata
+        {
+            Language = "en",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "한국어 제목", Description = "한국어 설명" },
+            },
+        });
+        var plan = UploadPlanner.Create(request, null);
+
+        Assert.Equal([YouTubeScopes.Upload], plan.RequiredScopes);
+        Assert.Equal(0, plan.QuotaUnits);
+
+        await ExecuteAsync(plan);
+
+        var localization = Assert.Single(client.Inserted!.Localizations!);
+        Assert.Equal(("ko", "한국어 제목", "한국어 설명"), (localization.Language, localization.Title, localization.Description));
+    }
+
+    [Fact]
     public async Task Execute_PublishPreservesUnspecifiedStatusFields()
     {
         client.CurrentStatus = new VideoStatusSettings
