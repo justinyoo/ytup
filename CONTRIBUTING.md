@@ -13,12 +13,20 @@ See [docs/design.md](docs/design.md) for the architecture, design decisions, and
 dotnet build
 dotnet test
 node --test "npm/tests/*.test.mjs"
+node --test "tests/skills/*.test.mjs"
 dotnet pack src/YouTubeUpload.Cli -c Release
 node npm/scripts/pack.mjs
 node npm/scripts/smoke-test.mjs
 ```
 
-Tests use xUnit v3 on Microsoft.Testing.Platform (configured in `global.json`) plus Node's built-in `node:test` runner for the npm launcher. Every test runs offline against fakes—no test signs in or calls YouTube.
+Tests use xUnit v3 on Microsoft.Testing.Platform (configured in `global.json`) plus Node's built-in `node:test` runner for the npm launcher and AI agent skill distribution manifests. Every test runs offline against fakes—no test signs in or calls YouTube.
+
+To also run static Vally specification and reference linting against `skills/` locally (the same check `.github/workflows/skill-lint.yml` runs in CI):
+
+```bash
+npm ci --prefix .github/tools/vally --ignore-scripts
+node .github/scripts/lint-skills.mjs skills
+```
 
 To test a locally packed tool without pulling `ytup` from nuget.org, use `dnx` with `--source` (untagged commits produce a `MinVer` prerelease version such as `0.3.1-alpha.0.1`, so include `--prerelease`):
 
