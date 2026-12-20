@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Spectre.Console;
+using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
 using YouTubeUpload.Core.Profiles;
@@ -110,6 +111,24 @@ internal static class UploadCommand
             console.MarkupLine($"[grey]Progress file: {Markup.Escape(stateStore.Describe(stateKey))}[/]");
         }
 
+        if (!restart && savedState is { VideoId: { } existingVideoId, AppliedMetadata: { } appliedMetadata })
+        {
+            var publishWillRun = plan.Steps.Any(step => step.Kind == UploadStepKind.Publish);
+            var changedFields = AppliedMetadataState.FindChangedFields(appliedMetadata, request, includeStatusFlags: !publishWillRun);
+            if (changedFields.Count > 0)
+            {
+                var profileFlag = resolvedProfile.Source is ProfileSource.Option or ProfileSource.EnvironmentVariable
+                    ? $" --profile {resolvedProfile.Name}"
+                    : string.Empty;
+                var metaFlag = metaPath is null ? string.Empty : $" --meta {QuoteForShellHint(metaPath)}";
+                var suggestedCommand = $"{AppInfo.Name} update --video-id {existingVideoId}{profileFlag}{metaFlag}";
+                console.MarkupLine(
+                    $"[yellow]warning:[/] {Markup.Escape(string.Join(", ", changedFields))} changed since this video was uploaded, " +
+                    $"and '{Markup.Escape(AppInfo.Name)} upload' doesn't edit an existing video's metadata. " +
+                    $"To apply those changes, run: [bold]{Markup.Escape(suggestedCommand)}[/]");
+            }
+        }
+
         if (plan.IsComplete)
         {
             var done = new UploadResult(plan.ExistingVideoId!, request.Privacy, request.PublishAt);
@@ -216,6 +235,9 @@ internal static class UploadCommand
         console.MarkupLine($"Studio: {Markup.Escape(result.StudioUrl)}");
         return ExitCodes.Success;
     }
+
+    private static string QuoteForShellHint(string value) =>
+        value.Any(char.IsWhiteSpace) ? $"\"{value}\"" : value;
 
     private static void TryRecordChannelFromState(ProfileStore profileStore, ProtectedUploadStateStore stateStore, string stateKey, string profile)
     {

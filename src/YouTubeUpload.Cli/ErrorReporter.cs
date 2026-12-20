@@ -2,6 +2,7 @@ using Spectre.Console;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
+using YouTubeUpload.Core.Update;
 using YouTubeUpload.Core.Upload;
 
 namespace YouTubeUpload.Cli;
@@ -18,6 +19,7 @@ internal static class ErrorReporter
                 => (ExitCodes.AuthenticationError, exception.Message, null),
             InputFileRejectedException or ProfileException or CliUsageException => (ExitCodes.InvalidInput, exception.Message, null),
             UploadStepFailedException failed => (ExitCodes.Error, failed.Message, DescribeResume(failed)),
+            UpdateStepFailedException failed => (ExitCodes.Error, failed.Message, $"Earlier update steps for video {failed.VideoId} may have already succeeded on YouTube. Fix the problem and run the command again."),
             UploadException or UploadStateException or YouTubeApiException => (ExitCodes.Error, exception.Message, null),
             _ => (ExitCodes.Error, $"Unexpected error ({exception.GetType().Name}): {exception.Message}", verbose ? null : "Run with --verbose for details."),
         };

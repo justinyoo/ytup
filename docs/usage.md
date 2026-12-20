@@ -50,10 +50,11 @@ Where this documentation shows `ytup`, use the form you chose. All of them share
 | `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
 | `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
 | `ytup upload [options]` | Validates, shows a summary (with profile, account, and channel), uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [`upload` options](#upload-options). |
+| `ytup update [options]` | Reads current values from YouTube, shows a before/after diff and quota estimate, and edits metadata, localizations, thumbnail, captions, playlists, or visibility on an uploaded video. See [Updating uploaded videos](#updating-uploaded-videos). |
 | `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file (`-o` is short for `--output`). |
 
-Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
+Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, `update`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
 
 Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
 
@@ -251,20 +252,101 @@ ytup upload --video demo.mp4 --meta video.json
 
 A complete example, including a 10-second test video, is in [samples/](../samples/): `ytup upload --meta samples/video.json --dry-run`. Add `--video <your-video>` to try the same metadata with your own video.
 
+## Updating uploaded videos
+
+Edit an uploaded video's metadata, localizations, custom thumbnail, captions, playlists, or visibility from the terminal, without clicking through YouTube Studio:
+
+```bash
+# Edit a title and tags by video ID or URL (youtu.be, watch?v=, shorts/, live/, embed/, or Studio URL)
+ytup update --video-id https://youtu.be/dQw4w9WgXcQ \
+  --title "Updated title" \
+  --tags dotnet ai
+
+# Resolve the video ID from a file previously uploaded with ytup
+ytup update --video demo.mp4 --description-file description.md
+
+# Reuse an upload metadata file (ignores "video" when --video-id is set; skips unchanged thumbnail and captions)
+ytup update --video-id dQw4w9WgXcQ --meta video.json
+
+# Interactive field-selection editor: shows current YouTube values and prompts only for chosen fields
+ytup update --video-id dQw4w9WgXcQ
+
+# Preview the diff without writing anything (requires a sign-in with youtube.readonly or youtube.force-ssl)
+ytup update --video-id dQw4w9WgXcQ --title "New title" --dry-run
+
+# Update one localization's title (keeps its description and other languages) or remove a language
+ytup update --video-id dQw4w9WgXcQ --localized-title "ko=수정된 한국어 제목"
+ytup update --video-id dQw4w9WgXcQ --remove-localization ja
+
+# Replace an existing caption track (or add a new one) and update playlist membership
+ytup update --video-id dQw4w9WgXcQ --caption ko=ko-fixed.srt --playlist PLnew... --remove-playlist PLold...
+
+# Clear optional fields or cancel a scheduled publish
+ytup update --video-id dQw4w9WgXcQ --clear-description --clear-tags
+ytup update --video-id dQw4w9WgXcQ --privacy private
+```
+
+Key behavior:
+
+- **Only specified fields change**: `ytup update` reads the video's current metadata with `videos.list`, merges only the fields you specify, sends only the changed parts in a single `videos.update` call, and exits without writing if nothing differs.
+- **Profile defaults aren't applied**: `ytup defaults` applies only to `ytup upload`, so editing one field never overwrites existing values with profile defaults.
+- **Reusing `--meta` JSON**: When `--video-id` is set, the file's `video` property is ignored (even if that local file no longer exists); when neither `--video-id` nor `--video` is passed, `ytup` uses the file's `video` property to look up the saved video ID. Thumbnails and captions from `--meta` whose fingerprints match the saved upload state are skipped automatically; pass `--force-thumbnail`, or specify `--thumbnail` or `--caption` on the command line, to force re-uploading. Setting `"description": ""` or `"tags": []` in `--meta` clears those fields on update.
+- **Localizations merge by language**: Updating an existing language's title keeps its description on YouTube (and vice versa) while leaving other languages intact. Adding a new language requires both a title and a description. `--remove-localization <lang>` removes a language, including clearing the last non-default localization.
+- **Captions and playlists**: `--caption lang=file` replaces a matching uploaded caption track (automatic ASR tracks are never replaced) using `captions.update` (450 units, max 20 MiB), or adds a new track with `captions.insert` (400 units). `--playlist` adds the video to each playlist it isn't already in (50 units each); `--remove-playlist` removes it via `playlistItems.delete` (50 units each).
+- **Least-privilege permissions**: `--dry-run` needs only `youtube.readonly` (plus `youtube.force-ssl` when captions are inspected); thumbnail-only updates need `youtube.readonly` and `youtube.upload`; metadata, caption, and playlist writes require `youtube.force-ssl`.
+
+### `update` options
+
+| Option | Notes |
+|---|---|
+| `--video-id <id-or-url>` | Bare 11-character YouTube video ID or URL (`youtu.be`, `watch?v=`, `shorts/`, `live/`, `embed/`, or Studio URL). |
+| `--video, -v <file>` | Local video file previously uploaded with `ytup` in the selected profile; resolves the video ID from saved progress. |
+| `--meta, -m <file>` | JSON metadata file. Relative paths resolve against its folder. Options override its values. |
+| `--title, -t` | New title: 1 to 100 characters, without `<` or `>`. |
+| `--description, -d` | New description: at most 5,000 characters, without `<` or `>`. |
+| `--description-file <file>` | Read the new description from a `.txt` or `.md` file. |
+| `--clear-description` | Clear the existing description. |
+| `--tags <tags>` | Replace tags (comma- or space-separated; repeatable). |
+| `--clear-tags` | Clear all existing tags. |
+| `--category` | Category ID or well-known name. |
+| `--language` | Default BCP-47 language code (`snippet.defaultLanguage` and `snippet.defaultAudioLanguage`). |
+| `--localized-title <lang>=<title>` | Merge a localized title by language; repeatable. |
+| `--localized-description <lang>=<text>` | Merge a localized description by language; repeatable. |
+| `--localized-description-file <lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
+| `--remove-localization <lang>` | Remove a localization by BCP-47 language code; repeatable. |
+| `--thumbnail <file>` | Upload a new custom thumbnail (`.jpg`, `.jpeg`, or `.png`; at most 50 MB, or 2 MB for Movies). Requires a verified channel. |
+| `--force-thumbnail` | Re-upload `--meta`'s thumbnail even when it matches the saved fingerprint. |
+| `--caption <lang>=<file>` | Add a caption track or replace a matching non-ASR track for that language (at most 20 MiB when replacing); repeatable. |
+| `--playlist <playlist>` | Add the video to one or more playlists (ID or URL; repeatable; skips if already present). |
+| `--remove-playlist <playlist>` | Remove the video from one or more playlists (ID or URL; repeatable). |
+| `--privacy` | `private`, `unlisted`, or `public`. Cancels an existing publish schedule unless `--publish-at` is also set. |
+| `--publish-at <datetime>` | Schedule a future public release (ISO 8601; local time if no offset). |
+| `--made-for-kids <bool>` | Declare whether the video is made for kids (`true` or `false`). |
+| `--synthetic-media <bool>` | Disclose realistic altered or synthetic (AI-generated) content (`true` or `false`). |
+| `--embeddable <bool>` | Whether other sites can embed the video (`true` or `false`). |
+| `--public-stats-viewable <bool>` | Whether extended statistics are publicly viewable (`true` or `false`). |
+| `--license` | `youtube` or `creativeCommon`. |
+| `--no-input` | Never prompt. Requires a target video, at least one change, and `--yes` to apply. |
+| `--yes, -y` | Skip the confirmation prompt. |
+| `--dry-run` | Sign in to read current values and print the diff without writing anything. |
+| `--profile <name>` | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile. |
+| `--client-secret <path>` | Path to the Desktop app OAuth `client_secret.json`. |
+
 ## Scripts and automation
 
 ```bash
 ytup upload --video demo.mp4 --meta video.json --no-input --yes
+ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes
 ```
 
-`--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload unless you pass `--yes`. Use `--dry-run` to see the summary without signing in or uploading.
+`--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload or update unless you pass `--yes`. Use `--dry-run` to see the summary without writing (`upload --dry-run` needs no sign-in; `update --dry-run` signs in to read current values from YouTube).
 
 ### Exit codes
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success, including `--dry-run` and "already uploaded" |
-| 1 | The upload or an API call failed, or you declined the confirmation |
+| 0 | Success, including `--dry-run`, "already uploaded", and "nothing to change" |
+| 1 | The upload, update, or API call failed, or you declined the confirmation |
 | 2 | Invalid metadata or options, a missing required value, or a missing `--yes` without prompts |
 | 3 | Sign-in is required or failed |
 | 130 | Cancelled with Ctrl+C |
@@ -275,12 +357,13 @@ Ctrl+C stops `ytup` at any prompt or step without an error message. If it doesn'
 
 Progress is saved after every step. If a run fails or you press Ctrl+C, fix the problem and run the same command again: finished steps are skipped and an interrupted upload continues from where it stopped. If everything is already done, `ytup` says so instead of uploading a duplicate. `--restart` uploads the file as a new video (the earlier one stays on YouTube); the saved progress is discarded only when the new upload starts, so `--restart --dry-run` is safe to try.
 
-The title, description, tags, and localizations are set by the upload step. Changing them after the video exists has no effect yet (there is no `update` command in this version).
+If you re-run `ytup upload` for an already uploaded file after changing its `title`, `description`, `tags`, `category`, `language`, `localizations`, or status flags, `ytup` warns that those changes weren't applied and prints a `ytup update` command to apply them.
 
 ## Limits worth knowing
 
 - Custom thumbnails need a [verified channel](https://www.youtube.com/verify) and can be up to 50 MB (2 MB for videos in the Movies category).
 - Descriptions (including localized descriptions) can be up to 5,000 characters. YouTube's older API documentation said 5,000 bytes, so `ytup` warns when a description is over 5,000 bytes in UTF-8 (about 1,666 Korean characters). If YouTube rejects it, shorten it.
-- YouTube silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags (such as `a`), and duplicates; `ytup` warns about them before the upload.
-- `videos.insert` has its own quota of 100 calls a day by default; `localizations` goes in the same `videos.insert` call and uses no extra quota. Other calls share 10,000 units a day; the summary shows the estimate (captions cost 400 units each).
-- End screens, cards, dubbed audio tracks, per-language thumbnails, and per-language tags can't be set through the public YouTube Data API.
+- YouTube silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags (such as `a`), and duplicates; `ytup` warns about them before uploading or updating.
+- Replacing an existing caption track (`captions.update`) has a 20 MiB file size limit (new caption uploads allow up to 100 MiB) and can't replace automatic (ASR) caption tracks.
+- `videos.insert` has its own quota of 100 calls a day by default; `localizations` goes in the same `videos.insert` call and uses no extra quota. Other calls share 10,000 units a day, and the summary shows the estimate (`videos.list` 1, `videos.update` 50, `thumbnails.set` 50, `captions.list` 50, `captions.insert` 400, `captions.update` 450, `playlistItems.list` 1, and `playlistItems.insert` or `playlistItems.delete` 50).
+- End screens, cards, video file replacement, dubbed (multi-language) audio tracks, per-language thumbnails, and per-language tags can't be set through the public YouTube Data API v3; dubbed audio and per-language thumbnails must be uploaded in desktop YouTube Studio.

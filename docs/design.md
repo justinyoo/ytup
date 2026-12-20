@@ -18,13 +18,13 @@ Goals for the MVP:
 - Validate everything YouTube would reject before spending upload quota.
 - Avoid the security problems found in comparable tools (see [Security design](#security-design)).
 
-Out of scope for the MVP: an `update` command for existing videos and an MCP server.
+Out of scope: an MCP server, replacing an uploaded video's media file (`videos.update` doesn't accept media), dubbed (multi-language) audio tracks, and per-language thumbnails. Neither dubbed audio nor per-language thumbnails has a public YouTube Data API v3 endpoint (checked against discovery revision `20261218` and `Google.Apis.YouTube.v3` 1.79.0.4355).
 
 ## Commands
 
 Each command runs as `ytup <command>`, for example `ytup auth login`. See [Usage](usage.md#commands) for the full command list.
 
-`auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it installs either the shared `~/.ytup/client_secret.json` or, with `--profile <name>`, a per-profile `~/.ytup/profiles/<name>/client_secret.json`. Profile-aware commands (`auth init`, `auth login`, `auth switch`, `auth status`, `auth logout`, `auth remove`, `defaults`, `defaults show`, `defaults set`, `defaults clear`, and `upload`) accept `--profile <name>` (required on `auth switch` and `auth remove`), and `YTUP_PROFILE` sets it for a shell. Every command accepts `--verbose`.
+`auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, `update`, and `validate` accept `--client-secret <path>` (the input file guard needs to know where the client secret lives). `auth init` doesn't: its argument is the file to install, and it installs either the shared `~/.ytup/client_secret.json` or, with `--profile <name>`, a per-profile `~/.ytup/profiles/<name>/client_secret.json`. Profile-aware commands (`auth init`, `auth login`, `auth switch`, `auth status`, `auth logout`, `auth remove`, `defaults`, `defaults show`, `defaults set`, `defaults clear`, `upload`, and `update`) accept `--profile <name>` (required on `auth switch` and `auth remove`), and `YTUP_PROFILE` sets it for a shell. Every command accepts `--verbose`.
 
 ### Profiles
 
@@ -47,7 +47,7 @@ The order follows the task, not the alphabet. POSIX lists options alphabetically
 5. Overrides of the setup, such as `--client-secret`.
 6. Common options, added automatically: `-h` and `--verbose`.
 
-In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options, followed by run controls, `--profile`, and `--client-secret`. Commands are listed in the order you use them: `auth`, `defaults`, `upload`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0 keeps its `HelpBuilder` internal.
+In `upload`, the main options are the video and the metadata file, then the fields in the metadata file's order: details, attachments, and visibility. The status declarations, such as `--made-for-kids`, are the detail options, followed by run controls, `--profile`, and `--client-secret`. Commands are listed in the order you use them: `auth`, `defaults`, `upload`, `update`, then the `validate` and `schema` helpers. Group headings like `git`'s would need a custom help renderer, because System.CommandLine 3.0 keeps its `HelpBuilder` internal.
 
 ### `upload` options
 
@@ -166,7 +166,22 @@ Progress is saved after every step in a state file under the per-user app folder
 - If the upload session URI is saved but the upload didn't finish, the next run resumes that session. If the session has expired, it starts a new upload.
 - Completed steps are skipped. The thumbnail step reruns if the thumbnail file changed; caption tracks are tracked by language and name; the publish step reruns if the requested privacy or schedule changed.
 - When everything is done, the tool reports the existing video instead of uploading a duplicate. `--restart` ignores the saved progress and uploads the file as a new video; the saved progress is discarded only right before the upload starts, so `--restart --dry-run` or a declined confirmation keeps it. The earlier video stays on YouTube.
-- Title, description, tags, and localizations are applied only by the upload step. Changing them after the video exists has no effect until an `update` command exists.
+- `UploadState` also records the metadata last sent by `videos.insert` (and updated by the publish step or `ytup update`) as per-field hashes (`title`, `description`, `tags`, `localizations`) along with the applied `category`, `language`, status flags, and caption file fingerprints. When `ytup upload` runs for an already uploaded video and any of those fields differ from what was applied, it lists the unapplied fields in a warning and prints a `ytup update` command to apply them. Older state files without recorded metadata produce no false warning.
+
+## Update flow
+
+`ytup update` edits an uploaded video through a read-merge-write pipeline:
+
+1. **Target resolution**: `ytup` accepts `--video-id` (bare 11-character ID, `youtu.be`, `watch?v=`, `shorts/`, `live/`, `embed/`, or YouTube Studio URL) or `--video <file>` (resolves the video ID from the selected profile's saved `UploadState`). When `--video-id` is given alongside a reused `--meta` file, the file's `video` field is ignored; when neither `--video-id` nor `--video` is passed on the command line, `ytup` falls back to `--meta`'s `video` field or prompts interactively for a video ID or URL.
+2. **Precedence**: **CLI options > `--meta` JSON > current YouTube values** (or, when you pass no edits in an interactive terminal, **interactive field selection > current YouTube values**). Profile upload defaults (`ytup defaults`) are intentionally omitted during `update` so editing one field never overwrites existing video metadata.
+3. **Read current state (least privilege)**: `ytup` connects with `youtube.readonly` (already satisfied by `youtube.force-ssl`) and calls `videos.list(part=snippet,status,localizations)`. When you pass no edits in an interactive terminal, it prints the video's current metadata and opens a `MultiSelectionPrompt` (`PromptAsync`) so you can pick only the fields to edit, pre-filling each selected field with its current YouTube value. `captions.list` (`youtube.force-ssl`) runs lazily only when at least one requested caption isn't skipped via saved fingerprints, and `playlistItems.list` (`youtube.readonly`) runs lazily only for playlists specified by `--playlist` or `--remove-playlist`.
+4. **Merge and diff**:
+   - **`snippet`**: Preserves `title`, `categoryId`, `description`, `tags`, `defaultLanguage`, and `defaultAudioLanguage`, preventing YouTube from resetting `defaultAudioLanguage` to `en-US`. To clear optional fields, pass `--clear-description` or `--clear-tags`, or set `"description": ""` or `"tags": []` in `--meta`.
+   - **`status`**: Carries over every mutable field and always sends the current `privacyStatus`, so forced-private and members-only videos never fail with `403 forbiddenPrivacySetting`. Passing `--privacy` without `--publish-at` cancels an existing schedule; omitting visibility options preserves it.
+   - **`localizations`**: Merges by language (case-insensitively) onto YouTube's existing localizations, so a title-only or description-only edit keeps the other field and leaves other languages untouched. `--remove-localization <lang>` deletes individual languages; to remove the last non-default localization, `ytup` sends a map containing only the default language entry, because YouTube ignores an empty `{}` map.
+   - **Minimal parts**: Sends only the parts that changed, combined into a single `videos.update` call (50 units total). If nothing differs, `ytup` exits cleanly without calling `videos.update`.
+   - **Thumbnail, captions, and playlists**: Reused `--meta` thumbnails and captions whose fingerprints match the local `UploadState` are skipped automatically, while CLI `--thumbnail`/`--caption` flags and `--force-thumbnail` always run. Non-ASR caption tracks matching `(language, name)` are replaced with `captions.update` (enforcing YouTube's 20 MiB limit; automatic `ASR` tracks are ignored and never replaced), and unmatched tracks are added with `captions.insert`. Playlists check current membership via `playlistItems.list` first, skipping duplicates on add and deleting matched items on `--remove-playlist`.
+5. **Summary, `--dry-run`, confirmation, and write**: `ytup` prints a before/after diff table, a read + write quota estimate, and the permissions status. `--dry-run` stops after reading (`youtube.readonly`, plus `youtube.force-ssl` only when captions are inspected). Before writing, `ytup` requests additional scopes only when the planned write steps need permissions beyond the read phase (thumbnail-only updates need `youtube.upload`; metadata, caption, and playlist writes need `youtube.force-ssl`). After each step, any matching local `UploadState` is updated to stay in sync.
 
 ## Security design
 
@@ -242,6 +257,7 @@ flowchart TB
         Meta[Metadata: model, JSON context, schema, merge, validation]
         Prof[Profiles: names, config, identity, upload defaults]
         Up[Upload: planner, orchestrator, state store, IYouTubeClient]
+        Upd[Update: patch, validator, planner, orchestrator]
         Sec[Security: app paths, protected files, input file guard, redactor]
         Auth[Auth: Google OAuth, token data store, client secrets]
         Api[Api: GoogleYouTubeClient]
@@ -249,7 +265,11 @@ flowchart TB
     Cmd --> Meta
     Cmd --> Prof
     Cmd --> Up
+    Cmd --> Upd
     Cmd --> Auth
+    Upd --> Up
+    Upd --> Meta
+    Upd --> Sec
     Up --> Sec
     Prof --> Sec
     Auth --> Prof
@@ -257,7 +277,7 @@ flowchart TB
     Api --> Up
 ```
 
-- `src/YouTubeUpload.Core`: the metadata model and its JSON context and schema, merging and validation, profile naming/config/defaults storage, the upload planner and orchestrator, the `IYouTubeClient` abstraction and its Google implementation, OAuth, and the security primitives.
+- `src/YouTubeUpload.Core`: the metadata model and its JSON context and schema, video and playlist reference parsing, merging and validation, profile naming/config/defaults storage, the upload and update planners and orchestrators, the `IYouTubeClient` abstraction and its Google implementation, OAuth, and the security primitives.
 - `src/YouTubeUpload.Cli`: commands, prompts, rendering, and packaging as the dotnet tool.
 - `tests/YouTubeUpload.Tests`: xUnit v3 tests on Microsoft.Testing.Platform. The orchestrator is tested against a fake `IYouTubeClient`; no test signs in or calls YouTube.
 
@@ -276,19 +296,25 @@ The tool's name, `ytup`, is defined once, as `AppName` in `Directory.Build.props
 |---|---|---|
 | `channels.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit (run once at sign-in to cache channel title and handle) |
 | `videos.insert` | `youtube.upload` or `youtube.force-ssl` | Own bucket since June 2026: 100 calls a day by default |
-| `thumbnails.set` | `youtube.upload` or `youtube.force-ssl` | 50 units |
-| `captions.insert` | `youtube.force-ssl` | 400 units |
-| `playlistItems.insert` | `youtube.force-ssl` | 50 units |
-| `videos.list` | `youtube.force-ssl` | 1 unit |
+| `videos.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit |
 | `videos.update` | `youtube.force-ssl` | 50 units |
+| `thumbnails.set` | `youtube.upload` or `youtube.force-ssl` | 50 units |
+| `captions.list` | `youtube.force-ssl` | 50 units |
+| `captions.insert` | `youtube.force-ssl` | 400 units |
+| `captions.update` | `youtube.force-ssl` | 450 units |
+| `playlistItems.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit |
+| `playlistItems.insert` | `youtube.force-ssl` | 50 units |
+| `playlistItems.delete` | `youtube.force-ssl` | 50 units |
 
 Other methods share 10,000 units a day. The summary shows the estimate for the steps that will run.
 
 - `status.publishAt` is valid only with `privacyStatus: private` and must be in the future.
+- Updating `snippet.title` is blocked (`UPDATE_TITLE_NOT_ALLOWED_DURING_TEST_AND_COMPARE`) while a Title Test & Compare experiment is active in YouTube Studio; `ytup` translates this error with an actionable hint.
 - Custom thumbnails require a verified channel; the tool reports YouTube's error with that hint. Since September 14, 2026 they can be up to 50 MB, except 2 MB for videos in the Movies category.
+- `captions.update` enforces a 20 MiB media limit (larger files up to 100 MiB fail with HTTP 503) and rejects automatic speech recognition (`ASR`) tracks with HTTP 403.
 - The description limit is unsettled. The Data API reference gave it as 5,000 bytes (the revision history entry that introduced the limits, and the reference as of November 2026); the current reference, last updated December 3, 2026, says 5,000 characters, as YouTube Help does, and the revision history records no behavior change. The tool therefore errors above 5,000 characters and only warns above 5,000 UTF-8 bytes, and an `invalidDescription` error suggests shortening the description to 5,000 bytes. A live upload of a long Korean description settles which unit applies.
 - YouTube checks the 500-character tag limit before filtering, then silently drops tags longer than 100 characters, single-character ASCII or Latin-1 tags, and duplicates. The tool warns about them.
-- End screens and cards can't be set through the API.
+- End screens, cards, dubbed (multi-language) audio tracks, and per-language thumbnails can't be set through the public YouTube Data API v3 (checked against discovery revision `20261218`); dubbed audio and per-language thumbnails are available only in desktop YouTube Studio.
 - With the OAuth consent screen in **Testing** status, refresh tokens expire after 7 days. The tool detects `invalid_grant` and asks you to sign in again.
 
 ## Testing

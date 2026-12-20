@@ -26,6 +26,9 @@ public static class MetadataLimits
     /// <summary>The thumbnail limit for videos in the Movies category.</summary>
     public const long MoviesThumbnailMaxBytes = 2L * 1024 * 1024;
     public const long CaptionMaxBytes = 100L * 1024 * 1024;
+
+    /// <summary>YouTube's documented media limit for <c>captions.update</c>; larger files up to 100 MiB fail with 503.</summary>
+    public const long CaptionUpdateMaxBytes = 20L * 1024 * 1024;
     public const long VideoMaxBytes = 256L * 1024 * 1024 * 1024;
     public const long DescriptionFileMaxBytes = 64L * 1024;
     public const long MetadataFileMaxBytes = 1024L * 1024;
