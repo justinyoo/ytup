@@ -6,9 +6,9 @@ Focused, job-to-be-done Agent Skills that guide AI coding agents through `ytup` 
 
 ```mermaid
 flowchart LR
-    A["ytup-setup<br/>OAuth, profiles, defaults"] --> B["ytup-prepare<br/>video.json & validation<br/>(local, 0 quota)"]
-    B --> C["ytup-upload<br/>dry-run -> approval -> upload"]
-    C --> D["ytup-update<br/>live diff -> approval -> edit"]
+    A["<b>ytup-setup</b><br/>OAuth, profiles, defaults"] --> B["<b>ytup-prepare</b><br/>video.json & validation<br/>(local, 0 quota)"]
+    B --> C["<b>ytup-upload</b><br/>dry-run -> approval -> upload"]
+    C --> D["<b>ytup-update</b><br/>live diff -> approval -> edit"]
 ```
 
 ## Available skills
