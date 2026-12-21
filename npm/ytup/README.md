@@ -28,8 +28,8 @@ ytup --help
 - To run without installing:
 
 ```bash
-npx @ytup/cli --help
-npx @ytup/cli upload --video my-video.mp4
+npx -y @ytup/cli --help
+npx -y @ytup/cli upload --video my-video.mp4
 ```
 
 - Both the npm package and the [.NET tool](https://www.nuget.org/packages/ytup) share the same settings folder (`~/.ytup`), so sign-ins, profiles, upload defaults, and saved progress carry over automatically. If both are installed, `PATH` order determines which `ytup` runs.
@@ -78,9 +78,10 @@ See [Using with AI agents](https://github.com/justinyoo/ytup/blob/main/docs/guid
 
 ## Documentation and feedback
 
-- [Documentation hub](https://github.com/justinyoo/ytup/blob/main/docs/README.md) — Getting started, Guides, Reference, and Architecture index
+- [Documentation website](https://justinyoo.github.io/ytup/) — searchable Astro Starlight site with synced install tabs, [hosted JSON Schema](https://justinyoo.github.io/ytup/schemas/ytup.schema.json), and [`/llms.txt`](https://justinyoo.github.io/ytup/llms.txt)
+- [Documentation hub](https://github.com/justinyoo/ytup/blob/main/docs/README.md) — Getting started, Guides, Reference, and Architecture index on GitHub
 - [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
-- [Commands and options](https://github.com/justinyoo/ytup/blob/main/docs/reference/commands.md) — commands, `upload`/`update` options, environment variables, and exit codes
+- [Commands and options](https://github.com/justinyoo/ytup/blob/main/docs/reference/commands.md) — per-command option tables (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), common options, environment variables, and exit codes
 - [Scripts and automation](https://github.com/justinyoo/ytup/blob/main/docs/guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, and machine-readable `--json` automation
 - [Using with AI agents](https://github.com/justinyoo/ytup/blob/main/docs/guides/ai-agent-skills.md) — install and use `ytup` AI agent skills across Copilot CLI, Claude Code, Codex, Cursor, and Gemini CLI
 - [Architecture and security](https://github.com/justinyoo/ytup/blob/main/docs/architecture/overview.md) — architecture, upload/update flows, and security design

@@ -5,7 +5,7 @@ See [Architecture overview](docs/architecture/overview.md), [Security design](do
 ## Requirements
 
 - The [.NET 11 SDK](https://dotnet.microsoft.com/download) (pinned in [`global.json`](global.json)).
-- [Node.js 22 LTS](https://nodejs.org/) or later to run the npm launcher tests, local npm packaging, and smoke-test scripts (Node.js 24 or later with npm 11.15.0 or later is required for `npm/scripts/bootstrap.mjs`).
+- [Node.js 22 LTS](https://nodejs.org/) or later to run the npm launcher tests, local npm packaging, and smoke-test scripts (Node.js 22.23.4+ or 24 LTS is required for the Astro documentation site in `website/`, and Node.js 24+ with npm 11.15.0+ for `npm/scripts/bootstrap.mjs`).
 
 ## Build, test, and pack
 

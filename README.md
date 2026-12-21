@@ -11,9 +11,9 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 ## Documentation quick links
 
 - [Documentation website](https://justinyoo.github.io/ytup/) — searchable Astro Starlight site with synced install tabs, [hosted JSON Schema](https://justinyoo.github.io/ytup/schemas/ytup.schema.json), and [`/llms.txt`](https://justinyoo.github.io/ytup/llms.txt)
-- [Documentation hub](docs/README.md) — full Diátaxis index in GitHub (Getting started, Guides, Reference, Architecture)
+- [Documentation hub](docs/README.md) — full Diátaxis index on GitHub (Getting started, Guides, Reference, Architecture)
 - [Google Cloud setup](docs/getting-started/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
-- [Commands and options](docs/reference/commands.md) — full CLI command summary, `upload`/`update` options, environment variables, and exit codes
+- [Commands and options](docs/reference/commands.md) — per-command option tables (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), common options, environment variables, and exit codes
 - [Scripts and automation](docs/guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, and machine-readable `--json` examples
 - [Using with AI agents](docs/guides/ai-agent-skills.md) — install and use `ytup` AI agent skills in GitHub Copilot CLI, Claude Code, Codex, Cursor, and Gemini CLI
 - [Architecture and security](docs/architecture/overview.md) — repository design, upload/update flows, [security design](docs/architecture/security.md), and [release pipeline](docs/architecture/distribution-and-release.md)
@@ -76,7 +76,7 @@ ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry
 ```
 
 - `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff. Mutating `auth` (`init`, `logout`, `remove`) and `defaults` (`set`, `clear`) commands also support `--dry-run`, and agent and script workflows can pass `--json` for machine-readable output (see [Scripts and automation](docs/guides/automation.md)).
-- The `ytup upload --video my-video.mp4` step uploads your own video interactively rather than the sample: the sample sets a custom thumbnail, which needs a [verified channel](https://www.youtube.com/verify), so on an unverified channel the run stops at the thumbnail step and the video stays private.
+- The `ytup upload --video my-video.mp4` step uploads your own video interactively rather than the sample. The sample sets a custom thumbnail, which requires a [verified channel](https://www.youtube.com/verify); on an unverified channel, the run stops at the thumbnail step and leaves the video private.
 
 ## AI agent skills
 
