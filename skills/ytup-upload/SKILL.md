@@ -8,7 +8,7 @@ description: >-
   FOR: OAuth or profile setup (use ytup-setup), drafting or validating video.json without uploading
   (use ytup-prepare), editing an already-uploaded YouTube video (use ytup-update).
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 > [!CAUTION]
