@@ -551,12 +551,18 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   padding-top: 1.25rem;
   border-top: 1px solid var(--ytup-hairline);
   display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--ytup-muted);
+}
+
+.ytup-site-footer__top {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.875rem 1.5rem;
-  font-size: 0.8125rem;
-  color: var(--ytup-muted);
 }
 
 .ytup-site-footer__brand {
@@ -567,15 +573,37 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   font-family: var(--sl-font-mono);
 }
 
-.ytup-site-footer__brand a {
+.ytup-site-footer__brand a,
+.ytup-site-footer__legal a {
   color: var(--ytup-muted);
   text-decoration: none;
 }
 
-.ytup-site-footer__brand a:hover {
+.ytup-site-footer__brand a:hover,
+.ytup-site-footer__legal a:hover {
   color: var(--ytup-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.ytup-site-footer__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ytup-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ytup-muted);
+  padding: 0.15rem;
+  transition: color 120ms ease;
+}
+
+.ytup-icon-link:hover {
+  color: var(--ytup-crimson);
+  text-decoration: none !important;
 }
 
 .ytup-site-footer__links {
@@ -583,6 +611,21 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.ytup-site-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--ytup-muted);
+}
+
+.ytup-site-footer__credits {
+  white-space: nowrap;
 }
 
 .ytup-endpoint-chip {
@@ -607,7 +650,8 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   .ytup-feature-card,
   .pagination-links a,
   site-search button[data-open-modal],
-  .ytup-endpoint-chip {
+  .ytup-endpoint-chip,
+  .ytup-icon-link {
     transition: none;
   }
 
