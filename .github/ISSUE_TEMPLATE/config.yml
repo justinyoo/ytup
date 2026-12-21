@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation website
+    url: https://justinyoo.github.io/ytup/
+    about: Installation, Google Cloud OAuth setup, CLI reference, automation guides, and AI agent skills.
+  - name: Google Cloud setup & troubleshooting
+    url: https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md
+    about: Check OAuth setup steps and common authentication troubleshooting before filing an issue.
+  - name: Report a security vulnerability
+    url: https://github.com/justinyoo/ytup/security/advisories/new
+    about: Please report security vulnerabilities privately via GitHub Security Advisories instead of opening a public issue.

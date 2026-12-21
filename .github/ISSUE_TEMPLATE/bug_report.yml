@@ -1,0 +1,92 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in ytup.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug report!
+        **Security reminder:** Never paste OAuth client secrets (`client_secret.json`), access/refresh tokens, or authorization codes.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what happened.
+      placeholder: Tell us what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and flags run
+      description: Share the exact `ytup` command (with any private paths or video titles redacted if needed).
+      placeholder: |
+        ytup upload --meta video.json --dry-run
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps to reproduce the issue.
+      placeholder: |
+        1. Run '...'
+        2. Pass '...'
+        3. Observe error '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation method
+      options:
+        - "npm (@ytup/cli)"
+        - ".NET global tool (ytup)"
+        - "npx @ytup/cli"
+        - "dnx ytup"
+        - "Built from source"
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `ytup --version` and your OS/runtime details.
+      placeholder: |
+        - ytup version: 0.8.0
+        - OS: [e.g. Windows 11 x64, macOS 15 arm64, Ubuntu 24.04 x64]
+        - Runtime: [e.g. Node.js 22.x / .NET 11.0.x]
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output or error message
+      description: Paste redacted terminal output (add `--verbose` if helpful).
+      render: text
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Checklist
+      options:
+        - label: I have redacted any secrets, tokens, or personal credentials from this report
+          required: true
+        - label: I agree to follow this project's Code of Conduct
+          required: true
