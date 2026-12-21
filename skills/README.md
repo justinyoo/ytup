@@ -36,7 +36,7 @@ copilot plugin marketplace browse ytup
 copilot plugin install <skill-name>@ytup
 ```
 
-Choose either the complete `ytup@ytup` collection or individual plugins to avoid duplicate installations. For `npx skills`, local checkouts, and native installation in **Claude Code**, **Codex CLI / ChatGPT desktop**, **Cursor**, and **Gemini CLI**, see the [Skills installation guide](../docs/skills-installation-guide.md).
+Choose either the complete `ytup@ytup` collection or individual plugins to avoid duplicate installations. For `npx skills`, local checkouts, and native installation in **Claude Code**, **Codex CLI / ChatGPT desktop**, **Cursor**, and **Gemini CLI**, see [Using with AI agents](../docs/guides/ai-agent-skills.md).
 
 ## Directory structure
 

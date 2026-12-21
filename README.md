@@ -10,10 +10,12 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Documentation quick links
 
-- [Google Cloud setup](docs/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
-- [Usage guide](docs/usage.md) — commands, options, JSON metadata, `--json` automation, scoped `--dry-run`, exit codes, resuming, and limits
-- [Skills installation guide](docs/skills-installation-guide.md) — install `ytup` AI agent skills in GitHub Copilot CLI, Claude Code, Codex, Cursor, and Gemini CLI
-- [Design](docs/design.md) — architecture, upload flow, and security design
+- [Documentation hub](docs/README.md) — full Diátaxis index (Getting started, Guides, Reference, Architecture)
+- [Google Cloud setup](docs/getting-started/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
+- [Commands and options](docs/reference/commands.md) — full CLI command summary, `upload`/`update` options, environment variables, and exit codes
+- [Scripts and automation](docs/guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, and machine-readable `--json` examples
+- [Using with AI agents](docs/guides/ai-agent-skills.md) — install and use `ytup` AI agent skills in GitHub Copilot CLI, Claude Code, Codex, Cursor, and Gemini CLI
+- [Architecture and security](docs/architecture/overview.md) — repository design, upload/update flows, [security design](docs/architecture/security.md), and [release pipeline](docs/architecture/distribution-and-release.md)
 - [Contributing](CONTRIBUTING.md) — build, test, pack, lock files, skill linting, and schema regeneration
 
 ## Requirements
@@ -22,7 +24,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
   - [Node.js 22 LTS](https://nodejs.org/) or later (for npm): works on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`), with no .NET runtime required.
   - [.NET 10 SDK](https://dotnet.microsoft.com/download) or later (for NuGet): the platform-specific packages (`x64`/`arm64` on Windows, macOS, and glibc-based Linux) are self-contained, so no separate .NET 11 runtime is needed. Other platforms, including Alpine Linux (musl), use the framework-dependent fallback and require the .NET 11 runtime or later.
 - Building from source requires the .NET 11 SDK.
-- A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/google-cloud-setup.md)).
+- A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/getting-started/google-cloud-setup.md)).
 
 ## Install
 
@@ -36,7 +38,7 @@ ytup --help
 ```
 
 - To update, run `npm update --global @ytup/cli`. To remove, run `npm uninstall --global @ytup/cli`.
-- To run without installing, use `npx @ytup/cli --help` (see [Running without installing](docs/usage.md#running-without-installing)).
+- To run without installing, use `npx @ytup/cli --help` (see [Running without installing](docs/getting-started/installation.md#running-without-installing)).
 - npm installs only the self-contained native binary for your OS and CPU through `optionalDependencies` (`@ytup/*`), without running a `postinstall` script.
 
 ### Using .NET (.NET 10 SDK+)
@@ -49,7 +51,7 @@ ytup --help
 ```
 
 - To update, run `dotnet tool update --global ytup`. To remove the tool, run `dotnet tool uninstall --global ytup`.
-- To run without installing (.NET 10 SDK or later), use `dnx ytup -- --help` (see [Running without installing](docs/usage.md#running-without-installing)).
+- To run without installing (.NET 10 SDK or later), use `dnx ytup -- --help` (see [Running without installing](docs/getting-started/installation.md#running-without-installing)).
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
 - To test a local build from a clone instead of nuget.org, pack and run with `dnx ytup --source ./artifacts/packages --prerelease -- --help` (see [Contributing](CONTRIBUTING.md) for local `dotnet tool` and npm smoke testing).
 
@@ -61,7 +63,7 @@ Both installation methods share the same settings folder (`~/.ytup`), so sign-in
 # Try the sample first: no Google setup or sign-in needed
 ytup upload --meta samples/video.json --dry-run
 
-# Once: create a Desktop app OAuth client (docs/google-cloud-setup.md), then
+# Once: create a Desktop app OAuth client (docs/getting-started/google-cloud-setup.md), then
 ytup auth init
 ytup auth login
 
@@ -72,7 +74,7 @@ ytup upload --video my-video.mp4
 ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry-run
 ```
 
-- `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff. Mutating `auth` (`init`, `logout`, `remove`) and `defaults` (`set`, `clear`) commands also support `--dry-run`, and agent and script workflows can pass `--json` for machine-readable output (see [Scripts and automation](docs/usage.md#scripts-and-automation)).
+- `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff. Mutating `auth` (`init`, `logout`, `remove`) and `defaults` (`set`, `clear`) commands also support `--dry-run`, and agent and script workflows can pass `--json` for machine-readable output (see [Scripts and automation](docs/guides/automation.md)).
 - The `ytup upload --video my-video.mp4` step uploads your own video interactively rather than the sample: the sample sets a custom thumbnail, which needs a [verified channel](https://www.youtube.com/verify), so on an unverified channel the run stops at the thumbnail step and the video stays private.
 
 ## AI agent skills
@@ -102,13 +104,13 @@ copilot plugin marketplace browse ytup
 copilot plugin install ytup-prepare@ytup
 ```
 
-Choose either the complete collection (`ytup@ytup`) or individual plugins to avoid duplicate installations. For `npx skills`, local checkouts, and native installation in **Claude Code**, **Codex CLI / ChatGPT desktop**, **Cursor**, and **Gemini CLI**, see the [Skills installation guide](docs/skills-installation-guide.md).
+Choose either the complete collection (`ytup@ytup`) or individual plugins to avoid duplicate installations. For `npx skills`, local checkouts, and native installation in **Claude Code**, **Codex CLI / ChatGPT desktop**, **Cursor**, and **Gemini CLI**, see [Using with AI agents](docs/guides/ai-agent-skills.md).
 
 ## Security
 
 - **OAuth & least privilege**: Uses a Desktop app client with PKCE (S256), a `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. By default, `auth login` requests `youtube.force-ssl`, `openid`, and `email` so uploads, channel display, captions, playlists, and publishing work in one sign-in. Pass `--upload-only` to request only `youtube.upload`, `youtube.readonly`, `openid`, and `email` for private uploads and thumbnails. `ytup` never requests `youtube` or `youtubepartner`.
 - **Token & file protection**: Tokens, upload progress, profile configuration, and `client_secret.json` live in `~/.ytup` (DPAPI on Windows; `0600` in a `0700` folder elsewhere). Secrets are never printed, even with `--verbose`, and input files are checked against per-type allowlists and the settings folder.
-- See [Security design](docs/design.md#security-design) for details, and [Revoking access](docs/google-cloud-setup.md#revoking-access) to sign out or remove the app.
+- See [Security design](docs/architecture/security.md) for details, and [Revoking access](docs/getting-started/google-cloud-setup.md#revoking-access) to sign out or remove the app.
 
 ## License
 

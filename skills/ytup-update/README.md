@@ -17,7 +17,7 @@ copilot plugin install ytup-update@ytup
 
 If you already registered the `justinyoo/ytup` marketplace, skip the first command. If you installed the complete `ytup@ytup` collection, this skill is already included.
 
-For other agents, installation methods, and local checkouts, see the [Skills installation guide](../../docs/skills-installation-guide.md).
+For other agents, installation methods, and local checkouts, see [Using with AI agents](../../docs/guides/ai-agent-skills.md).
 
 ## Usage
 
