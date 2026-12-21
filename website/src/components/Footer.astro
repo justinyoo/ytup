@@ -1,10 +1,20 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
-import { REPO_GITHUB_URL, SITE_BASE, getUiStringsForLang } from '../config/locales.js';
+import ConsentBanner from './ConsentBanner.astro';
+import {
+	REPO_GITHUB_URL,
+	SITE_BASE,
+	getLocalePrefixForLang,
+	getUiStringsForLang,
+} from '../config/locales.js';
+import { hasActiveAnalytics, resolveAnalyticsConfig } from '../lib/analytics.js';
 
 const { lang } = Astro.locals.starlightRoute;
 const ui = getUiStringsForLang(lang);
 const base = SITE_BASE.replace(/\/+$/, '');
+const localePrefix = getLocalePrefixForLang(lang);
+const privacyHref = `${base}${localePrefix}/privacy/`;
+const analyticsEnabled = hasActiveAnalytics(resolveAnalyticsConfig(import.meta.env));
 const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/@ytup/cli';
 const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 ---
@@ -67,10 +77,24 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 	<div class="ytup-site-footer__legal">
 		<span>{ui.legalNotice}</span>
 		<span class="ytup-site-footer__credits">
-			Built with <a href="https://astro.build/">Astro</a> &amp; <a href="https://starlight.astro.build/">Starlight</a>
+			<a href={privacyHref}>{ui.privacyNotice}</a>
+			{analyticsEnabled && (
+				<>
+					<span aria-hidden="true">·</span>
+					<button type="button" class="ytup-footer-link-btn" data-ytup-open-consent>
+						{ui.cookieSettings}
+					</button>
+				</>
+			)}
+			<span aria-hidden="true">·</span>
+			<span>
+				Built with <a href="https://astro.build/">Astro</a> &amp; <a href="https://starlight.astro.build/">Starlight</a>
+			</span>
 		</span>
 	</div>
 </div>
+
+{analyticsEnabled && <ConsentBanner />}
 
 {/* Synced <ytup-tabs> controller for portable docs/ pages (shares Starlight's storage key for cross-page sync). */}
 <script>

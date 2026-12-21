@@ -84,6 +84,11 @@ export default defineConfig({
           description:
             'ytup is a command-line tool (distributed via npm as @ytup/cli and NuGet as ytup) for uploading, updating, and publishing YouTube videos from the terminal with pre-upload validation, private-first resumable uploads, multi-account profiles, multilingual localizations, and AI agent skills.',
           promote: ['index*', 'getting-started/**'],
+          demote: ['privacy'],
+          exclude: ['privacy'],
+          customSelectors: {
+            all: ['.ytup-cookie-settings-action', '[data-ytup-open-consent]'],
+          },
           customSets: [
             {
               label: 'Getting Started & Guides',

@@ -1,0 +1,26 @@
+---
+import { getUiStringsForLang } from '../config/locales.js';
+import { hasActiveAnalytics, resolveAnalyticsConfig } from '../lib/analytics.js';
+
+interface Props {
+	label?: string;
+}
+
+let lang: string | undefined;
+try {
+	lang = Astro.locals.starlightRoute?.lang;
+} catch {
+	lang = undefined;
+}
+const ui = getUiStringsForLang(lang);
+const { label = ui.cookieSettings } = Astro.props;
+const analyticsEnabled = Boolean(lang) && hasActiveAnalytics(resolveAnalyticsConfig(import.meta.env));
+---
+
+{analyticsEnabled && (
+	<div class="ytup-cookie-settings-action not-content">
+		<button type="button" class="ytup-btn ytup-btn--secondary" data-ytup-open-consent>
+			{label}
+		</button>
+	</div>
+)}

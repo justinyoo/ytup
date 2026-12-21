@@ -7,6 +7,7 @@ import {
   BASE_FONT_STYLESHEET,
   LOCALE_FONT_STYLESHEETS,
   getFontStylesheetsForLang,
+  getLocalePrefixForLang,
   getUiStringsForLang,
 } from '../src/config/locales.js';
 import {
@@ -380,4 +381,34 @@ test('wrapTablesHtml wraps rendered HTML tables in a scroll container', () => {
     wrapTablesHtml(input),
     '<p>Intro</p><div class="ytup-table-scroll"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></div><p>End</p>',
   );
+});
+
+test('getLocalePrefixForLang and getUiStringsForLang provide privacy and consent copy across all 6 locales', () => {
+  const expectedPrefixes = [
+    ['en', ''],
+    ['ko-KR', '/ko-kr'],
+    ['ja-JP', '/ja-jp'],
+    ['zh-CN', '/zh-cn'],
+    ['es-ES', '/es-es'],
+    ['pt-BR', '/pt-br'],
+  ];
+
+  for (const [lang, expectedPrefix] of expectedPrefixes) {
+    assert.equal(getLocalePrefixForLang(lang), expectedPrefix);
+    const ui = getUiStringsForLang(lang);
+    for (const key of [
+      'privacyNotice',
+      'cookieSettings',
+      'consentTitle',
+      'consentDescription',
+      'consentAccept',
+      'consentDecline',
+      'consentClose',
+      'consentStatusAccepted',
+      'consentStatusDeclined',
+    ]) {
+      assert.equal(typeof ui[key], 'string', `Missing UI string '${key}' for '${lang}'`);
+      assert.ok(ui[key].trim().length > 0, `Empty UI string '${key}' for '${lang}'`);
+    }
+  }
 });
