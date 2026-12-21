@@ -255,26 +255,87 @@ starlight-toc a[aria-current='true'] {
 
 /* ==================== NEUBRUTALIST FOCAL POINT: TABS & PAGINATION ==================== */
 
-starlight-tabs [role='tablist'] {
+:is(starlight-tabs, ytup-tabs) {
+  display: block;
+}
+
+:is(starlight-tabs, ytup-tabs) .tablist-wrapper {
+  overflow-x: auto;
+}
+
+:is(starlight-tabs, ytup-tabs) [role='tablist'] {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border-bottom: 2px solid var(--ytup-ink);
   gap: 0;
 }
 
-starlight-tabs [role='tab'] {
+:is(starlight-tabs, ytup-tabs) .tab {
+  display: flex;
+  margin: 0;
+}
+
+:is(starlight-tabs, ytup-tabs) [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   border-radius: 0;
   font-family: var(--sl-font-mono);
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--ytup-muted);
-  padding: 0.65rem 1.1rem;
+  text-decoration: none;
+  padding: 0.6rem 1.05rem;
   margin-bottom: -2px;
   border-bottom: 3px solid transparent;
+  white-space: nowrap;
 }
 
-starlight-tabs [role='tab'][aria-selected='true'] {
+:is(starlight-tabs, ytup-tabs) [role='tab']:hover {
+  color: var(--ytup-ink);
+}
+
+:is(starlight-tabs, ytup-tabs) [role='tab'][aria-selected='true'] {
   color: var(--ytup-ink);
   border-bottom-color: var(--ytup-crimson);
   background: var(--ytup-surface);
+}
+
+:is(starlight-tabs, ytup-tabs) > [role='tabpanel'] {
+  margin-top: 0.75rem;
+}
+
+:is(starlight-tabs, ytup-tabs) > [role='tabpanel'][hidden] {
+  display: none;
+}
+
+/* Docs-page tabbed code blocks: crisp Swiss-Neubrutalism framing */
+.sl-markdown-content ytup-tabs {
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+  background: var(--ytup-surface);
+  margin-block: 1.25rem;
+  max-width: 100%;
+}
+
+.sl-markdown-content ytup-tabs [role='tablist'] {
+  background: var(--ytup-surface-alt);
+  padding-inline: 0.25rem;
+}
+
+.sl-markdown-content ytup-tabs > [role='tabpanel'] {
+  margin-top: 0;
+  padding: 0;
+}
+
+.sl-markdown-content ytup-tabs .expressive-code {
+  margin: 0;
+}
+
+.sl-markdown-content ytup-tabs .expressive-code .frame {
+  border: 0;
 }
 
 .pagination-links a {

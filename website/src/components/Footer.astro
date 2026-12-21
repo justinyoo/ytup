@@ -66,3 +66,109 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 		</span>
 	</div>
 </div>
+
+{/* Synced <ytup-tabs> controller for portable docs/ pages (shares Starlight's storage key for cross-page sync). */}
+<script>
+	if (!customElements.get('ytup-tabs')) {
+		class YtupSyncedTabs extends HTMLElement {
+			static syncedTabs = new Map<string, YtupSyncedTabs[]>();
+			tabs: HTMLAnchorElement[];
+			panels: HTMLElement[];
+			syncKey: string | undefined;
+			storageKeyPrefix = 'starlight-synced-tabs__';
+
+			constructor() {
+				super();
+				const tablist = this.querySelector<HTMLUListElement>('[role="tablist"]');
+				if (!tablist) {
+					this.tabs = [];
+					this.panels = [];
+					return;
+				}
+				this.tabs = [...tablist.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+				this.panels = [...this.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]')];
+				this.syncKey = this.dataset.syncKey;
+
+				if (this.syncKey) {
+					const group = YtupSyncedTabs.syncedTabs.get(this.syncKey) ?? [];
+					group.push(this);
+					YtupSyncedTabs.syncedTabs.set(this.syncKey, group);
+				}
+
+				this.tabs.forEach((tab, i) => {
+					tab.addEventListener('click', (e) => {
+						e.preventDefault();
+						const current = tablist.querySelector('[aria-selected="true"]');
+						if (e.currentTarget !== current) {
+							this.switchTab(e.currentTarget as HTMLAnchorElement, i);
+						}
+					});
+
+					tab.addEventListener('keydown', (e) => {
+						const index = this.tabs.indexOf(e.currentTarget as HTMLAnchorElement);
+						const nextIndex =
+							e.key === 'ArrowLeft'
+								? index - 1
+								: e.key === 'ArrowRight'
+									? index + 1
+									: e.key === 'Home'
+										? 0
+										: e.key === 'End'
+											? this.tabs.length - 1
+											: null;
+						if (nextIndex !== null && this.tabs[nextIndex]) {
+							e.preventDefault();
+							this.switchTab(this.tabs[nextIndex], nextIndex);
+						}
+					});
+				});
+			}
+
+			switchTab(newTab: HTMLAnchorElement | null | undefined, index: number, shouldSync = true) {
+				if (!newTab) return;
+				const previousTop = shouldSync ? this.getBoundingClientRect().top : 0;
+
+				this.tabs.forEach((tab) => {
+					tab.setAttribute('aria-selected', 'false');
+					tab.setAttribute('tabindex', '-1');
+				});
+				this.panels.forEach((panel) => {
+					panel.hidden = true;
+				});
+
+				const nextPanel = this.panels[index];
+				if (nextPanel) nextPanel.hidden = false;
+				newTab.removeAttribute('tabindex');
+				newTab.setAttribute('aria-selected', 'true');
+
+				if (shouldSync) {
+					newTab.focus();
+					YtupSyncedTabs.syncAll(this, newTab);
+					window.scrollTo({
+						top: window.scrollY + (this.getBoundingClientRect().top - previousTop),
+						behavior: 'instant',
+					});
+				}
+			}
+
+			static syncAll(emitter: YtupSyncedTabs, newTab: HTMLAnchorElement) {
+				const syncKey = emitter.syncKey;
+				const label = newTab.textContent?.trim();
+				if (!syncKey || !label) return;
+				const receivers = YtupSyncedTabs.syncedTabs.get(syncKey) ?? [];
+				for (const receiver of receivers) {
+					if (receiver === emitter) continue;
+					const idx = receiver.tabs.findIndex((t) => t.textContent?.trim() === label);
+					if (idx !== -1) {
+						receiver.switchTab(receiver.tabs[idx], idx, false);
+					}
+				}
+				if (typeof localStorage !== 'undefined') {
+					localStorage.setItem(emitter.storageKeyPrefix + syncKey, label);
+				}
+			}
+		}
+
+		customElements.define('ytup-tabs', YtupSyncedTabs);
+	}
+</script>

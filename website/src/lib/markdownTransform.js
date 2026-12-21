@@ -314,6 +314,273 @@ export function rewriteBodyLinksAndCallouts(body, repoRelFilePath, options = {})
 }
 
 /**
+ * Converts a Bash/zsh multi-line shell snippet using trailing `\` line continuations
+ * into an equivalent PowerShell snippet using trailing backticks (`` ` ``).
+ *
+ * @param {string} code
+ * @returns {string}
+ */
+export function bashToPowerShell(code) {
+  return code
+    .split('\n')
+    .map((line) => {
+      if (/^\s*#/.test(line)) return line;
+      return line.replace(/(\s)\\\s*$/, '$1`');
+    })
+    .join('\n');
+}
+
+/**
+ * Checks whether a shell code body uses trailing `\` line continuations outside `#` comments.
+ *
+ * @param {string} code
+ * @returns {boolean}
+ */
+function hasBashLineContinuation(code) {
+  return code.split('\n').some((line) => !/^\s*#/.test(line) && /\s\\\s*$/.test(line));
+}
+
+/**
+ * Strips common leading indentation from a block of lines so nested list code blocks render cleanly.
+ *
+ * @param {string[]} blockLines
+ * @param {string} indent
+ * @returns {string}
+ */
+function dedentLines(blockLines, indent) {
+  if (!indent) return blockLines.join('\n');
+  return blockLines
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
+    .join('\n');
+}
+
+/**
+ * Escapes HTML special characters for safe attribute/text interpolation.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Extracts portable tab groups from transformed Markdown so the loader can render each panel
+ * through Astro's Markdown/Expressive Code pipeline and splice native `<starlight-tabs>` HTML:
+ *
+ * 1. Explicit portable comment groups:
+ *    `<!-- tabs:install -->` / `<!-- tab:npm -->` ... `<!-- tab:.NET -->` ... `<!-- /tabs -->`
+ * 2. Adjacent `bash`/`sh`/`zsh` + `powershell`/`pwsh` fenced blocks -> synced `shell` tabs
+ * 3. Standalone multi-line `bash`/`sh`/`zsh` blocks using `\` line continuations ->
+ *    synced `shell` tabs (`Bash / zsh` + auto-generated `PowerShell` using backticks)
+ *
+ * @param {string} markdown
+ * @returns {{
+ *   markdown: string;
+ *   groups: Array<{ placeholder: string; syncKey: string; tabs: Array<{ label: string; markdown: string }> }>;
+ * }}
+ */
+export function extractTabGroups(markdown) {
+  const lines = markdown.split('\n');
+  /** @type {string[]} */
+  const out = [];
+  /** @type {Array<{ placeholder: string; syncKey: string; tabs: Array<{ label: string; markdown: string }> }>} */
+  const groups = [];
+
+  /**
+   * Attempts to read a fenced code block starting at `startIndex`.
+   * @param {number} startIndex
+   */
+  function readFencedBlock(startIndex) {
+    const startLine = lines[startIndex];
+    const open = startLine.match(/^(\s*)(`{3,}|~{3,})(\S*).*$/);
+    if (!open) return null;
+
+    const indent = open[1];
+    const fence = open[2];
+    const fenceChar = fence[0];
+    const lang = open[3].toLowerCase();
+
+    let endIndex = startIndex + 1;
+    while (endIndex < lines.length) {
+      const closeMatch = lines[endIndex].match(/^(\s*)(`{3,}|~{3,})\s*$/);
+      if (closeMatch && closeMatch[2][0] === fenceChar && closeMatch[2].length >= fence.length) {
+        break;
+      }
+      endIndex++;
+    }
+    if (endIndex >= lines.length) return null;
+
+    const rawBlockLines = lines.slice(startIndex, endIndex + 1);
+    const codeLines = lines.slice(startIndex + 1, endIndex);
+
+    return {
+      indent,
+      lang,
+      endIndex,
+      markdown: dedentLines(rawBlockLines, indent),
+      code: dedentLines(codeLines, indent),
+    };
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // 1. Explicit portable comment tab group: <!-- tabs:<syncKey> --> ... <!-- /tabs -->
+    const explicitStart = line.match(/^(\s*)<!--\s*tabs:([A-Za-z0-9_-]+)\s*-->\s*$/);
+    if (explicitStart) {
+      const indent = explicitStart[1];
+      const syncKey = explicitStart[2];
+      let endIndex = i + 1;
+      while (endIndex < lines.length && !/^\s*<!--\s*\/tabs\s*-->\s*$/.test(lines[endIndex])) {
+        endIndex++;
+      }
+
+      if (endIndex < lines.length) {
+        /** @type {Array<{ label: string; lines: string[] }>} */
+        const rawTabs = [];
+        /** @type {{ label: string; lines: string[] } | null} */
+        let currentTab = null;
+
+        for (let j = i + 1; j < endIndex; j++) {
+          const tabMarker = lines[j].match(/^\s*<!--\s*tab:(.+?)\s*-->\s*$/);
+          if (tabMarker) {
+            currentTab = { label: tabMarker[1].trim(), lines: [] };
+            rawTabs.push(currentTab);
+          } else if (currentTab) {
+            currentTab.lines.push(lines[j]);
+          }
+        }
+
+        if (rawTabs.length >= 2) {
+          const placeholder = `<div data-ytup-tab-group="${groups.length}"></div>`;
+          groups.push({
+            placeholder,
+            syncKey,
+            tabs: rawTabs.map((tab) => ({
+              label: tab.label,
+              markdown: dedentLines(tab.lines, indent).trim(),
+            })),
+          });
+          out.push(`${indent}${placeholder}`);
+          i = endIndex;
+          continue;
+        }
+      }
+    }
+
+    // 2 & 3. Shell fenced code blocks (explicit bash+powershell pair or multiline bash `\`)
+    const block = readFencedBlock(i);
+    if (block && ['bash', 'sh', 'zsh'].includes(block.lang)) {
+      // Peek past blank lines for an immediately following PowerShell block at the same indent
+      let nextIdx = block.endIndex + 1;
+      while (nextIdx < lines.length && lines[nextIdx].trim() === '') {
+        nextIdx++;
+      }
+      const nextBlock = nextIdx < lines.length ? readFencedBlock(nextIdx) : null;
+
+      if (
+        nextBlock &&
+        nextBlock.indent === block.indent &&
+        ['powershell', 'pwsh'].includes(nextBlock.lang)
+      ) {
+        const placeholder = `<div data-ytup-tab-group="${groups.length}"></div>`;
+        groups.push({
+          placeholder,
+          syncKey: 'shell',
+          tabs: [
+            { label: 'Bash / zsh', markdown: block.markdown },
+            { label: 'PowerShell', markdown: nextBlock.markdown },
+          ],
+        });
+        out.push(`${block.indent}${placeholder}`);
+        i = nextBlock.endIndex;
+        continue;
+      }
+
+      if (hasBashLineContinuation(block.code)) {
+        const psCode = bashToPowerShell(block.code);
+        const psMarkdown = `\`\`\`powershell\n${psCode}\n\`\`\``;
+        const placeholder = `<div data-ytup-tab-group="${groups.length}"></div>`;
+        groups.push({
+          placeholder,
+          syncKey: 'shell',
+          tabs: [
+            { label: 'Bash / zsh', markdown: block.markdown },
+            { label: 'PowerShell', markdown: psMarkdown },
+          ],
+        });
+        out.push(`${block.indent}${placeholder}`);
+        i = block.endIndex;
+        continue;
+      }
+
+      // Unpaired single-line bash block: pass through verbatim
+      for (let k = i; k <= block.endIndex; k++) {
+        out.push(lines[k]);
+      }
+      i = block.endIndex;
+      continue;
+    }
+
+    // Any other fenced block (json, mermaid, text, etc.): pass through verbatim
+    if (block) {
+      for (let k = i; k <= block.endIndex; k++) {
+        out.push(lines[k]);
+      }
+      i = block.endIndex;
+      continue;
+    }
+
+    out.push(line);
+  }
+
+  return {
+    markdown: out.join('\n'),
+    groups,
+  };
+}
+
+/**
+ * Renders Starlight's native `<starlight-tabs>` HTML markup from pre-rendered tab panel HTML strings.
+ * Matches `@astrojs/starlight`'s `Tabs.astro` structure so CSS, keyboard navigation, and synced
+ * `localStorage` persistence work identically across MDX and portable Markdown pages.
+ *
+ * @param {{ syncKey: string; tabs: Array<{ label: string }> }} group
+ * @param {string[]} renderedPanels
+ * @param {number} groupIndex
+ * @param {string} idPrefix
+ * @returns {string}
+ */
+export function renderStarlightTabsHtml(group, renderedPanels, groupIndex, idPrefix) {
+  const safePrefix = idPrefix.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const tabItems = group.tabs
+    .map((tab, idx) => {
+      const tabId = `ytup-tab-${safePrefix}-${groupIndex}-${idx}`;
+      const panelId = `ytup-panel-${safePrefix}-${groupIndex}-${idx}`;
+      const selected = idx === 0 ? 'true' : 'false';
+      const tabIndex = idx === 0 ? '0' : '-1';
+      return `<li role="presentation" class="tab"><a role="tab" href="#${panelId}" id="${tabId}" aria-selected="${selected}" tabindex="${tabIndex}">${escapeHtml(tab.label)}</a></li>`;
+    })
+    .join('');
+
+  const panelItems = renderedPanels
+    .map((panelHtml, idx) => {
+      const tabId = `ytup-tab-${safePrefix}-${groupIndex}-${idx}`;
+      const panelId = `ytup-panel-${safePrefix}-${groupIndex}-${idx}`;
+      const hiddenAttr = idx === 0 ? '' : ' hidden';
+      return `<div id="${panelId}" role="tabpanel" aria-labelledby="${tabId}"${hiddenAttr}>${panelHtml}</div>`;
+    })
+    .join('');
+
+  return `<ytup-tabs data-sync-key="${escapeHtml(group.syncKey)}"><div class="tablist-wrapper not-content"><ul role="tablist">${tabItems}</ul></div>${panelItems}<ytup-tabs-restore></ytup-tabs-restore></ytup-tabs>`;
+}
+
+/**
  * Full transformation pipeline for a portable Markdown document under `docs/`.
  *
  * @param {string} rawMarkdown

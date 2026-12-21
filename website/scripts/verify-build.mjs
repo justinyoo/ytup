@@ -221,7 +221,28 @@ for (const asidePage of ['getting-started/quickstart/index.html', 'guides/ai-age
   }
 }
 
-// 6. Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
+// 6. Verify synced install & shell tabs rendered on portable docs/ pages
+const quickstartHtml = htmlCache.get(path.join(distDir, 'getting-started/quickstart/index.html')) ?? '';
+if (!quickstartHtml.includes('<ytup-tabs data-sync-key="install">')) {
+  errors.push('getting-started/quickstart/index.html: expected synced install tabs');
+}
+for (const shellTabPage of [
+  'getting-started/quickstart/index.html',
+  'getting-started/installation/index.html',
+  'guides/uploading/index.html',
+  'guides/updating/index.html',
+  'guides/automation/index.html',
+  'guides/localizations/index.html',
+  'guides/profiles-and-defaults/index.html',
+  'architecture/overview/index.html',
+]) {
+  const html = htmlCache.get(path.join(distDir, shellTabPage)) ?? '';
+  if (!html.includes('<ytup-tabs data-sync-key="shell">')) {
+    errors.push(`${shellTabPage}: expected synced Bash / zsh + PowerShell tabs`);
+  }
+}
+
+// 7. Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
 const homeHtml = htmlCache.get(path.join(distDir, 'index.html')) ?? '';
 if (homeHtml.includes('<code>–')) {
   errors.push('index.html: detected SmartyPants en-dash inside <code> CLI flag');

@@ -6,6 +6,9 @@ import {
   getFontStylesheetsForLang,
 } from '../src/config/locales.js';
 import {
+  bashToPowerShell,
+  extractTabGroups,
+  renderStarlightTabsHtml,
   rewriteBodyLinksAndCallouts,
   rewriteLinkTarget,
   transformPortableDoc,
@@ -140,4 +143,104 @@ test('getFontStylesheetsForLang loads Korean webfonts only for ko locales', () =
 
   const koKrSheets = getFontStylesheetsForLang('ko-KR');
   assert.deepEqual(koKrSheets, [BASE_FONT_STYLESHEET, LOCALE_FONT_STYLESHEETS.ko]);
+});
+
+test('bashToPowerShell converts trailing backslash continuations to backticks while preserving comments', () => {
+  const input = [
+    '# Comment with trailing \\',
+    'ytup update \\',
+    '  --video-id abc \\',
+    '  --dry-run',
+  ].join('\n');
+
+  assert.equal(
+    bashToPowerShell(input),
+    [
+      '# Comment with trailing \\',
+      'ytup update `',
+      '  --video-id abc `',
+      '  --dry-run',
+    ].join('\n'),
+  );
+});
+
+test('extractTabGroups handles explicit comment tabs, explicit shell pairs, and auto PowerShell tabs', () => {
+  const md = [
+    '<!-- tabs:install -->',
+    '<!-- tab:npm -->',
+    '```bash',
+    'npm install --global @ytup/cli',
+    '```',
+    '<!-- tab:.NET -->',
+    '```bash',
+    'dotnet tool install --global ytup',
+    '```',
+    '<!-- /tabs -->',
+    '',
+    '```bash',
+    'ytup auth status',
+    '```',
+    '',
+    '```bash',
+    'ytup update \\',
+    '  --video-id abc \\',
+    '  --dry-run',
+    '```',
+    '',
+    '```bash',
+    './ytup auth status',
+    '```',
+    '',
+    '```powershell',
+    './ytup.exe auth status',
+    '```',
+  ].join('\n');
+
+  const { markdown, groups } = extractTabGroups(md);
+  assert.equal(groups.length, 3);
+
+  // Group 0: explicit install tabs
+  assert.equal(groups[0].syncKey, 'install');
+  assert.deepEqual(
+    groups[0].tabs.map((t) => t.label),
+    ['npm', '.NET'],
+  );
+
+  // Unpaired single-line bash stays inline in markdown
+  assert.match(markdown, /```bash\nytup auth status\n```/);
+
+  // Group 1: multiline bash auto-paired with PowerShell backticks
+  assert.equal(groups[1].syncKey, 'shell');
+  assert.deepEqual(
+    groups[1].tabs.map((t) => t.label),
+    ['Bash / zsh', 'PowerShell'],
+  );
+  assert.match(groups[1].tabs[1].markdown, /```powershell\nytup update `\n  --video-id abc `\n  --dry-run\n```/);
+
+  // Group 2: explicit bash + powershell pair
+  assert.equal(groups[2].syncKey, 'shell');
+  assert.match(groups[2].tabs[1].markdown, /\.\/ytup\.exe auth status/);
+
+  const html = renderStarlightTabsHtml(groups[0], ['<p>npm</p>', '<p>dotnet</p>'], 0, 'quickstart');
+  assert.match(html, /<ytup-tabs data-sync-key="install">/);
+  assert.match(html, /aria-selected="true" tabindex="0">npm<\/a>/);
+  assert.match(html, /aria-selected="false" tabindex="-1">\.NET<\/a>/);
+  assert.match(html, /<ytup-tabs-restore><\/ytup-tabs-restore>/);
+});
+
+test('extractTabGroups preserves list indentation for nested multiline shell blocks', () => {
+  const md = [
+    '- Sample command:',
+    '',
+    '  ```bash',
+    '  ffmpeg \\',
+    '    -t 10 video.mp4',
+    '  ```',
+  ].join('\n');
+
+  const { markdown, groups } = extractTabGroups(md);
+  assert.equal(groups.length, 1);
+  assert.match(markdown, /^  <div data-ytup-tab-group="0"><\/div>$/m);
+  assert.equal(groups[0].tabs[0].markdown, '```bash\nffmpeg \\\n  -t 10 video.mp4\n```');
+  assert.equal(groups[0].tabs[1].markdown, '```powershell\nffmpeg `\n  -t 10 video.mp4\n```');
 });

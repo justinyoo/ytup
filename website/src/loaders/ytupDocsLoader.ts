@@ -9,7 +9,11 @@ import {
   isEnabledSubLocale,
   isKnownSubLocale,
 } from '../config/locales.js';
-import { transformPortableDoc } from '../lib/markdownTransform.js';
+import {
+  extractTabGroups,
+  renderStarlightTabsHtml,
+  transformPortableDoc,
+} from '../lib/markdownTransform.js';
 
 /**
  * Recursively collects all `.md` files under `dir`, returning paths relative to `rootDir` in POSIX form.
@@ -88,7 +92,7 @@ export function ytupDocsLoader(): Loader {
         repoUrl: REPO_GITHUB_URL,
       });
 
-      const digest = context.generateDigest(`${repoRelPath}:${raw}`);
+      const digest = context.generateDigest(`v3:${repoRelPath}:${raw}`);
       const existing = context.store.get(entryId);
       if (existing && existing.digest === digest) {
         continue;
@@ -113,9 +117,28 @@ export function ytupDocsLoader(): Loader {
       const virtualDocUrl = pathToFileURL(
         path.resolve(websiteRoot, 'src', 'content', 'docs', relUnderDocs),
       );
-      const rendered = await context.renderMarkdown(body, {
+      const { markdown: markdownWithPlaceholders, groups } = extractTabGroups(body);
+      const rendered = await context.renderMarkdown(markdownWithPlaceholders, {
         fileURL: virtualDocUrl,
       });
+
+      if (groups.length > 0) {
+        let html = rendered.html;
+        for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+          const group = groups[groupIndex];
+          const renderedPanels = await Promise.all(
+            group.tabs.map(async (tab) => {
+              const panelRendered = await context.renderMarkdown(tab.markdown, {
+                fileURL: virtualDocUrl,
+              });
+              return panelRendered.html;
+            }),
+          );
+          const tabsHtml = renderStarlightTabsHtml(group, renderedPanels, groupIndex, entryId);
+          html = html.replace(group.placeholder, () => tabsHtml);
+        }
+        rendered.html = html;
+      }
 
       context.store.set({
         id: entryId,
