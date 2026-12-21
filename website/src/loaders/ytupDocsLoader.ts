@@ -15,6 +15,7 @@ import {
   renderMermaidBlockHtml,
   renderStarlightTabsHtml,
   transformPortableDoc,
+  wrapTablesHtml,
 } from '../lib/markdownTransform.js';
 
 /**
@@ -94,7 +95,7 @@ export function ytupDocsLoader(): Loader {
         repoUrl: REPO_GITHUB_URL,
       });
 
-      const digest = context.generateDigest(`v4:${repoRelPath}:${raw}`);
+      const digest = context.generateDigest(`v5:${repoRelPath}:${raw}`);
       const existing = context.store.get(entryId);
       if (existing && existing.digest === digest) {
         continue;
@@ -149,6 +150,8 @@ export function ytupDocsLoader(): Loader {
         }
         rendered.html = html;
       }
+
+      rendered.html = wrapTablesHtml(rendered.html);
 
       context.store.set({
         id: entryId,

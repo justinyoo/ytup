@@ -195,11 +195,29 @@ starlight-toc a[aria-current='true'] {
   overflow-wrap: break-word;
 }
 
+.sl-markdown-content .ytup-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--ytup-hairline);
+}
+
+.sl-markdown-content .ytup-table-scroll > table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+}
+
 .sl-markdown-content table {
   border-collapse: collapse;
   border: 1px solid var(--ytup-hairline);
   max-width: 100%;
   width: 100%;
+}
+
+.sl-markdown-content .ytup-table-scroll > table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .sl-markdown-content th,

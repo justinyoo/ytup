@@ -660,6 +660,17 @@ export function renderMermaidBlockHtml(diagramCode, index, idPrefix) {
 }
 
 /**
+ * Wraps rendered `<table>` elements in a scroll container so tables can use native `display: table; width: 100%`
+ * (keeping thead/tbody flush to the full container width) while still scrolling horizontally on narrow screens.
+ *
+ * @param {string} html
+ * @returns {string}
+ */
+export function wrapTablesHtml(html) {
+  return html.replace(/<table\b[\s\S]*?<\/table>/g, (tableHtml) => `<div class="ytup-table-scroll">${tableHtml}</div>`);
+}
+
+/**
  * Full transformation pipeline for a portable Markdown document under `docs/`.
  *
  * @param {string} rawMarkdown

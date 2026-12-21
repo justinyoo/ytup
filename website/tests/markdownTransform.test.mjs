@@ -14,6 +14,7 @@ import {
   rewriteBodyLinksAndCallouts,
   rewriteLinkTarget,
   transformPortableDoc,
+  wrapTablesHtml,
 } from '../src/lib/markdownTransform.js';
 
 test('transformPortableDoc extracts H1 title, strips duplicate H1, and derives plain-text description', () => {
@@ -270,4 +271,12 @@ test('extractMermaidDiagrams extracts mermaid fences into renderable containers 
   assert.match(html, /class="ytup-mermaid-frame not-content"/);
   assert.match(html, /data-mermaid-id="ytup-mermaid-architecture-overview-0"/);
   assert.match(html, /A\[Validate\] --&gt; B\[Upload\]/);
+});
+
+test('wrapTablesHtml wraps rendered HTML tables in a scroll container', () => {
+  const input = '<p>Intro</p><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table><p>End</p>';
+  assert.equal(
+    wrapTablesHtml(input),
+    '<p>Intro</p><div class="ytup-table-scroll"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></div><p>End</p>',
+  );
 });
