@@ -236,6 +236,55 @@ starlight-toc a[aria-current='true'] {
   word-break: normal;
 }
 
+/* ==================== ACCORDION (<details> / <summary>) ==================== */
+
+.sl-markdown-content details:not(:where(.not-content *)) {
+  border: 1.5px solid var(--ytup-ink);
+  border-inline-start-width: 1.5px;
+  border-radius: 0;
+  padding: 0;
+  background: var(--ytup-surface);
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.sl-markdown-content details + details:not(:where(.not-content *)) {
+  margin-top: 0.65rem;
+}
+
+.sl-markdown-content details[open]:not(:where(.not-content *)) {
+  border-width: 2px;
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+}
+
+.sl-markdown-content details:not([open]):hover:not(:where(.not-content *)) {
+  border-color: var(--ytup-crimson);
+}
+
+.sl-markdown-content summary:not(:where(.not-content *)) {
+  margin-inline-start: 0;
+  padding: 0.8rem 1rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--ytup-ink);
+  background: var(--ytup-surface);
+  transition: background-color 120ms ease;
+}
+
+.sl-markdown-content summary:hover:not(:where(.not-content *)) {
+  background: var(--ytup-surface-alt);
+}
+
+.sl-markdown-content details[open] > summary:not(:where(.not-content *)) {
+  margin-bottom: 0;
+  background: var(--ytup-surface-alt);
+  border-bottom: 1px solid var(--ytup-hairline);
+}
+
+.sl-markdown-content details > :not(summary):not(:where(.not-content *)) {
+  margin: 0;
+  padding: 0.85rem 1rem;
+}
+
 /* ==================== MERMAID DIAGRAMS ==================== */
 
 .ytup-mermaid-frame {
@@ -805,7 +854,9 @@ starlight-toc a[aria-current='true'] {
   site-search button[data-open-modal],
   .ytup-endpoint-chip,
   .ytup-icon-link,
-  .social-icons a {
+  .social-icons a,
+  .sl-markdown-content details,
+  .sl-markdown-content summary {
     transition: none;
   }
 
