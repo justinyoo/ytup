@@ -1,0 +1,24 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import { REPO_GITHUB_URL, SITE_BASE } from '../config/locales.js';
+
+const base = SITE_BASE.replace(/\/+$/, '');
+---
+
+<DefaultFooter />
+
+<div class="ytup-site-footer not-content" role="contentinfo" aria-label="Site resources">
+	<div class="ytup-site-footer__brand">
+		<span>ytup</span>
+		<span aria-hidden="true">·</span>
+		<a href={`${REPO_GITHUB_URL}/blob/main/LICENSE`}>MIT License</a>
+		<span aria-hidden="true">·</span>
+		<a href={REPO_GITHUB_URL}>GitHub</a>
+	</div>
+	<nav class="ytup-site-footer__links" aria-label="Machine-readable endpoints">
+		<a class="ytup-endpoint-chip" href={`${base}/llms.txt`}>llms.txt</a>
+		<a class="ytup-endpoint-chip" href={`${base}/llms-full.txt`}>llms-full.txt</a>
+		<a class="ytup-endpoint-chip" href={`${base}/llms-small.txt`}>llms-small.txt</a>
+		<a class="ytup-endpoint-chip" href={`${base}/schemas/ytup.schema.json`}>ytup.schema.json</a>
+	</nav>
+</div>

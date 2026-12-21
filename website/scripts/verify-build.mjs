@@ -112,6 +112,14 @@ for (const file of htmlFiles) {
     errors.push(`${rel}: unexpectedly rendered <starlight-theme-select> in Light-only mode`);
   }
 
+  // Global llms.txt discovery in <head> and site footer
+  if (!html.includes(`rel="alternate" type="text/plain"`) || !html.includes(`href="${basePrefix}llms.txt"`)) {
+    errors.push(`${rel}: missing <link rel="alternate"> or footer reference to ${basePrefix}llms.txt`);
+  }
+  if (!html.includes('class="ytup-site-footer')) {
+    errors.push(`${rel}: missing global .ytup-site-footer`);
+  }
+
   // Single <h1> inside <main>
   const mainMatch = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/);
   if (mainMatch) {

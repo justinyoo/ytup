@@ -38,6 +38,7 @@ export default defineConfig({
       },
       customCss: ['./src/styles/swiss-brutalism.css'],
       components: {
+        Footer: './src/components/Footer.astro',
         Head: './src/components/Head.astro',
         PageTitle: './src/components/PageTitle.astro',
         ThemeProvider: './src/components/LightThemeProvider.astro',
