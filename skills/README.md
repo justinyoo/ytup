@@ -48,6 +48,7 @@ skills/
     ├── README.md           # Human-facing overview, Copilot CLI install, and usage prompt
     ├── plugin.json         # Individual Copilot plugin manifest ("skills": "./")
     ├── references/         # Self-contained reference docs for standalone installation
+    ├── evals/<skill-name>/ # Vally capability eval specification (eval.yaml)
     ├── thumbnail.svg       # Editable 1024x1024 thumbnail source
     └── thumbnail.png       # Strictly validated 1024x1024 PNG thumbnail
 ```
@@ -60,9 +61,12 @@ Each skill directory is self-contained so individual plugin installs work standa
 # Manifest parity, PNG chunk compliance, CI baseline, and link-policy tests
 node --test "tests/skills/*.test.mjs"
 
-# Optional static Vally specification and reference lint
+# Optional static Vally specification, reference, and eval-spec lint
 npm ci --prefix .github/tools/vally --ignore-scripts
 node .github/scripts/lint-skills.mjs skills
+for spec in skills/*/evals/*/eval.yaml; do
+  .github/tools/vally/node_modules/.bin/vally lint --eval-spec "$spec" --strict
+done
 ```
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) and [README.md](../README.md) for full repository build and test instructions.
