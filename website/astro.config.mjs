@@ -14,7 +14,7 @@ const locales = buildStarlightLocales();
 export default defineConfig({
   site: SITE_URL,
   base: SITE_BASE,
-  trailingSlash: 'always',
+  trailingSlash: 'ignore',
   integrations: [
     starlight({
       title: 'ytup',
