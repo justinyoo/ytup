@@ -100,8 +100,17 @@ function assertStrictThumbnailPng(bytes, label) {
   assert.ok(sawIhdr && sawIdat && sawIend, `${label}: missing required PNG chunks`);
 }
 
-test("all cross-agent manifests share one identity", async () => {
-  const manifests = await Promise.all([
+test("all cross-agent manifests share one identity and version", async () => {
+  const [
+    rootPlugin,
+    rootMarketplace,
+    agentsMarketplace,
+    codexPlugin,
+    claudePlugin,
+    claudeMarketplace,
+    cursorMarketplace,
+    geminiExtension,
+  ] = await Promise.all([
     parse("plugin.json"),
     parse("marketplace.json"),
     parse(".agents", "plugins", "marketplace.json"),
@@ -111,13 +120,33 @@ test("all cross-agent manifests share one identity", async () => {
     parse(".cursor-plugin", "marketplace.json"),
     parse("gemini-extension.json"),
   ]);
-  for (const manifest of manifests) {
+  for (const manifest of [
+    rootPlugin,
+    rootMarketplace,
+    agentsMarketplace,
+    codexPlugin,
+    claudePlugin,
+    claudeMarketplace,
+    cursorMarketplace,
+    geminiExtension,
+  ]) {
     assert.equal(manifest.name, "ytup");
   }
   assert.equal(
-    manifests[0].repository,
-    `${manifests[0].author.url}/ytup`,
+    rootPlugin.repository,
+    `${rootPlugin.author.url}/ytup`,
   );
+
+  const expectedVersion = rootPlugin.version;
+  assert.equal(codexPlugin.version, expectedVersion);
+  assert.equal(claudePlugin.version, expectedVersion);
+  assert.equal(geminiExtension.version, expectedVersion);
+  for (const entry of rootMarketplace.plugins) {
+    assert.equal(entry.version, expectedVersion, `marketplace.json entry ${entry.name}`);
+  }
+  for (const entry of claudeMarketplace.plugins) {
+    assert.equal(entry.version, expectedVersion, `.claude-plugin/marketplace.json entry ${entry.name}`);
+  }
 });
 
 test("Copilot marketplace registers every canonical skill and matches frontmatter", async () => {

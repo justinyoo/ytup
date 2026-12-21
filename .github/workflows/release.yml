@@ -228,3 +228,48 @@ jobs:
             args+=(--prerelease)
           fi
           gh "${args[@]}"
+
+  sync-skill-versions:
+    name: Sync skill and plugin versions to release tag
+    needs: [verify, github-release]
+    # Keep main's plugin and skill manifests on stable releases only (skip prerelease tags such as v0.7.0-rc.1).
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Sync skill and plugin versions
+        env:
+          TOOL_VERSION: ${{ needs.verify.outputs.package-version }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/sync-skill-versions.mjs "$TOOL_VERSION"
+          node --test "tests/skills/*.test.mjs"
+
+      - name: Commit and push updated versions to main
+        env:
+          TOOL_VERSION: ${{ needs.verify.outputs.package-version }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Skill and plugin versions are already at $TOOL_VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plugin.json marketplace.json .claude-plugin .codex-plugin gemini-extension.json skills
+          git commit -m "chore: sync skill and plugin versions to $TOOL_VERSION"
+          git push origin HEAD:main
