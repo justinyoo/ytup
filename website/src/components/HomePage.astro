@@ -60,6 +60,41 @@ const npmSnippet = `npm install --global @ytup/cli\nytup upload --video my-video
 const dotnetSnippet = `dotnet tool install --global ytup\nytup upload --video my-video.mp4`;
 const npxSnippet = `npx -y @ytup/cli upload --video my-video.mp4`;
 const dnxSnippet = `dnx ytup -- upload --video my-video.mp4`;
+
+const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/@ytup/cli';
+const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
+const PACKAGE_BADGE_GROUPS = [
+  {
+    name: 'npm',
+    badges: [
+      {
+        href: NPM_PACKAGE_URL,
+        src: 'https://img.shields.io/npm/v/%40ytup%2Fcli?logo=npm&logoColor=FFFFFF&label=npm&style=flat-square&labelColor=0A0A0A&color=DC2626',
+        alt: 'npm version',
+      },
+      {
+        href: NPM_PACKAGE_URL,
+        src: 'https://img.shields.io/npm/d18m/%40ytup%2Fcli?logo=npm&logoColor=FFFFFF&label=npm%20downloads&style=flat-square&labelColor=0A0A0A&color=374151',
+        alt: 'npm downloads',
+      },
+    ],
+  },
+  {
+    name: 'NuGet',
+    badges: [
+      {
+        href: NUGET_PACKAGE_URL,
+        src: 'https://img.shields.io/nuget/v/ytup?logo=nuget&logoColor=FFFFFF&label=NuGet&style=flat-square&labelColor=0A0A0A&color=DC2626',
+        alt: 'NuGet version',
+      },
+      {
+        href: NUGET_PACKAGE_URL,
+        src: 'https://img.shields.io/nuget/dt/ytup?logo=nuget&logoColor=FFFFFF&label=NuGet%20downloads&style=flat-square&labelColor=0A0A0A&color=374151',
+        alt: 'NuGet downloads',
+      },
+    ],
+  },
+];
 ---
 
 <div class="ytup-home not-content">
@@ -82,41 +117,55 @@ const dnxSnippet = `dnx ytup -- upload --video my-video.mp4`;
       </div>
     </div>
 
-    <div class="ytup-install-panel">
-      <Tabs syncKey="install">
-        <TabItem label="npm">
-          <Code code={npmSnippet} lang="bash" />
-          <p class="ytup-install-note">
-            {parseInlineCode(copy.installNotes.npm).map((part) =>
-              part.code ? <code>{part.value}</code> : part.value
-            )}
-          </p>
-        </TabItem>
-        <TabItem label=".NET">
-          <Code code={dotnetSnippet} lang="bash" />
-          <p class="ytup-install-note">
-            {parseInlineCode(copy.installNotes.dotnet).map((part) =>
-              part.code ? <code>{part.value}</code> : part.value
-            )}
-          </p>
-        </TabItem>
-        <TabItem label="npx">
-          <Code code={npxSnippet} lang="bash" />
-          <p class="ytup-install-note">
-            {parseInlineCode(copy.installNotes.npx).map((part) =>
-              part.code ? <code>{part.value}</code> : part.value
-            )}
-          </p>
-        </TabItem>
-        <TabItem label="dnx">
-          <Code code={dnxSnippet} lang="bash" />
-          <p class="ytup-install-note">
-            {parseInlineCode(copy.installNotes.dnx).map((part) =>
-              part.code ? <code>{part.value}</code> : part.value
-            )}
-          </p>
-        </TabItem>
-      </Tabs>
+    <div class="ytup-hero-install">
+      <div class="ytup-install-panel">
+        <Tabs syncKey="install">
+          <TabItem label="npm">
+            <Code code={npmSnippet} lang="bash" />
+            <p class="ytup-install-note">
+              {parseInlineCode(copy.installNotes.npm).map((part) =>
+                part.code ? <code>{part.value}</code> : part.value
+              )}
+            </p>
+          </TabItem>
+          <TabItem label=".NET">
+            <Code code={dotnetSnippet} lang="bash" />
+            <p class="ytup-install-note">
+              {parseInlineCode(copy.installNotes.dotnet).map((part) =>
+                part.code ? <code>{part.value}</code> : part.value
+              )}
+            </p>
+          </TabItem>
+          <TabItem label="npx">
+            <Code code={npxSnippet} lang="bash" />
+            <p class="ytup-install-note">
+              {parseInlineCode(copy.installNotes.npx).map((part) =>
+                part.code ? <code>{part.value}</code> : part.value
+              )}
+            </p>
+          </TabItem>
+          <TabItem label="dnx">
+            <Code code={dnxSnippet} lang="bash" />
+            <p class="ytup-install-note">
+              {parseInlineCode(copy.installNotes.dnx).map((part) =>
+                part.code ? <code>{part.value}</code> : part.value
+              )}
+            </p>
+          </TabItem>
+        </Tabs>
+      </div>
+
+      <div class="ytup-package-badges" role="group" aria-label="Package versions and downloads">
+        {PACKAGE_BADGE_GROUPS.map((group) => (
+          <span class="ytup-badge-group">
+            {group.badges.map((badge) => (
+              <a class="ytup-badge-link" href={badge.href}>
+                <img src={badge.src} alt={badge.alt} height="22" decoding="async" />
+              </a>
+            ))}
+          </span>
+        ))}
+      </div>
     </div>
   </section>
 

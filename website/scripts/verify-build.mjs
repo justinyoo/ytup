@@ -381,11 +381,17 @@ for (const locale of ENABLED_LOCALES) {
     errors.push(`${archRel}: Mermaid block was rendered as raw Expressive Code instead of diagram container`);
   }
 
-  // Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
+  // Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) and verify package badges on home page
   const homeRel = `${prefix}index.html`;
   const homeHtml = htmlCache.get(path.join(distDir, homeRel)) ?? '';
   if (homeHtml.includes('<code>–')) {
     errors.push(`${homeRel}: detected SmartyPants en-dash inside <code> CLI flag`);
+  }
+  if (
+    !homeHtml.includes('https://img.shields.io/npm/v/%40ytup%2Fcli') ||
+    !homeHtml.includes('https://img.shields.io/nuget/v/ytup')
+  ) {
+    errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
   }
 }
 

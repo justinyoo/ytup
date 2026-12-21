@@ -696,7 +696,15 @@ starlight-toc a[aria-current='true'] {
   box-shadow: 0 0 0 var(--ytup-ink);
 }
 
-/* Neubrutalist install tabs panel */
+/* Neubrutalist install tabs panel + package registry badges */
+.ytup-hero-install {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ytup-install-panel {
   border: 2px solid var(--ytup-ink);
   box-shadow: 5px 5px 0 var(--ytup-ink);
@@ -704,6 +712,45 @@ starlight-toc a[aria-current='true'] {
   padding: 0;
   min-width: 0;
   max-width: 100%;
+}
+
+.ytup-package-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.ytup-badge-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ytup-badge-link {
+  display: inline-flex;
+  line-height: 0;
+  border: 1.5px solid var(--ytup-ink);
+  box-shadow: 2px 2px 0 var(--ytup-ink);
+  background: var(--ytup-ink);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ytup-badge-link:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ytup-crimson);
+}
+
+.ytup-badge-link:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--ytup-ink);
+}
+
+.ytup-badge-link img {
+  display: block;
+  height: 22px;
+  width: auto;
 }
 
 .ytup-install-panel starlight-tabs {
@@ -1137,7 +1184,8 @@ starlight-toc a[aria-current='true'] {
   .sl-markdown-content details,
   .sl-markdown-content summary,
   .ytup-accordion-toggle,
-  .ytup-consent-banner__close {
+  .ytup-consent-banner__close,
+  .ytup-badge-link {
     transition: none;
   }
 
@@ -1146,7 +1194,9 @@ starlight-toc a[aria-current='true'] {
   .ytup-route-card:hover,
   .pagination-links a:hover,
   .ytup-accordion-toggle:hover,
-  .ytup-accordion-toggle:active {
+  .ytup-accordion-toggle:active,
+  .ytup-badge-link:hover,
+  .ytup-badge-link:active {
     transform: none;
   }
 }

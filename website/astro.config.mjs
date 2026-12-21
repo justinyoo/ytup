@@ -87,7 +87,7 @@ export default defineConfig({
           demote: ['privacy'],
           exclude: ['privacy'],
           customSelectors: {
-            all: ['.ytup-cookie-settings-action', '[data-ytup-open-consent]'],
+            all: ['.ytup-cookie-settings-action', '[data-ytup-open-consent]', '.ytup-package-badges'],
           },
           customSets: [
             {
