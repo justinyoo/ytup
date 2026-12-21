@@ -6,5 +6,6 @@ editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/in
 ---
 
 import HomePage from '../../components/HomePage.astro';
+import { homeCopy } from '../../data/home/root.js';
 
-<HomePage locale="root" />
+<HomePage locale="root" copy={homeCopy} />

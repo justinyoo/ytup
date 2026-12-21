@@ -1,14 +1,35 @@
 ---
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
 import { SITE_BASE } from '../config/locales.js';
-import { getHomeCopy } from '../data/homeCopy.js';
+import { homeCopy as defaultCopy } from '../data/home/root.js';
+
+export interface HomeCopy {
+  ariaIntro: string;
+  eyebrow: string;
+  heroTitle: string;
+  heroLead: string;
+  primaryCta: string;
+  secondaryCta: string;
+  installNotes: {
+    npm: string;
+    dotnet: string;
+    npx: string;
+    dnx: string;
+  };
+  ariaCapabilities: string;
+  capabilitiesKicker: string;
+  features: Array<{ num: string; title: string; body: string }>;
+  ariaSections: string;
+  sectionsKicker: string;
+  routes: Array<{ slug: string; label: string; title: string; body: string }>;
+}
 
 interface Props {
   locale?: string;
+  copy?: HomeCopy;
 }
 
-const { locale = 'root' } = Astro.props;
-const copy = getHomeCopy(locale);
+const { locale = 'root', copy = defaultCopy } = Astro.props;
 const base = SITE_BASE.replace(/\/+$/, '');
 const localePrefix = locale === 'root' ? '' : `/${locale}`;
 const routeHref = (slug: string) => `${base}${localePrefix}/${slug}/`;

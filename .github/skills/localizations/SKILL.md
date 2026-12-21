@@ -36,7 +36,9 @@ The skill takes canonical English source files and translates them into each tar
 │       └── README.<locale>.md                # Localized skill README (sibling)
 ├── website/
 │   └── src/
-│       ├── data/homeCopy.js                  # Localized landing-page copy per locale
+│       ├── data/home/
+│       │   ├── root.js                       # Canonical English landing-page copy
+│       │   └── <locale>.js                   # Localized landing-page copy
 │       └── content/docs/
 │           ├── index.mdx                     # Canonical English landing wrapper
 │           └── <locale>/index.mdx            # Localized landing wrapper
@@ -54,7 +56,8 @@ The canonical English inputs for localization in `ytup` are:
 - `docs/{getting-started,guides,reference,architecture}/*.md` (all English Markdown files directly under `docs/` and its non-locale subdirectories) → `docs/<locale>/<relative-path>`
 - `skills/README.md` → `skills/README.<locale>.md`
 - `skills/ytup-*/README.md` (each skill's `README.md`) → `skills/ytup-*/README.<locale>.md`
-- `website/src/content/docs/index.mdx` and English copy in `website/src/data/homeCopy.js` → `website/src/content/docs/<locale>/index.mdx` and `homeCopy.js` entry for `<locale>`
+- `website/src/data/home/root.js` → `website/src/data/home/<locale>.js`
+- `website/src/content/docs/index.mdx` → `website/src/content/docs/<locale>/index.mdx`
 
 Explicitly **out of scope** (never translate):
 
