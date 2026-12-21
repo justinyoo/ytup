@@ -96,6 +96,8 @@ Values merge field by field in this exact order:
 
 The schema is generated directly from the C# `VideoMetadata` record via `System.Text.Json.Schema.JsonSchemaExporter` and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) (a test fails if the committed file drifts from the model).
 
+For editor completion without generating a local file first, point `"$schema"` to the hosted documentation URL (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`) or the raw GitHub URL (`https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json`).
+
 For offline editing or to match your exact installed version of `ytup`, generate a local copy and point `"$schema"` to `"./ytup.schema.json"`:
 
 ```bash

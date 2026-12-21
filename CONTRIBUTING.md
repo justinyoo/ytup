@@ -72,6 +72,21 @@ The JSON Schema is generated from the C# metadata model (`VideoMetadata`). After
 dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/ytup.schema.json
 ```
 
+## Documentation website (`website/`)
+
+The Astro + Starlight documentation site lives in `website/` and loads the portable Markdown files in `docs/` directly as its single source of truth via a custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`). Keep user documentation edits under `docs/` (and landing-page edits in `website/src/content/docs/index.mdx`).
+
+```bash
+npm ci --prefix website
+npm --prefix website run dev
+npm --prefix website test
+npm --prefix website run check
+npm --prefix website run build
+npm --prefix website run verify
+```
+
+`predev` and `prebuild` automatically copy `schemas/ytup.schema.json` and `assets/icon.svg` into `website/public/` and `website/src/assets/`. Keep `typescript` below `7.0.0` in `website/package.json` (also enforced in [`.github/dependabot.yml`](.github/dependabot.yml)) until Astro's language tooling supports TypeScript 7.
+
 ## Renaming the tool (`AppName`)
 
 The tool's name is defined once, as `AppName` (`ytup`) in [`Directory.Build.props`](Directory.Build.props). It sets the package ID, the command and executable's name, the settings folder `~/.ytup`, the `YTUP_*` environment variables, the schema file name, and the entropy that encrypts tokens. Changing it moves the settings folder and makes existing sign-ins and saved progress unreadable.

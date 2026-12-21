@@ -10,7 +10,8 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Documentation quick links
 
-- [Documentation hub](docs/README.md) — full Diátaxis index (Getting started, Guides, Reference, Architecture)
+- [Documentation website](https://justinyoo.github.io/ytup/) — searchable Astro Starlight site with synced install tabs, [hosted JSON Schema](https://justinyoo.github.io/ytup/schemas/ytup.schema.json), and [`/llms.txt`](https://justinyoo.github.io/ytup/llms.txt)
+- [Documentation hub](docs/README.md) — full Diátaxis index in GitHub (Getting started, Guides, Reference, Architecture)
 - [Google Cloud setup](docs/getting-started/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
 - [Commands and options](docs/reference/commands.md) — full CLI command summary, `upload`/`update` options, environment variables, and exit codes
 - [Scripts and automation](docs/guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, and machine-readable `--json` examples
