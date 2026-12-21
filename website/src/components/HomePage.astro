@@ -1,0 +1,135 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { SITE_BASE } from '../config/locales.js';
+import { getHomeCopy } from '../data/homeCopy.js';
+
+interface Props {
+  locale?: string;
+}
+
+const { locale = 'root' } = Astro.props;
+const copy = getHomeCopy(locale);
+const base = SITE_BASE.replace(/\/+$/, '');
+const localePrefix = locale === 'root' ? '' : `/${locale}`;
+const routeHref = (slug: string) => `${base}${localePrefix}/${slug}/`;
+
+/**
+ * Splits a plain copy string on inline backtick code spans (`...`) so Astro renders
+ * literal `<code>` nodes without raw HTML or SmartyPants en-dash mangling.
+ */
+function parseInlineCode(text: string): Array<{ code: boolean; value: string }> {
+  const parts: Array<{ code: boolean; value: string }> = [];
+  const pattern = /`([^`]+)`/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ code: false, value: text.slice(lastIndex, match.index) });
+    }
+    parts.push({ code: true, value: match[1] });
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ code: false, value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+const npmSnippet = `npm install --global @ytup/cli\nytup upload --video my-video.mp4`;
+const dotnetSnippet = `dotnet tool install --global ytup\nytup upload --video my-video.mp4`;
+const npxSnippet = `npx -y @ytup/cli upload --video my-video.mp4`;
+const dnxSnippet = `dnx ytup -- upload --video my-video.mp4`;
+---
+
+<div class="ytup-home not-content">
+  <section class="ytup-hero" aria-label={copy.ariaIntro}>
+    <div>
+      <div class="ytup-eyebrow">{copy.eyebrow}</div>
+      <h1 id="_top" class="ytup-hero-title">{copy.heroTitle}</h1>
+      <p class="ytup-hero-lead">
+        {parseInlineCode(copy.heroLead).map((part) =>
+          part.code ? <code>{part.value}</code> : part.value
+        )}
+      </p>
+      <div class="ytup-cta-row">
+        <a class="ytup-btn ytup-btn--primary" href={routeHref('getting-started/quickstart')}>
+          {copy.primaryCta}
+        </a>
+        <a class="ytup-btn ytup-btn--secondary" href={routeHref('reference/commands')}>
+          {copy.secondaryCta}
+        </a>
+      </div>
+    </div>
+
+    <div class="ytup-install-panel">
+      <Tabs syncKey="install">
+        <TabItem label="npm">
+          <Code code={npmSnippet} lang="bash" />
+          <p class="ytup-install-note">
+            {parseInlineCode(copy.installNotes.npm).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </p>
+        </TabItem>
+        <TabItem label=".NET">
+          <Code code={dotnetSnippet} lang="bash" />
+          <p class="ytup-install-note">
+            {parseInlineCode(copy.installNotes.dotnet).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </p>
+        </TabItem>
+        <TabItem label="npx">
+          <Code code={npxSnippet} lang="bash" />
+          <p class="ytup-install-note">
+            {parseInlineCode(copy.installNotes.npx).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </p>
+        </TabItem>
+        <TabItem label="dnx">
+          <Code code={dnxSnippet} lang="bash" />
+          <p class="ytup-install-note">
+            {parseInlineCode(copy.installNotes.dnx).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </p>
+        </TabItem>
+      </Tabs>
+    </div>
+  </section>
+
+  <section class="ytup-section" aria-label={copy.ariaCapabilities}>
+    <p class="ytup-kicker">{copy.capabilitiesKicker}</p>
+    <div class="ytup-features-grid">
+      {copy.features.map((feature) => (
+        <div class="ytup-feature-card">
+          <span class="ytup-feature-num">{feature.num}</span>
+          <h3>{feature.title}</h3>
+          <p>
+            {parseInlineCode(feature.body).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="ytup-section" aria-label={copy.ariaSections}>
+    <p class="ytup-kicker">{copy.sectionsKicker}</p>
+    <div class="ytup-routes-grid">
+      {copy.routes.map((route) => (
+        <a class="ytup-route-card" href={routeHref(route.slug)}>
+          <span class="ytup-route-label">{route.label}</span>
+          <strong>{route.title}</strong>
+          <span>
+            {parseInlineCode(route.body).map((part) =>
+              part.code ? <code>{part.value}</code> : part.value
+            )}
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+</div>

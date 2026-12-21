@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -72,6 +73,10 @@ public sealed partial class PackageReadmeTests
             Path.Combine(TestData.RepositoryRoot, "CONTRIBUTING.md"),
         };
         markdownFiles.AddRange(Directory.EnumerateFiles(
+            TestData.RepositoryRoot,
+            "README.*.md",
+            SearchOption.TopDirectoryOnly));
+        markdownFiles.AddRange(Directory.EnumerateFiles(
             Path.Combine(TestData.RepositoryRoot, "docs"),
             "*.md",
             SearchOption.AllDirectories));
@@ -114,6 +119,17 @@ public sealed partial class PackageReadmeTests
         }
     }
 
+    [Theory]
+    [InlineData("설치 없이 실행하기", "설치-없이-실행하기")]
+    [InlineData("Google Cloud の設定", "google-cloud-の設定")]
+    [InlineData("多语言标题与说明", "多语言标题与说明")]
+    [InlineData("Configuración y opciones", "configuración-y-opciones")]
+    [InlineData("Autenticação e perfis", "autenticação-e-perfis")]
+    public void HeadingSlug_MatchesGitHubUnicodeSlugs(string heading, string expectedSlug)
+    {
+        Assert.Equal(expectedSlug, ToGitHubSlug(heading));
+    }
+
     private static (string PathPart, string? Fragment) SplitFragment(string target)
     {
         var hashIndex = target.IndexOf('#');
@@ -122,7 +138,7 @@ public sealed partial class PackageReadmeTests
             return (target, null);
         }
 
-        return (target[..hashIndex], target[(hashIndex + 1)..]);
+        return (target[..hashIndex], Uri.UnescapeDataString(target[(hashIndex + 1)..]));
     }
 
     private static HashSet<string> ExtractHeadingSlugs(string markdown)
@@ -165,7 +181,12 @@ public sealed partial class PackageReadmeTests
         var sb = new StringBuilder(text.Length);
         foreach (var ch in text)
         {
-            if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_')
+            var category = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (char.IsLetterOrDigit(ch)
+                || category == UnicodeCategory.NonSpacingMark
+                || category == UnicodeCategory.SpacingCombiningMark
+                || ch == '-'
+                || ch == '_')
             {
                 sb.Append(ch);
             }

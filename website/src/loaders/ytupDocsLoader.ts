@@ -4,12 +4,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { docsLoader } from '@astrojs/starlight/loaders';
 import type { Loader, LoaderContext } from 'astro/loaders';
 import {
+  KNOWN_LOCALES,
   REPO_GITHUB_URL,
   SITE_BASE,
   isEnabledSubLocale,
   isKnownSubLocale,
 } from '../config/locales.js';
 import {
+  checkLocalizedDocOutdated,
+  readLocaleState,
+} from '../lib/localizationState.js';
+import {
+  buildOutdatedBannerMarkdown,
   extractMermaidDiagrams,
   extractTabGroups,
   renderMermaidBlockHtml,
@@ -79,6 +85,9 @@ export function ytupDocsLoader(): Loader {
     websiteRoot: string,
     docsDir: string,
   ): Promise<void> {
+    const repoRoot = path.resolve(websiteRoot, '..');
+    const stateCache = new Map<string, Awaited<ReturnType<typeof readLocaleState>>>();
+    const sourceHashCache = new Map<string, string | null>();
     const files = await collectMarkdownFiles(docsDir, docsDir);
 
     for (const relUnderDocs of files) {
@@ -90,12 +99,41 @@ export function ytupDocsLoader(): Loader {
       const fullPath = path.join(docsDir, relUnderDocs);
       const repoRelPath = `docs/${relUnderDocs}`;
       const raw = await readFile(fullPath, 'utf8');
-      const { title, description, body, frontmatter } = transformPortableDoc(raw, repoRelPath, {
-        base: SITE_BASE,
-        repoUrl: REPO_GITHUB_URL,
-      });
+      const { title, description, body: transformedBody, frontmatter } = transformPortableDoc(
+        raw,
+        repoRelPath,
+        {
+          base: SITE_BASE,
+          repoUrl: REPO_GITHUB_URL,
+        },
+      );
 
-      const digest = context.generateDigest(`v5:${repoRelPath}:${raw}`);
+      // Detect outdated localized docs against `.github/localization-state/<locale>.json`
+      // and prepend a localized Starlight caution banner linking to the canonical English page.
+      const segments = relUnderDocs.split('/');
+      const localeSegment = isEnabledSubLocale(segments[0]) ? segments[0] : null;
+      let body = transformedBody;
+      let outdatedKey = 'fresh';
+      if (localeSegment) {
+        const englishRelUnderDocs = segments.slice(1).join('/');
+        const englishRepoRelPath = `docs/${englishRelUnderDocs}`;
+        const status = await checkLocalizedDocOutdated({
+          repoRoot,
+          locale: localeSegment,
+          sourceRepoRelPath: englishRepoRelPath,
+          stateCache,
+          sourceHashCache,
+        });
+        if (status.outdated) {
+          outdatedKey = `outdated:${status.currentSourceSha256 ?? 'unknown'}`;
+          const englishSlug = englishRelUnderDocs.slice(0, -'.md'.length);
+          const englishUrl = `${SITE_BASE.replace(/\/+$/, '')}/${englishSlug}/`;
+          const localeLang = KNOWN_LOCALES[localeSegment]?.lang ?? localeSegment;
+          body = `${buildOutdatedBannerMarkdown(localeLang, englishUrl)}\n\n${transformedBody}`;
+        }
+      }
+
+      const digest = context.generateDigest(`v6:${repoRelPath}:${outdatedKey}:${raw}`);
       const existing = context.store.get(entryId);
       if (existing && existing.digest === digest) {
         continue;
@@ -175,11 +213,19 @@ export function ytupDocsLoader(): Loader {
       await loadExternalDocs(context, websiteRoot, docsDir);
 
       if (context.watcher) {
+        const stateDir = path.resolve(websiteRoot, '..', '.github', 'localization-state');
         context.watcher.add(docsDir);
+        context.watcher.add(stateDir);
         const onDocsChange = async (changedPath: string) => {
           const normalizedChanged = path.resolve(changedPath);
-          if (normalizedChanged.startsWith(docsDir + path.sep) && normalizedChanged.endsWith('.md')) {
-            context.logger.info(`Reloading portable docs from ${path.relative(docsDir, normalizedChanged)}`);
+          const isDocChange =
+            normalizedChanged.startsWith(docsDir + path.sep) && normalizedChanged.endsWith('.md');
+          const isStateChange =
+            normalizedChanged.startsWith(stateDir + path.sep) && normalizedChanged.endsWith('.json');
+          if (isDocChange || isStateChange) {
+            context.logger.info(
+              `Reloading portable docs after change to ${path.relative(path.resolve(websiteRoot, '..'), normalizedChanged)}`,
+            );
             await loadExternalDocs(context, websiteRoot, docsDir);
           }
         };

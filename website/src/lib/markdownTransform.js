@@ -1,6 +1,11 @@
 // @ts-check
 import path from 'node:path';
-import { REPO_GITHUB_URL, SITE_BASE, isKnownSubLocale } from '../config/locales.js';
+import {
+  REPO_GITHUB_URL,
+  SITE_BASE,
+  getUiStringsForLang,
+  isKnownSubLocale,
+} from '../config/locales.js';
 
 /**
  * Strips inline Markdown formatting to produce clean plain text for title / description metadata.
@@ -241,17 +246,82 @@ function rewriteLinksInLine(line, repoRelFilePath, options) {
   );
 }
 
+/**
+ * Maps English and localized bold callout labels (plus GitHub alert keywords) to Starlight aside kinds.
+ * Covers all 6 supported site languages: EN, KO, JA, ZH-CN, ES-ES, PT-BR.
+ *
+ * @type {Record<string, 'note' | 'tip' | 'caution'>}
+ */
 const CALLOUT_MAP = {
+  // English & GitHub Alert keywords
   note: 'note',
   important: 'note',
   tip: 'tip',
   warning: 'caution',
   caution: 'caution',
+  // Korean (ko-kr)
+  참고: 'note',
+  '참고 사항': 'note',
+  중요: 'note',
+  팁: 'tip',
+  경고: 'caution',
+  주의: 'caution',
+  // Japanese (ja-jp)
+  注: 'note',
+  メモ: 'note',
+  補足: 'note',
+  重要: 'note',
+  ヒント: 'tip',
+  注意: 'caution',
+  警告: 'caution',
+  // Simplified Chinese (zh-cn)
+  说明: 'note',
+  备注: 'note',
+  注记: 'note',
+  提示: 'tip',
+  // Spanish (es-es)
+  nota: 'note',
+  importante: 'note',
+  consejo: 'tip',
+  advertencia: 'caution',
+  precaución: 'caution',
+  cuidado: 'caution',
+  // Brazilian Portuguese (pt-br)
+  observação: 'note',
+  dica: 'tip',
+  aviso: 'caution',
+  atenção: 'caution',
 };
 
+const CALLOUT_LABELS_PATTERN = Object.keys(CALLOUT_MAP)
+  .sort((a, b) => b.length - a.length)
+  .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+
+const BOLD_CALLOUT_REGEX = new RegExp(
+  `^>\\s*\\*\\*(${CALLOUT_LABELS_PATTERN})[:：]?\\*\\*[:：]?\\s*(.*)$`,
+  'i',
+);
+
+const GITHUB_ALERT_REGEX = /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i;
+
 /**
- * Converts portable Markdown callout blockquotes (`> **Note:** ...`) into Starlight aside directives
- * (`:::note ... :::`) and rewrites relative links outside fenced code blocks.
+ * Builds a Starlight `:::caution` Markdown aside informing readers that a localized document
+ * lags behind its canonical English source.
+ *
+ * @param {string | undefined} lang
+ * @param {string} englishRouteUrl
+ * @returns {string}
+ */
+export function buildOutdatedBannerMarkdown(lang, englishRouteUrl) {
+  const ui = getUiStringsForLang(lang);
+  return `:::caution[${ui.outdatedTitle}]\n${ui.outdatedBody(englishRouteUrl)}\n:::`;
+}
+
+/**
+ * Converts portable Markdown callout blockquotes (`> **Note:** ...`, localized equivalents, or
+ * GitHub alert syntax `> [!NOTE]`) into Starlight aside directives (`:::note ... :::`) and
+ * rewrites relative links outside fenced code blocks.
  *
  * @param {string} body
  * @param {string} repoRelFilePath
@@ -286,14 +356,18 @@ export function rewriteBodyLinksAndCallouts(body, repoRelFilePath, options = {})
       continue;
     }
 
-    const calloutMatch = line.match(
-      /^>\s*\*\*(Note|Tip|Warning|Caution|Important):?\*\*:?\s*(.*)$/i,
-    );
+    const githubAlertMatch = line.match(GITHUB_ALERT_REGEX);
+    const boldCalloutMatch = githubAlertMatch ? null : line.match(BOLD_CALLOUT_REGEX);
+    const calloutMatch = githubAlertMatch || boldCalloutMatch;
     if (calloutMatch) {
-      const kind = /** @type {keyof typeof CALLOUT_MAP} */ (calloutMatch[1].toLowerCase());
+      const kind = calloutMatch[1].toLowerCase();
       const starlightKind = CALLOUT_MAP[kind] ?? 'note';
       /** @type {string[]} */
-      const asideLines = [rewriteLinksInLine(calloutMatch[2], repoRelFilePath, options)];
+      const asideLines = [];
+      const firstLine = calloutMatch[2].trim();
+      if (firstLine) {
+        asideLines.push(rewriteLinksInLine(firstLine, repoRelFilePath, options));
+      }
 
       while (i + 1 < lines.length && /^>/.test(lines[i + 1])) {
         i++;
