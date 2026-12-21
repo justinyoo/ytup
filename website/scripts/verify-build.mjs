@@ -4,11 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENABLED_LOCALES, KNOWN_LOCALES, SITE_BASE, getPrimaryLang } from '../src/config/locales.js';
 import { sidebar } from '../src/config/sidebar.js';
+import { resolveAnalyticsConfig } from '../src/lib/analytics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(websiteRoot, '..');
 const distDir = path.resolve(websiteRoot, 'dist');
+const { gaMeasurementId, clarityProjectId } = resolveAnalyticsConfig(process.env);
 
 const LOCALE_FONT_TOKENS = {
   ko: ['42dot+Sans', 'IBM+Plex+Sans+KR', 'Nanum+Gothic+Coding'],
@@ -159,6 +161,26 @@ for (const file of htmlFiles) {
   }
   if (!html.includes('class="ytup-site-footer')) {
     errors.push(`${rel}: missing global .ytup-site-footer`);
+  }
+
+  // Analytics script parity with build-time environment variables (prevents accidental leak into local/PR builds)
+  if (gaMeasurementId) {
+    if (
+      !html.includes(`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`) ||
+      !html.includes(`gtag('config', "${gaMeasurementId}")`)
+    ) {
+      errors.push(`${rel}: missing expected GA4 snippet for '${gaMeasurementId}'`);
+    }
+  } else if (html.includes('googletagmanager.com/gtag/js')) {
+    errors.push(`${rel}: unexpectedly emitted GA4 script without PUBLIC_GA_MEASUREMENT_ID`);
+  }
+
+  if (clarityProjectId) {
+    if (!html.includes('https://www.clarity.ms/tag/') || !html.includes(`"${clarityProjectId}"`)) {
+      errors.push(`${rel}: missing expected Microsoft Clarity snippet for '${clarityProjectId}'`);
+    }
+  } else if (html.includes('clarity.ms/tag/')) {
+    errors.push(`${rel}: unexpectedly emitted Microsoft Clarity script without PUBLIC_CLARITY_PROJECT_ID`);
   }
 
   // Single <h1> inside <main>

@@ -87,6 +87,8 @@ npm --prefix website run verify
 
 `predev` and `prebuild` automatically copy `schemas/ytup.schema.json` and `assets/icon.svg` into `website/public/` and `website/src/assets/`. Keep `typescript` below `7.0.0` in `website/package.json` (also enforced in [`.github/dependabot.yml`](.github/dependabot.yml)) until Astro's language tooling supports TypeScript 7.
 
+Production analytics (Google Analytics 4 and Microsoft Clarity) are injected only on deployment builds via GitHub Actions repository variables (`GA_MEASUREMENT_ID`, `CLARITY_PROJECT_ID`), mapped to `PUBLIC_GA_MEASUREMENT_ID` and `PUBLIC_CLARITY_PROJECT_ID` in [`.github/workflows/docs.yml`](.github/workflows/docs.yml). Local builds and PR previews omit both scripts unless those environment variables are explicitly set.
+
 ## Multilingual documentation and translation sync
 
 `ytup` ships documentation in English (canonical source of truth) plus five localized locales (`es-es`, `ja-jp`, `ko-kr`, `pt-br`, `zh-cn`):
