@@ -4,16 +4,37 @@ Drive `ytup` reliably from shell scripts, CI pipelines, and coding agents using 
 
 ## Non-interactive execution
 
+Machine-readable inspection and dry-run previews:
+
 ```bash
-# Machine-readable inspection and dry-run previews
 ytup auth status --json
 ytup validate video.json --json
-ytup upload --video demo.mp4 --meta video.json --dry-run --no-input --json
-ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --dry-run --no-input --json
+```
 
-# Non-interactive live execution
-ytup upload --video demo.mp4 --meta video.json --no-input --yes --json
-ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes --json
+```bash
+ytup upload \
+  --video demo.mp4 \
+  --meta video.json \
+  --dry-run --no-input --json
+
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --title "Fixed title" \
+  --dry-run --no-input --json
+```
+
+Non-interactive live execution:
+
+```bash
+ytup upload \
+  --video demo.mp4 \
+  --meta video.json \
+  --no-input --yes --json
+
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --title "Fixed title" \
+  --no-input --yes --json
 ```
 
 - `--no-input` disables all prompts and never opens a browser: missing required values or a missing sign-in exit with code `2` or `3`.

@@ -86,7 +86,14 @@ The tool's name, `ytup`, is defined once as `AppName` in [`Directory.Build.props
 - [`samples/video.json`](../../samples/video.json) provides a complete local dry-run fixture (10-second test video, `description.md`, `description-ko.md`, Korean localization, 1280×720 thumbnail, English and Korean captions, no expiring schedule). The video was generated with ffmpeg's `testsrc2` pattern and a 440 Hz tone:
 
   ```bash
-  ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 10 -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart video.mp4
+  ffmpeg \
+    -f lavfi -i testsrc2=size=1280x720:rate=30 \
+    -f lavfi -i sine=frequency=440:sample_rate=48000 \
+    -t 10 \
+    -c:v libx264 -pix_fmt yuv420p \
+    -c:a aac -b:a 128k \
+    -movflags +faststart \
+    video.mp4
   ```
 
 ## Upload flow

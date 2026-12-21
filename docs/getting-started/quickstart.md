@@ -6,26 +6,36 @@ Preview an upload plan locally without signing in, connect your own Google OAuth
 
 Choose either npm (Node.js 22+, no .NET runtime required) or the .NET global tool (.NET 10 SDK+):
 
+<!-- tabs:install -->
+<!-- tab:npm -->
 ```bash
-# Using npm
 npm install --global @ytup/cli
-
-# Or using .NET
+```
+<!-- tab:.NET -->
+```bash
 dotnet tool install --global ytup
 ```
+<!-- /tabs -->
 
-To try `ytup` without installing it globally, replace `ytup` in the commands below with `npx @ytup/cli` or `dnx ytup --`. See [Installation](installation.md) for platform details and building from source.
+To try `ytup` without installing it globally, replace `ytup` in the commands below with `npx -y @ytup/cli` or `dnx ytup --`. See [Installation](installation.md) for platform details and building from source.
 
 ## 2. Preview an upload without signing in
 
-Validate a metadata file and inspect the upload plan, required permissions, and quota estimate without creating a Google Cloud project or writing anything to `~/.ytup`:
+Validate a metadata file and inspect the upload plan, required permissions, and quota estimate without creating a Google Cloud project or writing anything to `~/.ytup`.
+
+From a local clone of the repository:
 
 ```bash
-# From a local clone of the repository
 ytup upload --meta samples/video.json --dry-run
+```
 
-# Or with your own video file
-ytup upload --video my-video.mp4 --title "My video" --dry-run
+Or with your own video file:
+
+```bash
+ytup upload \
+  --video my-video.mp4 \
+  --title "My video" \
+  --dry-run
 ```
 
 `upload --dry-run` validates everything locally, prints the planned steps, exits with code `0`, and never touches YouTube or `~/.ytup`.
@@ -68,7 +78,10 @@ ytup upload --video my-video.mp4 --meta video.json
 Once a video is uploaded, preview metadata, localization, thumbnail, caption, playlist, or visibility edits before applying them:
 
 ```bash
-ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry-run
+ytup update \
+  --video-id https://youtu.be/<video-id> \
+  --title "Updated title" \
+  --dry-run
 ```
 
 Unlike `upload --dry-run`, `update --dry-run` signs in with read permission (`youtube.readonly`) to fetch the video's current values from YouTube and print a before/after diff.

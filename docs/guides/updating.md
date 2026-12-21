@@ -4,36 +4,74 @@ Edit an already-uploaded YouTube video's metadata, localizations, custom thumbna
 
 ## Common workflows
 
+Edit a title and tags by video ID or URL (`youtu.be`, `watch?v=`, `shorts/`, `live/`, `embed/`, or Studio URL):
+
 ```bash
-# Edit a title and tags by video ID or URL (youtu.be, watch?v=, shorts/, live/, embed/, or Studio URL)
-ytup update --video-id https://youtu.be/dQw4w9WgXcQ \
+ytup update \
+  --video-id https://youtu.be/dQw4w9WgXcQ \
   --title "Updated title" \
   --tags dotnet ai
+```
 
-# Resolve the video ID from a file previously uploaded with ytup in the selected profile
-ytup update --video demo.mp4 --description-file description.md
+Resolve the video ID from a file previously uploaded with `ytup` in the selected profile:
 
-# Reuse an upload metadata file (ignores "video" when --video-id is set; skips unchanged thumbnail and captions)
+```bash
+ytup update \
+  --video demo.mp4 \
+  --description-file description.md
+```
+
+Reuse an upload metadata file (ignores `"video"` when `--video-id` is set and skips unchanged thumbnails and captions), or open the interactive field-selection editor:
+
+```bash
+# Reuse an upload metadata file
 ytup update --video-id dQw4w9WgXcQ --meta video.json
 
-# Interactive field-selection editor: shows current YouTube values and prompts only for chosen fields
+# Interactive field-selection editor
 ytup update --video-id dQw4w9WgXcQ
+```
 
-# Preview the before/after diff without writing anything (requires sign-in with read permission)
-ytup update --video-id dQw4w9WgXcQ --title "New title" --dry-run
+Preview the before/after diff without writing anything (requires sign-in with read permission):
 
-# Update one localization's title (keeps its description and other languages) or remove a language
-ytup update --video-id dQw4w9WgXcQ --localized-title "ko=수정된 한국어 제목"
+```bash
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --title "New title" \
+  --dry-run
+```
+
+Update one localization's title (preserving its description and other languages), or remove a language:
+
+```bash
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --localized-title "ko=수정된 한국어 제목"
+```
+
+```bash
 ytup update --video-id dQw4w9WgXcQ --remove-localization ja
+```
 
-# Replace an existing non-ASR caption track (or add a new one) and update playlist membership
-ytup update --video-id dQw4w9WgXcQ \
+Replace an existing non-ASR caption track (or add a new one) and update playlist membership:
+
+```bash
+ytup update \
+  --video-id dQw4w9WgXcQ \
   --caption ko=ko-fixed.srt \
   --playlist PLnew... \
   --remove-playlist PLold...
+```
 
-# Clear optional fields or cancel a scheduled publish
-ytup update --video-id dQw4w9WgXcQ --clear-description --clear-tags
+Clear optional fields or cancel a scheduled publish:
+
+```bash
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --clear-description \
+  --clear-tags
+```
+
+```bash
 ytup update --video-id dQw4w9WgXcQ --privacy private
 ```
 

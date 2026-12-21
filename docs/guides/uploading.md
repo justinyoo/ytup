@@ -50,7 +50,8 @@ See [Commands and options](../reference/commands.md#upload-options) for every `u
 Store reusable upload metadata in a JSON file with schema-backed validation and completion in VS Code:
 
 ```bash
-ytup validate video.json                               # optional: validate locally with 0 quota
+# Optional: validate locally with 0 quota
+ytup validate video.json
 ytup upload --video demo.mp4 --meta video.json --dry-run
 ytup upload --video demo.mp4 --meta video.json
 ```

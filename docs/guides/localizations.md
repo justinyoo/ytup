@@ -44,7 +44,8 @@ ytup upload --video demo.mp4 \
   --title "Building AI apps with .NET" \
   --description-file description.md \
   --language en \
-  --localized-title "ko=.NET으로 AI 앱 만들기" "ja=.NET で AI アプリを構築する" \
+  --localized-title "ko=.NET으로 AI 앱 만들기" \
+  --localized-title "ja=.NET で AI アプリを構築する" \
   --localized-description-file ko=description-ko.md \
   --localized-description "ja=.NET を使った AI アプリのデモです。"
 ```
@@ -55,18 +56,28 @@ ytup upload --video demo.mp4 \
 
 ## Updating or removing localizations on uploaded videos
 
-Use `ytup update` to add, edit, or remove languages without touching other languages:
+Use `ytup update` to add, edit, or remove languages without touching other languages.
+
+Update only the Korean title (keeps the existing Korean description and other languages):
 
 ```bash
-# Update only the Korean title (keeps the existing Korean description and other languages)
-ytup update --video-id dQw4w9WgXcQ --localized-title "ko=수정된 한국어 제목"
+ytup update \
+  --video-id dQw4w9WgXcQ \
+  --localized-title "ko=수정된 한국어 제목"
+```
 
-# Add a new language (requires both title and description)
-ytup update --video-id dQw4w9WgXcQ \
+Add a new language (requires both title and description):
+
+```bash
+ytup update \
+  --video-id dQw4w9WgXcQ \
   --localized-title "ja=新しいタイトル" \
   --localized-description-file ja=description-ja.md
+```
 
-# Remove a language (including clearing the last non-default localization)
+Remove a language (including clearing the last non-default localization):
+
+```bash
 ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 ```
 
