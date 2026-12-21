@@ -717,24 +717,73 @@ starlight-toc a[aria-current='true'] {
 .ytup-package-badges {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
+  justify-content: flex-end;
+  gap: 0.5rem 0.6rem;
 }
 
-.ytup-badge-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
+@media (max-width: 60rem) {
+  .ytup-package-badges {
+    justify-content: flex-start;
+  }
+}
+
+.ytup-badge-col {
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
 }
 
 .ytup-badge-link {
-  display: inline-flex;
-  line-height: 0;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  text-decoration: none;
   border: 1.5px solid var(--ytup-ink);
   box-shadow: 2px 2px 0 var(--ytup-ink);
   background: var(--ytup-ink);
   transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ytup-badge-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  height: 22px;
+  padding: 0 0.5rem;
+  background: var(--ytup-ink);
+  color: var(--ytup-surface);
+  font-family: var(--sl-font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ytup-badge-link--version .ytup-badge-label {
+  width: 4.5rem;
+}
+
+.ytup-badge-link--downloads .ytup-badge-label {
+  width: 8.5rem;
+}
+
+.ytup-badge-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  height: 22px;
+  min-width: 2.5rem;
+  padding: 0 0.125rem;
+}
+
+.ytup-badge-link--version .ytup-badge-value {
+  background: var(--ytup-crimson);
+}
+
+.ytup-badge-link--downloads .ytup-badge-value {
+  background: var(--sl-color-gray-2);
 }
 
 .ytup-badge-link:hover {
@@ -749,7 +798,7 @@ starlight-toc a[aria-current='true'] {
 
 .ytup-badge-link img {
   display: block;
-  height: 22px;
+  height: 20px;
   width: auto;
 }
 
