@@ -40,7 +40,7 @@ ytup upload \
 
 `upload --dry-run`은 모든 항목의 유효성을 로컬에서 검사하고 예정된 단계를 출력한 뒤 종료 코드 `0`으로 종료하며, YouTube나 `~/.ytup`에 전혀 접근하지 않습니다.
 
-## 3. Google Cloud OAuth 1회 설정
+## 3. Google Cloud OAuth 초기 설정
 
 [Google Cloud 설정](google-cloud-setup.md)을 따라 Google Cloud 프로젝트에서 **데스크톱 앱(Desktop app)** OAuth 클라이언트를 생성하고 JSON 파일을 다운로드한 뒤, 클라이언트를 설치하고 로그인합니다.
 
