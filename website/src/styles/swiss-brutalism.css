@@ -154,6 +154,22 @@ header.header {
   background: var(--ytup-surface);
 }
 
+/* Keep the desktop search bar identically centered across splash landing and doc pages */
+@media (min-width: 50rem) {
+  header.header > .header {
+    grid-template-columns: minmax(auto, 1fr) minmax(12rem, 22rem) minmax(auto, 1fr);
+  }
+
+  header.header > .header > :nth-child(2) {
+    justify-content: center;
+    width: 100%;
+  }
+
+  header.header > .header > .right-group {
+    justify-self: end;
+  }
+}
+
 .site-title {
   font-weight: 700;
   color: var(--ytup-ink);
