@@ -581,6 +581,85 @@ export function renderStarlightTabsHtml(group, renderedPanels, groupIndex, idPre
 }
 
 /**
+ * Extracts ```` ```mermaid ```` fenced blocks so the site renders interactive SVG diagrams
+ * (while keeping `docs/` pure portable Markdown and preserving Mermaid source in `<pre>` for
+ * `llms-full.txt` and no-JS environments).
+ *
+ * @param {string} markdown
+ * @returns {{
+ *   markdown: string;
+ *   diagrams: Array<{ placeholder: string; code: string }>;
+ * }}
+ */
+export function extractMermaidDiagrams(markdown) {
+  const lines = markdown.split('\n');
+  /** @type {string[]} */
+  const out = [];
+  /** @type {Array<{ placeholder: string; code: string }>} */
+  const diagrams = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const open = lines[i].match(/^(\s*)(`{3,}|~{3,})(\S*).*$/);
+    if (!open) {
+      out.push(lines[i]);
+      continue;
+    }
+
+    const indent = open[1];
+    const fence = open[2];
+    const fenceChar = fence[0];
+    const lang = open[3].toLowerCase();
+
+    let endIndex = i + 1;
+    while (endIndex < lines.length) {
+      const closeMatch = lines[endIndex].match(/^(\s*)(`{3,}|~{3,})\s*$/);
+      if (closeMatch && closeMatch[2][0] === fenceChar && closeMatch[2].length >= fence.length) {
+        break;
+      }
+      endIndex++;
+    }
+
+    if (endIndex >= lines.length) {
+      out.push(lines[i]);
+      continue;
+    }
+
+    if (lang === 'mermaid') {
+      const code = dedentLines(lines.slice(i + 1, endIndex), indent).trim();
+      const placeholder = `<div data-ytup-mermaid="${diagrams.length}"></div>`;
+      diagrams.push({ placeholder, code });
+      out.push(`${indent}${placeholder}`);
+      i = endIndex;
+      continue;
+    }
+
+    for (let k = i; k <= endIndex; k++) {
+      out.push(lines[k]);
+    }
+    i = endIndex;
+  }
+
+  return {
+    markdown: out.join('\n'),
+    diagrams,
+  };
+}
+
+/**
+ * Renders the container HTML for a Mermaid diagram block.
+ *
+ * @param {string} diagramCode
+ * @param {number} index
+ * @param {string} idPrefix
+ * @returns {string}
+ */
+export function renderMermaidBlockHtml(diagramCode, index, idPrefix) {
+  const safePrefix = idPrefix.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const diagramId = `ytup-mermaid-${safePrefix}-${index}`;
+  return `<figure class="ytup-mermaid-frame not-content"><div class="ytup-mermaid" data-mermaid-id="${diagramId}"><pre class="ytup-mermaid__source">${escapeHtml(diagramCode)}</pre></div></figure>`;
+}
+
+/**
  * Full transformation pipeline for a portable Markdown document under `docs/`.
  *
  * @param {string} rawMarkdown

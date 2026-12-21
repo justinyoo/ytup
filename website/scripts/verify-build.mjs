@@ -242,7 +242,17 @@ for (const shellTabPage of [
   }
 }
 
-// 7. Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
+// 7. Verify Mermaid diagrams on architecture/overview are extracted as renderable containers (not raw code blocks)
+const archOverviewHtml = htmlCache.get(path.join(distDir, 'architecture/overview/index.html')) ?? '';
+const mermaidMatches = archOverviewHtml.match(/class="ytup-mermaid"/g) ?? [];
+if (mermaidMatches.length < 2) {
+  errors.push(`architecture/overview/index.html: expected at least 2 Mermaid diagram containers, found ${mermaidMatches.length}`);
+}
+if (archOverviewHtml.includes('data-language="mermaid"')) {
+  errors.push('architecture/overview/index.html: Mermaid block was rendered as raw Expressive Code instead of diagram container');
+}
+
+// 8. Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
 const homeHtml = htmlCache.get(path.join(distDir, 'index.html')) ?? '';
 if (homeHtml.includes('<code>–')) {
   errors.push('index.html: detected SmartyPants en-dash inside <code> CLI flag');

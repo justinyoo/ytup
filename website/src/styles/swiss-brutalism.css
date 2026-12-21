@@ -236,6 +236,41 @@ starlight-toc a[aria-current='true'] {
   word-break: normal;
 }
 
+/* ==================== MERMAID DIAGRAMS ==================== */
+
+.ytup-mermaid-frame {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+  background: var(--ytup-surface);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.ytup-mermaid {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.ytup-mermaid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.ytup-mermaid__source {
+  margin: 0;
+  width: 100%;
+  font-family: var(--sl-font-mono);
+  font-size: 0.825rem;
+  line-height: 1.55;
+  color: var(--ytup-muted);
+  background: var(--ytup-surface-alt);
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+}
 
 /* ==================== NEUBRUTALIST FOCAL POINT: STARLIGHT ASIDES ==================== */
 

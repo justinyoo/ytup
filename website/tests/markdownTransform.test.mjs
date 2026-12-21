@@ -7,7 +7,9 @@ import {
 } from '../src/config/locales.js';
 import {
   bashToPowerShell,
+  extractMermaidDiagrams,
   extractTabGroups,
+  renderMermaidBlockHtml,
   renderStarlightTabsHtml,
   rewriteBodyLinksAndCallouts,
   rewriteLinkTarget,
@@ -243,4 +245,29 @@ test('extractTabGroups preserves list indentation for nested multiline shell blo
   assert.match(markdown, /^  <div data-ytup-tab-group="0"><\/div>$/m);
   assert.equal(groups[0].tabs[0].markdown, '```bash\nffmpeg \\\n  -t 10 video.mp4\n```');
   assert.equal(groups[0].tabs[1].markdown, '```powershell\nffmpeg `\n  -t 10 video.mp4\n```');
+});
+
+test('extractMermaidDiagrams extracts mermaid fences into renderable containers and keeps other blocks intact', () => {
+  const md = [
+    'Intro text.',
+    '',
+    '```mermaid',
+    'flowchart LR',
+    '    A[Validate] --> B[Upload]',
+    '```',
+    '',
+    '```json',
+    '{ "ok": true }',
+    '```',
+  ].join('\n');
+
+  const { markdown, diagrams } = extractMermaidDiagrams(md);
+  assert.equal(diagrams.length, 1);
+  assert.match(markdown, /<div data-ytup-mermaid="0"><\/div>/);
+  assert.match(markdown, /```json\n\{ "ok": true \}\n```/);
+
+  const html = renderMermaidBlockHtml(diagrams[0].code, 0, 'architecture/overview');
+  assert.match(html, /class="ytup-mermaid-frame not-content"/);
+  assert.match(html, /data-mermaid-id="ytup-mermaid-architecture-overview-0"/);
+  assert.match(html, /A\[Validate\] --&gt; B\[Upload\]/);
 });

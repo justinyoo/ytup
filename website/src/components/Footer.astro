@@ -171,4 +171,51 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 
 		customElements.define('ytup-tabs', YtupSyncedTabs);
 	}
+
+	const mermaidHosts = document.querySelectorAll<HTMLElement>('.ytup-mermaid');
+	if (mermaidHosts.length > 0) {
+		import('mermaid').then(async ({ default: mermaid }) => {
+			mermaid.initialize({
+				startOnLoad: false,
+				securityLevel: 'strict',
+				theme: 'base',
+				themeVariables: {
+					fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+					fontSize: '14px',
+					background: '#ffffff',
+					primaryColor: '#ffffff',
+					primaryTextColor: '#0a0a0a',
+					primaryBorderColor: '#0a0a0a',
+					secondaryColor: '#f7f7f5',
+					secondaryTextColor: '#0a0a0a',
+					secondaryBorderColor: '#0a0a0a',
+					tertiaryColor: '#fef2f2',
+					tertiaryTextColor: '#0a0a0a',
+					tertiaryBorderColor: '#dc2626',
+					lineColor: '#0a0a0a',
+					clusterBkg: '#f7f7f5',
+					clusterBorder: '#0a0a0a',
+					edgeLabelBackground: '#ffffff',
+				},
+				flowchart: {
+					curve: 'linear',
+				},
+			});
+
+			for (const host of mermaidHosts) {
+				const sourceEl = host.querySelector<HTMLElement>('.ytup-mermaid__source');
+				const code = sourceEl?.textContent?.trim();
+				const id = host.dataset.mermaidId;
+				if (!code || !id) continue;
+				try {
+					const { svg, bindFunctions } = await mermaid.render(id, code);
+					host.innerHTML = svg;
+					host.dataset.rendered = 'true';
+					bindFunctions?.(host);
+				} catch (err) {
+					console.error(`Failed to render Mermaid diagram ${id}:`, err);
+				}
+			}
+		});
+	}
 </script>

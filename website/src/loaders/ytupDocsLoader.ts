@@ -10,7 +10,9 @@ import {
   isKnownSubLocale,
 } from '../config/locales.js';
 import {
+  extractMermaidDiagrams,
   extractTabGroups,
+  renderMermaidBlockHtml,
   renderStarlightTabsHtml,
   transformPortableDoc,
 } from '../lib/markdownTransform.js';
@@ -92,7 +94,7 @@ export function ytupDocsLoader(): Loader {
         repoUrl: REPO_GITHUB_URL,
       });
 
-      const digest = context.generateDigest(`v3:${repoRelPath}:${raw}`);
+      const digest = context.generateDigest(`v4:${repoRelPath}:${raw}`);
       const existing = context.store.get(entryId);
       if (existing && existing.digest === digest) {
         continue;
@@ -117,12 +119,15 @@ export function ytupDocsLoader(): Loader {
       const virtualDocUrl = pathToFileURL(
         path.resolve(websiteRoot, 'src', 'content', 'docs', relUnderDocs),
       );
-      const { markdown: markdownWithPlaceholders, groups } = extractTabGroups(body);
+      const { markdown: markdownWithTabPlaceholders, groups } = extractTabGroups(body);
+      const { markdown: markdownWithPlaceholders, diagrams } = extractMermaidDiagrams(
+        markdownWithTabPlaceholders,
+      );
       const rendered = await context.renderMarkdown(markdownWithPlaceholders, {
         fileURL: virtualDocUrl,
       });
 
-      if (groups.length > 0) {
+      if (groups.length > 0 || diagrams.length > 0) {
         let html = rendered.html;
         for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
           const group = groups[groupIndex];
@@ -136,6 +141,11 @@ export function ytupDocsLoader(): Loader {
           );
           const tabsHtml = renderStarlightTabsHtml(group, renderedPanels, groupIndex, entryId);
           html = html.replace(group.placeholder, () => tabsHtml);
+        }
+        for (let diagramIndex = 0; diagramIndex < diagrams.length; diagramIndex++) {
+          const diagram = diagrams[diagramIndex];
+          const mermaidHtml = renderMermaidBlockHtml(diagram.code, diagramIndex, entryId);
+          html = html.replace(diagram.placeholder, () => mermaidHtml);
         }
         rendered.html = html;
       }
