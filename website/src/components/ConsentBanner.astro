@@ -73,6 +73,12 @@ const privacyHref = `${base}${localePrefix}/privacy/`;
 	const api = win.__ytupConsent;
 
 	if (banner && api) {
+		// Escape Starlight's `.main-pane` (`isolation: isolate`) stacking context so the
+		// fixed banner always renders above the right-hand TOC sidebar hairline and nav.
+		if (banner.parentElement !== document.body) {
+			document.body.appendChild(banner);
+		}
+
 		const statusEl = banner.querySelector<HTMLElement>('[data-ytup-consent-status]');
 		const closeBtn = banner.querySelector<HTMLButtonElement>('[data-ytup-consent-close]');
 		const acceptBtn = banner.querySelector<HTMLButtonElement>('[data-ytup-consent-action="granted"]');
