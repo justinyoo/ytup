@@ -82,6 +82,10 @@
 
 /* ==================== GLOBAL SWISS TYPOGRAPHY & FOCUS ==================== */
 
+body {
+  overflow-x: clip;
+}
+
 h1,
 h2,
 h3,
@@ -136,6 +140,21 @@ header.header .right-group:not(:has(starlight-lang-select)) .social-icons::after
   display: none;
 }
 
+/* Match header GitHub icon color with footer icons (neutral at rest, crimson on hover) and scale up */
+.social-icons a {
+  color: var(--ytup-muted);
+  transition: color 120ms ease;
+}
+
+.social-icons a:hover {
+  color: var(--ytup-crimson);
+}
+
+header.header .social-icons svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
 /* ==================== SIDEBAR & TOC ==================== */
 
 nav.sidebar .sidebar-pane {
@@ -173,11 +192,13 @@ starlight-toc a[aria-current='true'] {
   font-family: var(--sl-font-mono);
   font-size: 0.875em;
   padding: 0.12em 0.35em;
+  overflow-wrap: anywhere;
 }
 
 .sl-markdown-content table {
   border-collapse: collapse;
   border: 1px solid var(--ytup-hairline);
+  max-width: 100%;
 }
 
 .sl-markdown-content th {
@@ -290,9 +311,14 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   align-items: start;
 }
 
+.ytup-hero > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 60rem) {
   .ytup-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
 }
@@ -391,6 +417,8 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   box-shadow: 5px 5px 0 var(--ytup-ink);
   background: var(--ytup-surface);
   padding: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ytup-install-panel starlight-tabs {
@@ -448,7 +476,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 
 @media (max-width: 36rem) {
   .ytup-features-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -502,7 +530,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 
 @media (max-width: 36rem) {
   .ytup-routes-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -573,6 +601,11 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   font-family: var(--sl-font-mono);
 }
 
+.ytup-site-footer__name {
+  color: var(--ytup-ink);
+  font-weight: 700;
+}
+
 .ytup-site-footer__brand a,
 .ytup-site-footer__legal a {
   color: var(--ytup-muted);
@@ -625,7 +658,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 }
 
 .ytup-site-footer__credits {
-  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ytup-endpoint-chip {
@@ -651,7 +684,8 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   .pagination-links a,
   site-search button[data-open-modal],
   .ytup-endpoint-chip,
-  .ytup-icon-link {
+  .ytup-icon-link,
+  .social-icons a {
     transition: none;
   }
 
