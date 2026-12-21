@@ -2,7 +2,7 @@
 
 Preview an upload plan locally without signing in, connect your own Google OAuth client, and upload or edit your first YouTube video from the terminal.
 
-## 1. Install `ytup` (or run without installing)
+## 1. Install `ytup`
 
 Choose either npm (Node.js 22+, no .NET runtime required) or the .NET global tool (.NET 10 SDK+):
 
@@ -17,7 +17,7 @@ dotnet tool install --global ytup
 ```
 <!-- /tabs -->
 
-To try `ytup` without installing it globally, replace `ytup` in the commands below with `npx -y @ytup/cli` or `dnx ytup --`. See [Installation](installation.md) for platform details and building from source.
+See [Installation](installation.md) for other setup options, platform details, and building from source.
 
 ## 2. Preview an upload without signing in
 
