@@ -1,6 +1,6 @@
 # Google Cloud setup
 
-`ytup` uploads and updates videos on your YouTube channel through your own Google OAuth client. It takes a few minutes, once.
+`ytup` uploads and updates videos on your YouTube channel through your own Google OAuth client. This is a one-time setup that takes only a few minutes.
 
 *Google Cloud console steps last checked: December 14, 2026.*
 
@@ -12,15 +12,14 @@
    - **App information**: an app name such as `ytup`, and your email as the user support email.
    - **Audience**: **External**.
    - **Contact information**: your email.
-   - Agree to the Google API Services User Data Policy, then select **Create**.
 
-   You don't need to add scopes on the **Data access** page. `ytup` requests only what it needs when you sign in.
+   Agree to the Google API Services User Data Policy, then select **Create**. You don't need to add scopes on the **Data access** page—`ytup` requests only what it needs when you sign in.
 4. On the [Audience](https://console.cloud.google.com/auth/audience) page, keep the publishing status at **Testing**, and don't select **Publish app**. Under **Test users**, select **Add users** and add the Google account that owns your channel (and any other Google accounts you want to use as profiles).
 5. On the [Clients](https://console.cloud.google.com/auth/clients) page, select **Create client**, choose **Desktop app** as the application type, enter a name, and select **Create**.
 
    **Select Download JSON in the dialog that opens.** Google shows a client secret only when it's created, so you can't download the file later. If you close the dialog first, delete the client and create a new one.
 
-> **Note:** Staying in **Testing** restricts sign-in to listed test users and avoids Google's OAuth verification for sensitive YouTube scopes (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`). The trade-off for an External app in Testing is that Google expires refresh tokens after **7 days** (run `ytup auth login` again when prompted). To avoid 7-day expiry, use an **Internal** audience (Google Workspace accounts only), or select **Publish app** without verification (under 100 users)—refresh tokens stop expiring every 7 days, though any Google account with your client file can attempt sign-in and the unverified-app warning remains.
+> **Note:** Staying in **Testing** restricts sign-in to listed test users and avoids Google's OAuth verification for sensitive YouTube scopes (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`). For an External app in Testing, Google expires refresh tokens after **7 days** (run `ytup auth login` again when prompted). To avoid 7-day expiry, use an **Internal** audience (Google Workspace accounts only), or select **Publish app** without verification (under 100 users)—refresh tokens stop expiring every 7 days, though any Google account with your client file can attempt sign-in and the unverified-app warning remains.
 
 ## Install the client secret
 
@@ -30,7 +29,7 @@ Install the downloaded JSON file with `ytup auth init`:
 ytup auth init
 ```
 
-`ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It verifies that the file belongs to a **Desktop app** client, saves it as `~/.ytup/client_secret.json` (`%USERPROFILE%/.ytup/client_secret.json` on Windows), and deletes the download. On macOS and Linux, only you can read the file and folder (`0600` and `0700`).
+`ytup` finds the newest `client_secret*.json` in your Downloads folder and asks you to confirm. It verifies that the file belongs to a **Desktop app** client, saves it as `~/.ytup/client_secret.json` (`%USERPROFILE%/.ytup/client_secret.json` on Windows), and deletes the download. On macOS and Linux, only you can read the file and folder (`0600` and `0700`).
 
 - **Install a specific file**: pass `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download, or `--dry-run` to preview what would change.
 - **Fix permissions on a manually copied file**: run `ytup auth init` without a file argument. `ytup auth status` warns when other users can read it.
@@ -87,7 +86,7 @@ Copy only `client_secret.json` (and any per-profile `profiles/<name>/client_secr
 <details>
 <summary>Access blocked during sign-in (account isn't a test user)</summary>
 
-While the OAuth app is in **Testing**, only listed test users can sign in. Open the [Audience](https://console.cloud.google.com/auth/audience) page, add the Google account that owns your channel under **Test users**, and run `ytup auth login` again.
+While an External app is in **Testing**, only listed test users can sign in. Open the [Audience](https://console.cloud.google.com/auth/audience) page, add the Google account that owns your channel under **Test users**, and run `ytup auth login` again.
 
 </details>
 
@@ -108,7 +107,7 @@ Expected for your own OAuth app in **Testing**. Select **Continue** to proceed w
 <details>
 <summary>Missing permission after sign-in</summary>
 
-Google's consent screen lets you untick individual permissions. If `ytup` reports that a permission wasn't granted, sign in again (`ytup auth login`) and leave the requested checkboxes selected.
+Google's consent screen lets you uncheck individual permissions. If `ytup` reports that a permission wasn't granted, sign in again (`ytup auth login`) and leave the requested checkboxes selected.
 
 </details>
 
@@ -171,6 +170,6 @@ ytup auth logout --all
 ytup auth remove --profile work
 ```
 
-Add `--dry-run` to preview any `logout` or `remove` command without changing anything, or pass `--no-revoke` with `auth logout` to delete only the local token without contacting Google.
+Add `--dry-run` to preview any `logout` or `remove` command without changing anything, or pass `--no-revoke` with `auth logout` or `auth remove` to delete local files without contacting Google.
 
 > **Caution:** Deleting `~/.ytup` (`%USERPROFILE%/.ytup` on Windows) permanently removes all local tokens, profiles, upload defaults, saved resume progress, and installed `client_secret.json` files. To also revoke the OAuth grant on Google's side if you deleted local tokens first, remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).

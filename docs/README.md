@@ -19,12 +19,12 @@ Documentation for `ytup`, organized by the Diátaxis framework: start with setup
 
 ## Reference
 
-- [Commands and options](reference/commands.md) — complete command summary, full `upload` and `update` option tables, environment variables, option ordering, and exit codes
+- [Commands and options](reference/commands.md) — per-command option tables (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), common options, environment variables, option ordering, and exit codes
 - [JSON metadata and schema](reference/metadata-schema.md) — metadata file structure, field merge precedence, path resolution, and VS Code schema completion
 - [YouTube API limits and quota](reference/limits-and-quota.md) — validation rules, tag and description quirks, caption limits, daily quota and OAuth scope table, and API limitations
 
 ## Architecture and security
 
-- [Architecture overview](architecture/overview.md) — repository components (`.NET`, `npm/`, `skills/`), upload and update pipelines, cancellation, resume state, `--json`/`--dry-run` design, and testing
+- [Architecture overview](architecture/overview.md) — repository components (`.NET`, `npm/`, `skills/`, `website/`), upload and update pipelines, cancellation, resume state, `--json`/`--dry-run` design, and testing
 - [Security design](architecture/security.md) — OAuth PKCE and `state`, least privilege, DPAPI/`0600` storage, secret redaction, and `InputFileGuard`
 - [Distribution and release](architecture/distribution-and-release.md) — supply chain, NuGet RID and npm native packaging, CI/CD, Trusted Publishing, and multi-agent skill distribution

@@ -164,11 +164,11 @@ Runtime upload or update failures can also populate `videoId` and `step` so scri
 
 | Exit code | Meaning | Typical script action |
 | --- | --- | --- |
-| `0` | Success, including `--dry-run`, "already uploaded", and "nothing to change" | Proceed |
-| `1` | Upload, update, or API failure, or declined confirmation | Inspect `error`/`step`/`videoId`; fix and re-run to resume |
-| `2` | Invalid metadata or options, missing required value, or missing `--yes`/`--force` | Fix `issues` or add explicit confirmation flag |
-| `3` | Sign-in is required or failed (including 7-day Testing token expiry) | Re-authenticate with `ytup auth login` |
-| `130` | Cancelled with Ctrl+C / SIGTERM | Safe to re-run later to resume |
+| `0` | Success, including `--dry-run`, "already uploaded", and "nothing to change". | Proceed. |
+| `1` | Upload, update, or API failure, or declined confirmation. | Inspect `error`/`step`/`videoId`; fix and re-run to resume. |
+| `2` | Invalid metadata or options, missing required value, or missing `--yes`/`--force`. | Fix `issues` or add an explicit confirmation flag. |
+| `3` | Sign-in is required or failed (including 7-day Testing token expiry). | Re-authenticate with `ytup auth login`. |
+| `130` | Canceled with Ctrl+C / SIGTERM. | Safe to re-run later to resume. |
 
 ## Environment variables
 

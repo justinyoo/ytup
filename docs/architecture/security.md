@@ -19,7 +19,7 @@ This design specifically addresses security issues identified in reviews of comp
 - **Opt-in narrow scope (`ytup auth login --upload-only`)**: requests `https://www.googleapis.com/auth/youtube.upload` plus read-only account and channel identification (`https://www.googleapis.com/auth/youtube.readonly`, `openid`, `email`), sufficient for private uploads, custom thumbnails, and `update --dry-run` (without caption inspection).
 - **Per-step scope tracking**: `upload` and `update` track exact per-step scopes (`youtube.readonly` for reads, `youtube.upload` for `videos.insert` and `thumbnails.set`, `youtube.force-ssl` for `videos.update`, captions, and playlists) and treat `youtube.force-ssl` as satisfying both `youtube.upload` and `youtube.readonly`. Narrow `--upload-only` and legacy `youtube.upload` tokens continue working for private uploads and escalate incrementally only when a step requires broader permissions.
 - **Broad scopes never requested**: `ytup` never requests `youtube` or `youtubepartner`.
-- **Consent checkbox verification**: because Google's consent screen lets users untick individual scopes, `ytup` verifies granted scopes after login and fails clearly if a required scope is missing (optional identity scopes degrade gracefully with a warning).
+- **Consent checkbox verification**: because Google's consent screen lets users uncheck individual scopes, `ytup` verifies granted scopes after login and fails clearly if a required scope is missing (optional identity scopes degrade gracefully with a warning).
 - **Non-interactive safety**: in `--no-input` mode (or without a TTY), `ytup` never opens a browser and fails with exit code `3`.
 
 ## Token and state storage

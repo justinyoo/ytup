@@ -92,7 +92,7 @@ Values merge field by field in this exact order:
 - Profile upload defaults (`ytup defaults`) are **never** applied during `ytup update`.
 - Setting `"description": ""` or `"tags": []` in `--meta` clears those fields on YouTube.
 
-## Generating a local JSON Schema
+## Using or generating the JSON Schema
 
 The schema is generated directly from the C# `VideoMetadata` record via `System.Text.Json.Schema.JsonSchemaExporter` and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) (a test fails if the committed file drifts from the model).
 

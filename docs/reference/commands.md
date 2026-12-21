@@ -4,7 +4,7 @@ Complete CLI reference for every `ytup` command, option, environment variable, a
 
 ## Commands
 
-Click any command for its dedicated options and behavior. Shared flags (`--json`, `--dry-run`, `--no-input`, `--profile`, `--client-secret`) are documented once under [Common options](#common-options).
+Select any command for its dedicated options and behavior. Shared flags (`--json`, `--dry-run`, `--no-input`, `--profile`, `--client-secret`) are documented once under [Common options](#common-options).
 
 | Command | Summary |
 | --- | --- |
@@ -75,8 +75,7 @@ Usage: `ytup auth switch --profile <name>`
 
 Makes an existing profile the active one.
 
-- Requires `--profile <name>`.
-- **Common options**: `--profile`, `--json` (see [Common options](#common-options)).
+**Common options**: `--profile` (required), `--json` (see [Common options](#common-options)).
 
 ### `ytup auth list`
 
@@ -161,7 +160,7 @@ Usage: `ytup upload [options]`
 
 Validates inputs, shows a summary (with profile, account, channel, steps, and quota), uploads as private with step-by-step resume, attaches thumbnail, captions, and playlist, then publishes or schedules.
 
-`--video` (`-v`) is an option rather than a positional argument so every value has a name matching its JSON field and a value passed to `--tags` or `--caption` is never misread as the video path. For the corresponding `--meta` JSON fields, see [JSON metadata and schema](metadata-schema.md#schema-fields).
+`--video` (`-v`) is a named option rather than a positional argument so every input is explicit and a value passed to `--tags` or `--caption` is never misread as the video path. For the corresponding `--meta` JSON fields, see [JSON metadata and schema](metadata-schema.md#schema-fields).
 
 | Option | Notes |
 | --- | --- |
@@ -173,11 +172,11 @@ Validates inputs, shows a summary (with profile, account, channel, steps, and qu
 | `--tags` `<tags>` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
 | `--category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. Required when `localizations` is set. |
-| `--localized-title` `<lang>=<title>` | Several at once or repeated. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
-| `--localized-description` `<lang>=<text>` | Several at once or repeated. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
-| `--localized-description-file` `<lang>=<file>` | Several at once or repeated. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
+| `--localized-title` `<lang>=<title>` | Accepts multiple space-separated values or repeated flags. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
+| `--localized-description` `<lang>=<text>` | Accepts multiple space-separated values or repeated flags. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
+| `--localized-description-file` `<lang>=<file>` | Accepts multiple space-separated values or repeated flags. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
 | `--thumbnail` `<file>` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
-| `--caption` `<lang>=<file>` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
+| `--caption` `<lang>=<file>` | Accepts multiple space-separated values (`en=en.srt ko=ko.vtt`) or repeated flags. Replaces the metadata file's track for the same language. |
 | `--playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
 | `--publish-at` `<datetime>` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
@@ -252,6 +251,8 @@ Prints the JSON Schema for metadata files to stdout, or writes it to a file.
 | --- | --- |
 | `--output`, `-o` `<file>` | Write the generated schema to `<file>` instead of printing to stdout. |
 
+**Common options**: `--help`, `--verbose` (does not accept `--json` or `--dry-run`; see [Common options](#common-options)).
+
 ## Environment variables
 
 | Variable | CLI override | Purpose |
@@ -264,11 +265,11 @@ Prints the JSON Schema for metadata files to stdout, or writes it to a file.
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | Success, including `--dry-run`, "already uploaded", and "nothing to change" |
-| `1` | The upload, update, or API call failed, or you declined the confirmation |
-| `2` | Invalid metadata or options, a missing required value, or a missing `--yes` or `--force` without prompts |
-| `3` | Sign-in is required or failed |
-| `130` | Cancelled with Ctrl+C / SIGTERM |
+| `0` | Success, including `--dry-run`, "already uploaded", and "nothing to change". |
+| `1` | The upload, update, or API call failed, or you declined the confirmation. |
+| `2` | Invalid metadata or options, a missing required value, or a missing `--yes` or `--force` without prompts. |
+| `3` | Sign-in is required or failed. |
+| `130` | Canceled with Ctrl+C / SIGTERM. |
 
 ## Option ordering
 
@@ -279,6 +280,6 @@ Prints the JSON Schema for metadata files to stdout, or writes it to a file.
 3. Detail options that most runs leave unset (status declarations such as `--made-for-kids`).
 4. Run controls (`--no-input`, `--yes`, `--dry-run`, `--restart`, `--force`, `--json`).
 5. Setup overrides (`--profile`, `--client-secret`).
-6. Common options added automatically (`-?, -h, --help`, `--version` on root, `--verbose`).
+6. Common options added automatically (`--help`, `-h`, `-?`, `--version` on root, `--verbose`).
 
 Top-level commands are listed in usage order: `auth`, `defaults`, `upload`, `update`, then the `validate` and `schema` helpers.

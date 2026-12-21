@@ -11,6 +11,7 @@ Supply-chain controls, NuGet RID and npm native-binary packaging, CI/CD workflow
   - **NuGet**: one grouped weekly pull request. Because Dependabot does not regenerate lock files for projects that reference an updated project ([dependabot/dependabot-core#13950](https://github.com/dependabot/dependabot-core/issues/13950)), run `dotnet restore --force-evaluate` on the PR branch and push updated lock files before merging.
   - **.NET SDK**: opens pull requests only for new major versions, since `global.json` rolls forward (`latestFeature`) across feature bands and patches.
   - **GitHub Actions**: one grouped weekly pull request; every action in `.github/workflows/` is pinned to a full 40-character commit SHA with least-privilege `permissions`.
+  - **Documentation website (`/website` npm)**: one grouped weekly pull request, ignoring `typescript >=7.0.0` until Astro's `@astrojs/check` supports TypeScript 7 ([withastro/roadmap#1321](https://github.com/withastro/roadmap/discussions/1321)).
   - **Vally tooling (`/.github/tools/vally`)**: intentionally omitted from Dependabot because GitHub Dependabot rejects npm pull requests modifying files under `.github/` with HTTP 400 ([dependabot/dependabot-core#15721](https://github.com/dependabot/dependabot-core/issues/15721)); update `.github/tools/vally/package.json` and `package-lock.json` manually when upgrading `@microsoft/vally-cli`.
 - **Tag-derived versioning**: `MinVer` (`Directory.Build.props`, `MinVerTagPrefix=v`, `MinVerMinimumMajorMinor=0.3`) derives assembly and package versions from `v*` Git tags at compile/pack time (never restore time), keeping `packages.lock.json` stable across commits and tags.
 
@@ -55,6 +56,8 @@ CI ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) and releases (
 3. **3-OS NuGet smoke tests**: installs the packed `.nupkg` artifacts with `DOTNET_ROOT` invalidated (including Apple Silicon ad-hoc Mach-O signing) using a strict `packageSourceMapping` so `ytup*` resolves only from local artifacts.
 4. **3-OS npm smoke tests**: installs `@ytup/cli` on Node.js 22 from an isolated offline loopback registry (`npm/scripts/smoke-registry.mjs`) with `DOTNET_ROOT` invalidated, verifying single-platform optional dependency installation, `--help`, `--version`, `schema` diff, `validate`, `upload --dry-run`, exit code `2`, and `--omit=optional` error diagnostics.
 5. **Build provenance attestation**: `actions/attest-build-provenance` signs all `*.nupkg` and `*.tgz` artifacts on pushes to `main` (public repo) and on every release tag.
+
+Documentation website changes run in the isolated workflow [`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) (`npm ci`, unit tests, `astro check`, `astro build`, `verify-build.mjs`, and GitHub Pages deployment on pushes to `main`). `.github/workflows/ci.yml` ignores `website/**` and `.github/workflows/docs.yml` while continuing to run `PackageReadmeTests` on `docs/**` edits.
 
 ### Release pipeline (`v*` tags)
 

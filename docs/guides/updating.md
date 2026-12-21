@@ -89,7 +89,7 @@ ytup update --video-id dQw4w9WgXcQ --privacy private
   - `--caption lang=file` replaces a matching uploaded caption track via `captions.update` (450 units, **20 MiB limit**), or adds a new track via `captions.insert` (400 units, 100 MiB limit). Automatic speech recognition (ASR) caption tracks are ignored and never replaced.
   - `--playlist` checks current membership first (`playlistItems.list`) and adds the video only to playlists it isn't already in (50 units each). `--remove-playlist` removes matching items via `playlistItems.delete` (50 units each).
 - **Channel mismatch warning**: if the target video belongs to a different YouTube channel than the selected profile's signed-in channel, `ytup` prints a warning (and sets `channelMismatch: true` in `--json` output) because YouTube typically rejects writes with HTTP 403. Switch profiles or pass `--profile <name>` before applying.
-- **Cancelling a schedule**: passing `--privacy private` (or `unlisted`/`public`) without `--publish-at` cancels an existing publish schedule; omitting visibility options preserves it.
+- **Canceling a schedule**: passing `--privacy private` (or `unlisted`/`public`) without `--publish-at` cancels an existing publish schedule; omitting visibility options preserves it.
 - **Least-privilege permissions**:
   - `--dry-run` requires only `youtube.readonly` (plus `youtube.force-ssl` only when captions are inspected).
   - Thumbnail-only updates require `youtube.readonly` and `youtube.upload`.

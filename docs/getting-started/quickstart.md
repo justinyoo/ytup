@@ -21,7 +21,7 @@ To try `ytup` without installing it globally, replace `ytup` in the commands bel
 
 ## 2. Preview an upload without signing in
 
-Validate a metadata file and inspect the upload plan, required permissions, and quota estimate without creating a Google Cloud project or writing anything to `~/.ytup`.
+Validate your metadata and inspect the upload plan, required permissions, and quota estimate without creating a Google Cloud project or writing anything to `~/.ytup`.
 
 From a local clone of the repository:
 
@@ -50,7 +50,7 @@ ytup auth login
 ytup auth status
 ```
 
-`ytup auth init` finds the newest `client_secret_*.json` in your Downloads folder, installs it to `~/.ytup/client_secret.json` with owner-only permissions, and deletes the download. `ytup auth login` opens your browser, prompts for a profile name (default: `default`), and signs in.
+`ytup auth init` finds the newest `client_secret*.json` in your Downloads folder, installs it to `~/.ytup/client_secret.json` with owner-only permissions, and deletes the download. `ytup auth login` opens your browser, prompts for a profile name (default: `default`), and signs in.
 
 ## 4. Upload your first video
 

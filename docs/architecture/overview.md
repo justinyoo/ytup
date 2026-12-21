@@ -67,7 +67,8 @@ flowchart TB
 - **`src/YouTubeUpload.Cli`**: System.CommandLine commands (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), Spectre.Console prompts and renderers, source-generated `--json` output models (`CliJsonModels.cs` / `CliJsonContext.cs`), and `.NET tool` packaging.
 - **`npm/`**: zero-dependency Node.js launcher (`@ytup/cli`) and packaging/smoke-test scripts that reuse the six self-contained RID binaries produced by `YouTubeUpload.Cli` (see [Distribution and release](distribution-and-release.md)).
 - **`skills/`** and root plugin manifests: four self-contained Agent Skills (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`), references, Vally capability evals, and cross-agent marketplace/plugin manifests.
-- **`tests/YouTubeUpload.Tests`**, **`npm/tests/`**, and **`tests/skills/`**: offline automated test suites across .NET and Node.js.
+- **`website/`**: Astro + Starlight static documentation website deployed to GitHub Pages. A custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`) reads `docs/` directly as its single source of truth, transforming relative links, callouts, synced install/shell tabs, Mermaid diagrams, and table scroll wrappers, while `sync-assets.mjs` publishes `/schemas/ytup.schema.json` and `starlight-llms-txt` generates `/llms*.txt`.
+- **`tests/YouTubeUpload.Tests`**, **`npm/tests/`**, **`tests/skills/`**, and **`website/tests/`**: offline automated test suites across .NET and Node.js.
 
 ### Single tool identity (`AppName`)
 
@@ -169,7 +170,7 @@ The interactive description editor resolves `$VISUAL`, then `$EDITOR`, then Note
 Ctrl+C and SIGTERM cancel prompts, editor waits, browser sign-in waits, and API calls via a shared `CancellationToken`, restoring the terminal cursor and exiting quietly with code `130` (printing a resume hint if an upload already started). A second Ctrl+C within 500 ms is debounced; a later press exits immediately.
 
 - `ConsoleCancellation` uses `PosixSignalRegistration`; System.CommandLine's built-in termination handler is disabled (`ProcessTerminationTimeout = null`) because a second signal while a command is running causes an unhandled exception.
-- Every interactive prompt uses Spectre.Console's `PromptAsync(prompt, cancellationToken)` because synchronous `Prompt` blocks its thread and cannot be cancelled.
+- Every interactive prompt uses Spectre.Console's `PromptAsync(prompt, cancellationToken)` because synchronous `Prompt` blocks its thread and cannot be canceled.
 - On Windows, the description editor starts in its own process group so Ctrl+C doesn't trigger `cmd.exe`'s `"Terminate batch job (Y/N)?"` prompt for batch-wrapper editors such as `code.cmd`.
 
 ## Machine-readable `--json` and scoped `--dry-run`
@@ -184,5 +185,6 @@ All automated tests run completely offline against fakes—no test signs in or c
 - **`.NET` (`dotnet test`, xUnit v3 on Microsoft.Testing.Platform via `global.json`)**: covers JSON parsing and relative path resolution, merge precedence, every validation rule, schema drift (`SchemaTests`), scope planning and satisfaction, `UploadOrchestrator` and `UpdateOrchestrator` step order/diff/resume/status preservation against fake `IYouTubeClient`, protected token store, profile naming and case-preserving resolution, per-profile token/state/client isolation, cached identity, `ytup defaults`, `auth init` permission tightening and selective token invalidation, `InputFileGuard` (trailing dots/spaces, 8.3 names, junctions, symlinks, hard links, profile files), OAuth `state` verification and PKCE shape, secret redaction, package README and icon checks (`PackageReadmeTests`, `PackageIconTests`, `NpmPackageTests`), and end-to-end CLI runs including `auth`, `defaults`, `upload`, `update`, `--json`, scoped `--dry-run`, guided prompts, exit codes, and cancellation.
 - **npm launcher (`node --test "npm/tests/*.test.mjs"`)**: covers platform/libc resolution, missing optional dependency diagnostics, exit code forwarding, and signal handling.
 - **AI agent skills (`node --test "tests/skills/*.test.mjs"` + Vally)**: covers cross-agent manifest parity, version synchronization (`sync-skill-versions.mjs`), strict 1024×1024 PNG chunk validation, per-skill workflow/safety contracts, relative link resolution, static Vally specification/reference linting (`.github/scripts/lint-skills.mjs`), and strict Vally capability eval validation (`skills/*/evals/*/eval.yaml`).
+- **Documentation website (`website/`)**: `npm --prefix website test` checks Markdown link/callout/tab/Mermaid/table transforms and locale-scoped font selection; `astro check` validates TypeScript/Astro types; `verify-build.mjs` checks all generated routes, section redirects, hosted schema byte parity, `/llms*.txt` outputs, Light-only rendering, font isolation, and internal heading anchors.
 
 CI runs .NET and npm suites across Windows, macOS, and Ubuntu alongside 3-OS packed NuGet and npm smoke tests; live browser sign-in and real YouTube uploads remain a manual end-to-end check.

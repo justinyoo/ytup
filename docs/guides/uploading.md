@@ -37,7 +37,7 @@ ytup upload --video demo.mp4 \
   --publish-at 2028-01-15T09:00:00+09:00
 ```
 
-- In PowerShell, end each line with a backtick (`` ` ``) instead of `\`, or put the command on one line.
+- When reading on GitHub, replace trailing `\` continuations with backticks (`` ` ``) in PowerShell, or put the command on one line (on the documentation website, switch to the **PowerShell** tab).
 - `-v` is short for `--video`, `-m` for `--meta`, `-t` for `--title`, `-d` for `--description`, and `-y` for `--yes`.
 - `--tags`, `--caption`, `--localized-title`, `--localized-description`, and `--localized-description-file` accept multiple space-separated values or repeated flags. Tags can also be comma-separated; quote any value containing a space.
 - `--publish-at` must be in the future (local time if no UTC offset is given). YouTube schedules only public releases.
