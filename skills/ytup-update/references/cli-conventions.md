@@ -1,6 +1,6 @@
-# ytup CLI Conventions (Runner, `--json`, `--dry-run`, Exit Codes, Security)
+# ytup CLI conventions (runner, `--json`, `--dry-run`, exit codes, security)
 
-## Runner Resolution
+## Runner resolution
 
 Detect and reuse the first available command in this exact order:
 
@@ -21,22 +21,22 @@ Detect and reuse the first available command in this exact order:
    dotnet run --project src/YouTubeUpload.Cli -- --version
    ```
 
-## Machine-Readable Output (`--json`)
+## Machine-readable output (`--json`)
 
-- Always run agent-invoked commands with `--no-input --json`.
+- Always run `ytup update` with `--no-input --json` (and run `ytup auth status` with `--json`).
 - Standard output contains one valid JSON object (`command`, `ok`, `dryRun`, typed fields or `error`/`exitCode`/`hint`/`videoId`/`step`/`issues`).
 
-## Exit Codes
+## Exit codes
 
 | Exit code | Meaning | Agent action |
 | --- | --- | --- |
 | `0` | Success (including `--dry-run` or `isNoOp: true`) | Report `videoId`, `watchUrl`, `studioUrl`, `appliedStepCount`, and `changes`. |
 | `1` | Update or API step failed | Earlier steps may have already succeeded on YouTube. Report `step`, `videoId`, `error`, and `hint`. |
-| `2` | Invalid video ID/URL, bad options/metadata, no changes specified, or missing `--yes` | Fix `issues[]` or obtain user approval before running with `--yes`. |
+| `2` | Invalid video ID or URL, bad options or metadata, no changes specified, or missing `--yes` | Fix `issues[]` or obtain user approval before running with `--yes`. |
 | `3` | Sign-in required, expired (7-day Testing token), or missing scope | Hand off `ytup auth login` to the user. |
 | `130` | Cancelled with Ctrl+C | Report cancellation; earlier steps may already be applied. |
 
-## Security Invariants
+## Security invariants
 
-- Never read, list, grep, print, or edit files inside `~/.ytup`, `%USERPROFILE%\.ytup`, or `YTUP_HOME`.
+- Never read, list, grep, print, or edit files inside `~/.ytup`, `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 - Never execute `ytup update --no-input --yes` without first running `update --dry-run --no-input --json`, presenting the before/after diff and quota estimate to the user, and obtaining explicit approval.

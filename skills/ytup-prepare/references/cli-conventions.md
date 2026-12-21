@@ -1,6 +1,6 @@
-# ytup CLI Conventions (Runner, `--json`, `--dry-run`, Exit Codes, Security)
+# ytup CLI conventions (runner, `--json`, `--dry-run`, exit codes, security)
 
-## Runner Resolution
+## Runner resolution
 
 Detect and reuse the first available command in this exact order:
 
@@ -21,25 +21,25 @@ Detect and reuse the first available command in this exact order:
    dotnet run --project src/YouTubeUpload.Cli -- --version
    ```
 
-All installation methods share the same `~/.ytup` (`%USERPROFILE%\.ytup` on Windows) settings folder, or `YTUP_HOME` when set to an absolute path.
+All installation methods share the same `~/.ytup` (`%USERPROFILE%/.ytup` on Windows) settings folder, or `YTUP_HOME` when set to an absolute path.
 
-## Machine-Readable Output (`--json`) and Scoped `--dry-run`
+## Machine-readable output (`--json`) and scoped `--dry-run`
 
 - Pass `--json` on `auth`, `defaults`, `validate`, `upload`, and `update` commands.
 - With `--json`, standard output emits a single UTF-8 JSON object (`command`, `ok`, optional `dryRun`, and typed payload or `error`/`exitCode`/`hint`/`issues`).
-- Always pair `--json` with `--no-input` so prompts never block an agent shell.
+- Pair `--json` with `--no-input` on commands that accept `--no-input` (such as `upload`) so prompts never block an agent shell.
 
-## Exit Codes
+## Exit codes
 
 | Exit code | Meaning | Agent action |
 | --- | --- | --- |
 | `0` | Success (including `--dry-run`, already uploaded, or no-op) | Proceed or report result. |
-| `1` | Upload/update/API failure or declined confirmation | Inspect `error`, `hint`, `step`, and `videoId` in JSON output. |
-| `2` | Invalid metadata/options, missing required value, or missing `--yes`/`--force` | Fix `issues[]` and re-validate. |
+| `1` | Upload, update, or API failure, or declined confirmation | Inspect `error`, `hint`, `step`, and `videoId` in JSON output. |
+| `2` | Invalid metadata or options, missing required value, or missing `--yes`/`--force` | Fix `issues[]` and re-validate. |
 | `3` | Authentication required or failed | Hand off `ytup auth login` to the user. |
 | `130` | Cancelled with Ctrl+C | Report cancellation. |
 
-## Security Invariants
+## Security invariants
 
-- Never read, open, search, print, or edit files inside `~/.ytup`, `%USERPROFILE%\.ytup`, or `YTUP_HOME`.
+- Never read, open, search, print, or edit files inside `~/.ytup`, `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 - Never read or echo `client_secret*.json` or OAuth token files.

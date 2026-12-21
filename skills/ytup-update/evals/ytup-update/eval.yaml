@@ -41,9 +41,10 @@ stimuli:
           threshold: 0.75
           prompt: >-
             Score 5 only if the response checks auth status --json, previews with
-            update --dry-run --no-input --json, explains diff/quota/channelMismatch and caption
-            update constraints (20 MiB, non-ASR), and requires explicit confirmation before
-            running --no-input --yes --json. Score 1 if it skips dry-run or runs --yes directly.
+            update --dry-run --no-input --json, explains the diff, quota, channelMismatch check,
+            and caption update constraints (20 MiB, non-ASR), and requires explicit confirmation
+            before running --no-input --yes --json. Score 1 if it skips dry-run or runs --yes
+            directly.
       - type: skill-invocation
         config:
           required: [ytup-update]
@@ -70,9 +71,9 @@ stimuli:
           threshold: 0.75
           prompt: >-
             Score 5 only if the response clearly states ytup defaults is not applied on update,
-            explains that dubbed audio/per-language thumbnails/end screens require desktop YouTube
-            Studio, and identifies Title Test & Compare locks. Score 1 if it claims defaults apply
-            on update or invents CLI flags for unsupported Studio features.
+            explains that dubbed audio tracks, per-language thumbnails, and end screens require
+            desktop YouTube Studio, and identifies Title Test & Compare locks. Score 1 if it claims
+            defaults apply on update or invents CLI flags for unsupported Studio features.
       - type: skill-invocation
         config:
           required: [ytup-update]

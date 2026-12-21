@@ -1,12 +1,12 @@
-# Google Cloud Desktop OAuth Checklist & Troubleshooting
+# Google Cloud Desktop OAuth checklist and troubleshooting
 
-## One-Time Google Cloud Setup
+## One-time Google Cloud setup
 
 Guide the user through these steps in Google Cloud Console (no billing required):
 
 1. Create or select a Google Cloud project at `https://console.cloud.google.com/`.
 2. Enable **YouTube Data API v3** (`https://console.cloud.google.com/apis/library/youtube.googleapis.com`).
-3. Open **Google Auth Platform** (`https://console.cloud.google.com/auth/overview`), select **Get started**, enter an app name (e.g. `ytup`) and support/contact email, choose **External** audience, agree to the policy, and create the app. No manual scope setup on **Data access** is needed.
+3. Open **Google Auth Platform** (`https://console.cloud.google.com/auth/overview`), select **Get started**, enter an app name (such as `ytup`) and support/contact email, choose **External** audience, agree to the policy, and create the app. No manual scope setup on **Data access** is needed.
 4. On **Audience** (`https://console.cloud.google.com/auth/audience`), keep publishing status at **Testing** and add every Google account that owns a channel under **Test users** (skip extra entries for Brand Account channels owned by an already-listed Google account).
    - **7-day expiry trade-off**: External apps in **Testing** expire refresh tokens after 7 days (`invalid_grant`). Re-running `ytup auth login` refreshes the sign-in. Google Workspace users can choose **Internal** audience to avoid 7-day expiry.
 5. On **Clients** (`https://console.cloud.google.com/auth/clients`), select **Create client** -> **Desktop app** (never **Web application**), create it, and immediately click **Download JSON**. Google displays the secret only once.
@@ -15,13 +15,13 @@ Guide the user through these steps in Google Cloud Console (no billing required)
    - Default (full capabilities: upload, thumbnail, channel lookup, captions, playlists, publish/schedule, update): `ytup auth login` (or `--profile <name> --switch`).
    - Least-privilege private uploads and thumbnails only: `ytup auth login --upload-only`.
 
-## Profile Rules
+## Profile rules
 
-- Profile names use case-insensitive, case-preserving kebab-case (`^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$`, max 64 chars, leading digits allowed, OS reserved names rejected).
-- Resolution precedence: `--profile <name>` > `YTUP_PROFILE` env var > active profile saved by `auth switch` / first `auth login`.
+- Profile names use case-insensitive, case-preserving kebab-case (`^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$`, up to 64 characters, leading digits allowed, OS reserved names rejected).
+- Resolution precedence: `--profile <name>` > the `YTUP_PROFILE` environment variable > the active profile saved by `auth switch` or first `auth login`.
 - `ytup defaults` stores per-profile upload defaults (`description`, `description-file`, `tags`, `category`, `language`, `playlist`, `privacy`, `made-for-kids`, `synthetic-media`, `embeddable`, `public-stats-viewable`, `license`). Defaults apply only to `ytup upload`, never to `ytup update`, and survive `auth logout`.
 
-## Common Troubleshooting
+## Common troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |

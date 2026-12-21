@@ -1,6 +1,6 @@
-# ytup AI Agent Skills
+# ytup AI agent skills
 
-Focused, job-to-be-done Agent Skills that guide AI coding agents through `ytup` workflows using `--no-input`, scoped `--dry-run`, and machine-readable `--json` output while keeping credentials in `~/.ytup` strictly off-limits.
+This directory contains four focused Agent Skills that guide AI coding agents through `ytup` workflows using `--no-input`, scoped `--dry-run`, and machine-readable `--json` output, while keeping credentials in `~/.ytup` strictly off-limits.
 
 ## Typical workflow
 
@@ -15,7 +15,7 @@ flowchart LR
 
 | Skill | Workflow | Commands covered | Safety boundary |
 | --- | --- | --- | --- |
-| [`ytup-setup`](ytup-setup/README.md) ([`SKILL.md`](ytup-setup/SKILL.md)) | Detect or install `ytup` (`ytup`, `npx -y @ytup/cli`, `dnx ytup --`), guide Google Cloud Desktop OAuth setup, manage profiles and `ytup defaults`, and troubleshoot auth or permission warnings. | `auth *`, `defaults *` | Hands off browser sign-in to the user; never reads or prints `~/.ytup`; previews mutations with `--dry-run --json`. |
+| [`ytup-setup`](ytup-setup/README.md) ([`SKILL.md`](ytup-setup/SKILL.md)) | Detect or install `ytup` (`ytup`, `npx -y @ytup/cli`, `dnx ytup --`), guide Google Cloud Desktop OAuth setup, manage profiles and `ytup defaults`, and troubleshoot authentication or permission warnings. | `auth *`, `defaults *` | Hands off browser sign-in to the user; never reads or prints `~/.ytup`; previews mutations with `--dry-run --json`. |
 | [`ytup-prepare`](ytup-prepare/README.md) ([`SKILL.md`](ytup-prepare/SKILL.md)) | Draft and iteratively validate `video.json`, `description*.md`, chapters, tags, captions, and multilingual `localizations` from scripts, notes, or `.srt`/`.vtt` captions. | `validate`, `schema`, `upload --dry-run` | Local-only, zero API quota — safe for free iteration. |
 | [`ytup-upload`](ytup-upload/README.md) ([`SKILL.md`](ytup-upload/SKILL.md)) | Verify the target `--profile` and channel, preview steps/scopes/quota, and upload, schedule, resume, or restart a video. | `auth status`, `upload` | Requires explicit user confirmation on `upload --dry-run --no-input --json` before running with `--yes`. |
 | [`ytup-update`](ytup-update/README.md) ([`SKILL.md`](ytup-update/SKILL.md)) | Inspect an uploaded video, preview the field-by-field before/after diff and quota cost, and update metadata, `localizations`, thumbnail, captions, playlists, or visibility. | `auth status`, `update` | Requires explicit user confirmation on `update --dry-run --no-input --json` before running with `--yes`. |

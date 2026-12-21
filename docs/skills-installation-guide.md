@@ -33,7 +33,7 @@ The same `--agent` selection applies to local installations. Always author chang
 
 The collection's plugin/extension identifier is **`ytup`**. Its marketplace identifier is also **`ytup`**. Copilot's marketplace additionally offers each skill as an individual plugin named after the skill (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`); the skills CLI also supports selecting individual skills.
 
-Use a current agent version with the relevant plugin support, and review its trust prompts. Organization policies may restrict custom marketplaces or local plugins. These files define this repository's own distribution sources; they do not imply a listing in any vendor's public marketplace.
+Use a current agent version with the relevant plugin support, and review its trust prompts. Organization policies may restrict custom marketplaces or local plugins. The manifests in this repository define its own distribution sources; they do not imply a listing in any vendor's public marketplace.
 
 ### GitHub Copilot CLI
 
@@ -71,7 +71,7 @@ Inside an interactive Claude Code session, add the marketplace and install its c
 /plugin install ytup@ytup
 ```
 
-Open `/plugin` to review the installed plugin and its scope. Follow any reload instruction shown by the installer, or start a new session. Plugin skills are namespaced, for example:
+Open `/plugin` to review the installed plugin and its scope. Follow any reload instruction shown by the installer, or start a new session. Plugin skills are namespaced. For example:
 
 ```text
 /ytup:ytup-prepare Draft video.json and description.md from en.srt for talk.mp4.

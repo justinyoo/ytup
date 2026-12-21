@@ -6,7 +6,7 @@ description: >-
   localizations, thumbnail, caption, playlist, or visibility updates. USE FOR: editing an
   already-uploaded YouTube video by --video-id (ID or URL) or --video, updating or removing
   localizations, replacing captions or thumbnails, adding/removing playlists, changing privacy or
-  cancelling a schedule. DO NOT USE FOR: OAuth/profile setup (use ytup-setup), drafting a new
+  canceling a schedule. DO NOT USE FOR: OAuth/profile setup (use ytup-setup), drafting a new
   upload video.json locally (use ytup-prepare), uploading a new video file (use ytup-upload).
 metadata:
   version: "0.6.0"
@@ -16,12 +16,13 @@ metadata:
 > Live updates consume YouTube API quota and modify uploaded videos in place. Always verify
 > sign-in with `auth status --json`, preview the live before/after diff and quota with
 > `update --dry-run --no-input --json`, and obtain explicit user confirmation on the exact
-> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`.
+> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`,
+> `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 
 # Edit an Uploaded YouTube Video with ytup
 
 Update metadata, `localizations`, custom thumbnails, caption tracks, playlists, or visibility on an
-already-uploaded video by always reading the live state with `--dry-run --no-input --json` first,
+already-uploaded video by reading the current live state with `--dry-run --no-input --json` first,
 presenting the exact before/after diff and quota cost, and applying changes only after explicit
 user approval.
 
@@ -52,8 +53,8 @@ Read [CLI conventions](references/cli-conventions.md) and
      ```
 
 3. **Inspect the dry-run diff and present for explicit user confirmation**:
-   - If `ok: false`: inspect `exitCode` (`2` for validation/input errors in `issues[]`, `3` for
-     expired/missing sign-in) and resolve before continuing.
+   - If `ok: false`: inspect `exitCode` (`2` for validation or input errors in `issues[]`, `3` for
+     expired or missing sign-in) and resolve before continuing.
    - If `isNoOp: true`: report `notes[]` and inform the user that the video already matches the
      requested settings (nothing to update).
    - If `channelMismatch: true`: prominently warn the user that the signed-in profile's channel

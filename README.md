@@ -72,19 +72,19 @@ ytup upload --video my-video.mp4
 ytup update --video-id https://youtu.be/<video-id> --title "Updated title" --dry-run
 ```
 
-- `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff. Mutating `auth` (`init`, `logout`, `remove`) and `defaults` (`set`, `clear`) commands also support `--dry-run`, and agent/script workflows can pass `--json` for machine-readable output (see [Scripts and automation](docs/usage.md#scripts-and-automation)).
+- `upload --dry-run` needs neither a client secret nor a sign-in: with an empty `YTUP_HOME`, it prints the plan, exits with 0, and writes nothing to the settings folder. By contrast, `update --dry-run` signs in to read the video's current values before showing the diff. Mutating `auth` (`init`, `logout`, `remove`) and `defaults` (`set`, `clear`) commands also support `--dry-run`, and agent and script workflows can pass `--json` for machine-readable output (see [Scripts and automation](docs/usage.md#scripts-and-automation)).
 - The `ytup upload --video my-video.mp4` step uploads your own video interactively rather than the sample: the sample sets a custom thumbnail, which needs a [verified channel](https://www.youtube.com/verify), so on an unverified channel the run stops at the thumbnail step and the video stays private.
 
-## AI Agent Skills
+## AI agent skills
 
-`ytup` ships four focused AI agent skills under [`skills/`](skills/) that guide coding agents through OAuth/profile setup, local metadata authoring, safe dry-run-gated uploads, and live video updates using `--no-input`, `--dry-run`, and `--json`.
+`ytup` ships four focused AI agent skills under [`skills/`](skills/) that guide coding agents through OAuth and profile setup, local metadata authoring, safe dry-run-gated uploads, and live video updates using `--no-input`, `--dry-run`, and `--json`.
 
 | Skill | Description |
 | --- | --- |
-| [`ytup-setup`](skills/ytup-setup/README.md) | Detect or install `ytup`, guide Google Cloud Desktop OAuth setup, manage profiles and per-profile upload defaults, and troubleshoot auth issues. |
+| [`ytup-setup`](skills/ytup-setup/README.md) | Detect or install `ytup`, guide Google Cloud Desktop OAuth setup, manage profiles and per-profile upload defaults, and troubleshoot authentication issues. |
 | [`ytup-prepare`](skills/ytup-prepare/README.md) | Draft and validate `video.json`, `description*.md`, chapters, tags, captions, and multilingual `localizations` locally with zero API quota. |
-| [`ytup-upload`](skills/ytup-upload/README.md) | Verify target profile/channel, preview `upload --dry-run --json`, obtain explicit approval, and upload, schedule, or resume videos. |
-| [`ytup-update`](skills/ytup-update/README.md) | Preview before/after diff and quota with `update --dry-run --json`, obtain explicit approval, and edit uploaded YouTube videos. |
+| [`ytup-upload`](skills/ytup-upload/README.md) | Verify target profile and channel, preview `upload --dry-run --json`, obtain explicit approval, and upload, schedule, or resume videos. |
+| [`ytup-update`](skills/ytup-update/README.md) | Preview the before/after diff and quota with `update --dry-run --json`, obtain explicit approval, and edit uploaded YouTube videos. |
 
 ### Install with GitHub Copilot CLI
 

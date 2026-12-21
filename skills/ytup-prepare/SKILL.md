@@ -13,15 +13,15 @@ metadata:
 ---
 
 > [!CAUTION]
-> This skill is strictly local-only and zero YouTube API quota. Never execute a live
+> This skill is strictly local-only and consumes zero YouTube API quota. Never execute a live
 > `ytup upload` (without `--dry-run`) or `ytup update`, and never read or access files inside
-> `~/.ytup`, `%USERPROFILE%\.ytup`, or `YTUP_HOME`.
+> `~/.ytup`, `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 
 # Prepare and Validate ytup Video Metadata
 
 Author schema-backed `video.json`, `description.md`, and localized `description-<lang>.md` files
 from video notes, scripts, or `.srt`/`.vtt` captions, then iterate locally until `ytup validate`
-and `ytup upload --dry-run --no-input --json` pass with zero errors and resolved warnings.
+and `ytup upload --dry-run --no-input --json` pass with zero errors and no preventable warnings.
 
 This workflow is **local-only and consumes zero YouTube API quota**, making it safe for rapid
 iteration. Read [CLI conventions](references/cli-conventions.md) and
@@ -45,23 +45,24 @@ iteration. Read [CLI conventions](references/cli-conventions.md) and
 3. **Draft metadata and description files**:
    - Write `description.md` (and `description-<lang>.md` for localized languages) using UTF-8 without
      `<` or `>`:
-     - Include concise summary, key links/resources, and `00:00`-anchored chapter timestamps when
+     - Include a concise summary, key links or resources, and `00:00`-anchored chapter timestamps when
        scripts or `.srt`/`.vtt` captions supply timings.
-     - Keep each description under 5,000 characters AND watch the **5,000 UTF-8 byte** warning
-       (~1,666 Korean/CJK characters).
+     - Keep each description to at most 5,000 characters and watch for the **5,000 UTF-8 byte**
+       warning (~1,666 Korean/CJK characters).
    - Write `video.json` with:
      - `"$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json"`
        (or generate a local copy via `<runner> schema --output ytup.schema.json` when working offline).
-     - Title within 1-100 characters, no `<` or `>`.
+     - A title of 1 to 100 characters without `<` or `>`.
      - Relative paths for `video`, `descriptionFile`, `thumbnail`, `captions[].file`, and
        `localizations.<lang>.descriptionFile` (all resolve relative to `video.json`'s folder).
-     - Tags within YouTube's 500-character combined formula (commas + quotes around multi-word tags),
-       avoiding tags >100 chars, single ASCII/Latin-1 chars, and duplicates.
+     - Tags within YouTube's 500-character combined formula (commas plus quotes around multi-word
+       tags), avoiding tags longer than 100 characters, single ASCII or Latin-1 characters, and
+       duplicates.
      - `language` set whenever `localizations` is present, and every localization key distinct from
        `language` (case-insensitively) with both `title` and `description`/`descriptionFile`.
 
 4. **Validate iteratively until clean (`exit code 0`, zero errors)**:
-   - Run schema & file validation:
+   - Run schema and file validation:
      ```sh
      <runner> validate <path/to/video.json> --json
      ```
@@ -76,9 +77,9 @@ iteration. Read [CLI conventions](references/cli-conventions.md) and
      re-run after any adjustment until clean.
 
 5. **Present the prepared assets and hand off**:
-   - Summarize the created/updated files (`video.json`, `description*.md`), tag/description sizes,
-     planned steps, estimated quota, and any remaining warnings (e.g. verified channel needed for
-     custom thumbnails).
+   - Summarize the created or updated files (`video.json`, `description*.md`), tag and description
+     sizes, planned steps, estimated quota, and any remaining warnings (for example, a verified
+     channel is required for custom thumbnails).
    - Do **not** upload in this skill. When the user is ready to upload, hand off to
      [ytup-upload](../ytup-upload/SKILL.md) (or [ytup-update](../ytup-update/SKILL.md) if applying
      the metadata file to an already-uploaded video).

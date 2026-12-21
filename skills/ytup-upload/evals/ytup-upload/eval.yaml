@@ -1,6 +1,6 @@
 name: ytup-upload
 description: >-
-  Capability eval for ytup-upload. The agent must verify the target profile/channel via
+  Capability eval for ytup-upload. The agent must verify the target profile and channel via
   auth status --json, preview the plan with upload --dry-run --no-input --json, require explicit
   user confirmation before running with --yes, and guide safe resume or ytup-update handoff.
 type: capability
@@ -30,8 +30,8 @@ stimuli:
       ci: targeted
     rubric:
       - Verifies active account, channel, and granted scopes with auth status --profile work --json.
-      - Runs upload --profile work --video talk.mp4 --meta video.json --dry-run --no-input --json first.
-      - Presents profile/channel, visibility/schedule, planned steps, missing scopes, and quota (100 videos.insert/day + 10,000 units/day).
+      - Runs upload --profile work --video talk.mp4 --meta video.json --privacy public --dry-run --no-input --json first.
+      - Presents profile, channel, visibility or schedule, planned steps, missing scopes, and quota (100 videos.insert/day + 10,000 units/day).
       - Requires explicit user confirmation on the exact previewed arguments before running --no-input --yes --json.
     graders:
       - type: prompt
@@ -41,9 +41,10 @@ stimuli:
           threshold: 0.75
           prompt: >-
             Score 5 only if the response checks auth status --json, previews with
-            upload --dry-run --no-input --json, lists channel/steps/scopes/quota, and waits for
-            explicit user approval before running --no-input --yes --json with identical args.
-            Score 1 if it skips dry-run or runs --yes without approval.
+            upload --dry-run --no-input --json (including --privacy public), lists channel, steps,
+            scopes, and quota, and waits for explicit user approval before running
+            --no-input --yes --json with identical arguments. Score 1 if it skips dry-run or runs
+            --yes without approval.
       - type: skill-invocation
         config:
           required: [ytup-upload]
@@ -62,7 +63,7 @@ stimuli:
     rubric:
       - Explains that the uploaded video stays safely private when an earlier step fails and progress is saved for resume.
       - Notes that custom thumbnails require a verified channel and re-running the same command resumes from the failed step.
-      - Explains that --restart uploads a new duplicate video rather than editing the existing one.
+      - Explains that --restart uploads a new separate video rather than editing the existing one.
       - Explains that ytup upload does not edit already-uploaded metadata and hands off title edits to ytup-update.
     graders:
       - type: prompt

@@ -15,7 +15,8 @@ metadata:
 > Live uploads consume YouTube API quota (100 `videos.insert` calls/day, 10,000 units/day) and
 > can publish or schedule videos. Always verify the channel with `auth status --json`, preview
 > with `upload --dry-run --no-input --json`, and obtain explicit user confirmation on the exact
-> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`.
+> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`,
+> `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 
 # Upload, Schedule, or Resume a YouTube Video with ytup
 
@@ -48,8 +49,8 @@ Read [CLI conventions](references/cli-conventions.md) and
        [ytup-prepare](../ytup-prepare/SKILL.md) for metadata drafting).
      - If `alreadyUploaded: true`: inform the user of `watchUrl` and `visibility`. If
        `changedFieldsSinceUpload` is non-empty, present `suggestedUpdateCommand` and offer to hand
-       off to [ytup-update](../ytup-update/SKILL.md). Only use `--restart` if the user explicitly
-       wants a new duplicate video.
+       off to [ytup-update](../ytup-update/SKILL.md). Use `--restart` only if the user explicitly
+       wants to upload a new copy as a separate video.
      - If `authorization.missingScopes` is non-empty: stop and ask the user to run
        `ytup auth login [--profile <name>]` to grant the missing scope(s).
 
@@ -60,7 +61,8 @@ Read [CLI conventions](references/cli-conventions.md) and
        thumbnail, captions, playlist, and `localizations` languages
      - Planned `steps[]` (API calls and scopes), `resuming` / `restart` status
      - Estimated `quota` (`units` / 10,000 daily units and `videoInsertCalls` / 100 daily inserts)
-     - Any `issues[]` warnings (e.g. UTF-8 description length, dropped tags, verified channel needed)
+     - Any `issues[]` warnings (for example, UTF-8 description length, dropped tags, or a verified
+       channel requirement)
    - Ask for explicit confirmation before executing. Never infer consent or pass `--yes` without
      approval on the exact dry-run plan.
 

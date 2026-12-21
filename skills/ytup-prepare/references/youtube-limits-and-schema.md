@@ -1,6 +1,6 @@
-# YouTube Limits, Metadata Schema, and Validation Rules
+# YouTube limits, metadata schema, and validation rules
 
-## JSON Schema Reference
+## JSON Schema reference
 
 Include `$schema` at the top of every `video.json` so editors provide completion and validation:
 
@@ -20,7 +20,7 @@ Unknown properties are rejected (exit code 2). JSON comments and trailing commas
 Relative paths inside `video.json` (`video`, `descriptionFile`, `localizations.<lang>.descriptionFile`,
 `thumbnail`, `captions[].file`) resolve against the folder containing `video.json`.
 
-## Value Merge Precedence
+## Value merge precedence
 
 Values merge field by field in this exact order:
 
@@ -31,24 +31,24 @@ Values merge field by field in this exact order:
 - `--caption` replaces the JSON entry for the same language.
 - `--privacy` or `--publish-at` replaces the entire `publish` object.
 
-## YouTube Limits Enforced by `ytup validate` and `ytup upload --dry-run`
+## YouTube limits enforced by `ytup validate` and `ytup upload --dry-run`
 
-| Field | Hard limit (Error) | Warnings & quirks |
+| Field | Hard limit (Error) | Warnings and quirks |
 | --- | --- | --- |
 | `video` | Required on upload; allowed video extension; max 256 GB. | Warning in `validate` if omitted (can be supplied via `--video`). |
-| `title` | 1 to 100 characters; no `<` or `>`. | Keep punchy and clear within 100 chars. |
+| `title` | 1 to 100 characters; no `<` or `>`. | Keep punchy and clear within 100 characters. |
 | `description` / `descriptionFile` | Max 5,000 Unicode characters (code points); no `<` or `>`; `.txt`/`.md` max 64 KB. | Warns above **5,000 UTF-8 bytes** (~1,666 Korean/Japanese/Chinese characters). Shorten if YouTube rejects long multibyte descriptions. |
-| `tags` | Combined length max **500 characters** using YouTube's formula: commas between tags count (+1 each), and any tag containing a space adds +2 for quotes. No `<`, `>`, or `,` inside a tag. | Warns on tags YouTube **silently drops**: longer than 100 characters, single ASCII/Latin-1 character (e.g. `a`), or duplicates (case-insensitive duplicates may also be dropped). |
-| `category` | Numeric ID (e.g. `"28"`) or well-known name (e.g. `"Science & Technology"`). | Optional; YouTube default applies if unset. |
-| `language` | BCP-47 code (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`, e.g. `en`, `ko`, `en-US`). Sets both `defaultLanguage` and `defaultAudioLanguage`. | Required when `localizations` is non-empty (warning in `validate`, error in `upload` unless set by `--language` or `ytup defaults`). |
-| `localizations` | Unique BCP-47 keys (case-insensitive), each different from `language`; every entry requires `title` (1-100 chars, no `<>`) and `description` or `descriptionFile` (1-5,000 chars, non-empty, no `<>`). | Each localized description also warns over 5,000 UTF-8 bytes. Sent in the same `videos.insert` call (0 extra quota). |
+| `tags` | Combined length max **500 characters** using YouTube's formula: commas between tags count (+1 each), and any tag containing a space adds +2 for quotes. No `<`, `>`, or `,` inside a tag. | Warns on tags YouTube **silently drops**: longer than 100 characters, single ASCII or Latin-1 character (such as `a`), or duplicates (case-insensitive duplicates may also be dropped). |
+| `category` | Numeric ID (such as `"28"`) or well-known name (such as `"Science & Technology"`). | Optional; YouTube default applies if unset. |
+| `language` | BCP-47 code (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`, such as `en`, `ko`, `en-US`). Sets both `defaultLanguage` and `defaultAudioLanguage`. | Required when `localizations` is non-empty (warning in `validate`, error in `upload` unless set by `--language` or `ytup defaults`). |
+| `localizations` | Unique BCP-47 keys (case-insensitive), each different from `language`; every entry requires `title` (1 to 100 characters, no `<>`) and `description` or `descriptionFile` (1 to 5,000 characters, non-empty, no `<>`). | Each localized description also warns over 5,000 UTF-8 bytes. Sent in the same `videos.insert` call (0 extra quota). |
 | `thumbnail` | `.jpg`, `.jpeg`, or `.png` with valid JPEG/PNG signature; max 50 MB (or **2 MB** when category is Movies / `30`). | Requires a verified YouTube channel (`https://www.youtube.com/verify`). |
-| `captions` | Valid BCP-47 `lang`, allowed extension (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), max 100 MB, unique `(lang, name)` pair; optional `name` max 150 chars. | Each caption track adds 400 quota units and requires `youtube.force-ssl`. |
+| `captions` | Valid BCP-47 `lang`, allowed extension (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), max 100 MB, unique `(lang, name)` pair; optional `name` max 150 characters. | Each caption track adds 400 quota units and requires `youtube.force-ssl`. |
 | `playlist` | Valid playlist ID or URL with `list=` parameter. | Adds 50 quota units and requires `youtube.force-ssl`. |
 | `publish` | `privacy`: `private` (default), `unlisted`, or `public`. `at`: future ISO 8601 timestamp (local timezone if offset omitted). | YouTube only schedules **public** releases: when `publish.at` is set, `publish.privacy` must be `public` or omitted. |
 | Status flags | `selfDeclaredMadeForKids`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable` (`bool`); `license` (`youtube` or `creativeCommon`). | Omitted unless explicitly set. |
 
-## Chapter Timestamps Best Practices
+## Chapter timestamp best practices
 
 When drafting descriptions from scripts or `.srt`/`.vtt` captions:
 

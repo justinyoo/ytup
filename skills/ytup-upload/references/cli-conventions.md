@@ -1,6 +1,6 @@
-# ytup CLI Conventions (Runner, `--json`, `--dry-run`, Exit Codes, Security)
+# ytup CLI conventions (runner, `--json`, `--dry-run`, exit codes, security)
 
-## Runner Resolution
+## Runner resolution
 
 Detect and reuse the first available command in this exact order:
 
@@ -21,12 +21,12 @@ Detect and reuse the first available command in this exact order:
    dotnet run --project src/YouTubeUpload.Cli -- --version
    ```
 
-## Machine-Readable Output (`--json`)
+## Machine-readable output (`--json`)
 
-- Always run agent-invoked commands with `--no-input --json`.
+- Always run `ytup upload` with `--no-input --json` (and run `ytup auth status` with `--json`).
 - Standard output contains one valid JSON object (`command`, `ok`, `dryRun`, typed fields or `error`/`exitCode`/`hint`/`videoId`/`step`/`issues`).
 
-## Exit Codes
+## Exit codes
 
 | Exit code | Meaning | Agent action |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Detect and reuse the first available command in this exact order:
 | `3` | Sign-in required, expired (7-day Testing token), or missing scope | Hand off `ytup auth login` to the user. |
 | `130` | Cancelled with Ctrl+C | Progress is saved; re-running the same command resumes. |
 
-## Security Invariants
+## Security invariants
 
-- Never read, list, grep, print, or edit files inside `~/.ytup`, `%USERPROFILE%\.ytup`, or `YTUP_HOME`.
+- Never read, list, grep, print, or edit files inside `~/.ytup`, `%USERPROFILE%/.ytup`, or `YTUP_HOME`.
 - Never execute `ytup upload --no-input --yes` without first running `--dry-run --no-input --json`, presenting the summary to the user, and obtaining explicit approval.

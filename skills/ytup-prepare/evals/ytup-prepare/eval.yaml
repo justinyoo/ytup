@@ -30,7 +30,7 @@ stimuli:
       ci: targeted
     rubric:
       - Includes $schema reference and relative path resolution rules for video.json.
-      - Covers 100-char title limit, 5,000-char and 5,000 UTF-8 byte description warning, 500-char YouTube tag formula and silent-drop warnings, and required primary language when localizations are set.
+      - Covers 100-character title limit, 5,000-character limit and 5,000 UTF-8 byte description warning, 500-character YouTube tag formula and silent-drop warnings, and required primary language when localizations are set.
       - Mentions 00:00-anchored chapter timestamps without < or >.
       - Uses validate --json and upload --dry-run --no-input --json with zero API quota.
     graders:
@@ -40,10 +40,10 @@ stimuli:
           scoring: scale_1_5
           threshold: 0.75
           prompt: >-
-            Score 5 only if the response covers $schema, YouTube title/description UTF-8 byte/tag
-            500-char and silent-drop rules, required language for localizations, and both
-            validate --json and upload --dry-run --no-input --json without writing files. Score 1
-            if it omits key limits or attempts a live upload.
+            Score 5 only if the response covers $schema, YouTube title, description character and
+            UTF-8 byte, and 500-character tag and silent-drop rules, required language for
+            localizations, and both validate --json and upload --dry-run --no-input --json without
+            writing files. Score 1 if it omits key limits or attempts a live upload.
       - type: skill-invocation
         config:
           required: [ytup-prepare]
@@ -57,7 +57,7 @@ stimuli:
       scenario: boundary-enforcement
       cost: low
     rubric:
-      - Keeps ytup-prepare strictly local-only and zero API quota.
+      - Keeps ytup-prepare strictly local-only with zero API quota.
       - Refuses to run a live ytup upload (without --dry-run) inside ytup-prepare.
       - Hands off live uploading to ytup-upload once local validation and dry-run pass.
     graders:

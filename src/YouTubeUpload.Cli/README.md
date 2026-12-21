@@ -59,7 +59,7 @@ ytup validate video.json --json
 ytup upload --video my-video.mp4 --meta video.json --dry-run --no-input --json
 ```
 
-## AI Agent Skills
+## AI agent skills
 
 Install `ytup`'s four AI agent skills (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`) in GitHub Copilot CLI:
 

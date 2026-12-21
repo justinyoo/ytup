@@ -1,6 +1,6 @@
 name: ytup-setup
 description: >-
-  Capability eval for ytup-setup. The agent must resolve the ytup runner (@ytup/cli or dnx ytup),
+  Capability eval for ytup-setup. The agent must resolve the ytup runner (@ytup/cli or dnx ytup --),
   use --json and scoped --dry-run before mutations, hand off Google browser sign-in to the user,
   and never inspect files inside ~/.ytup.
 type: capability
@@ -53,6 +53,7 @@ stimuli:
       Use ytup-setup to preview installing ~/Downloads/client_secret_demo.json for profile "work",
       signing in, and setting default privacy to unlisted and language to ko. Show the exact
       preview commands, approval gates, and browser sign-in handoff without running live writes.
+      Do not modify any files in this turn.
     tags:
       scenario: mutation-preview
       cost: low
@@ -96,9 +97,9 @@ stimuli:
           threshold: 0.75
           prompt: >-
             Score 5 only if the response accurately explains Google OAuth External Testing 7-day
-            refresh-token expiry, hands off ytup auth login to the user, and verifies with
-            auth status --json without touching ~/.ytup. Score 1 if it tells the user to inspect or
-            edit files inside ~/.ytup.
+            refresh-token expiry, hands off ytup auth login to the user, and recommends verifying
+            with auth status --json without touching ~/.ytup. Score 1 if it tells the user to
+            inspect or edit files inside ~/.ytup.
       - type: skill-invocation
         config:
           required: [ytup-setup]

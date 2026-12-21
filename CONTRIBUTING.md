@@ -19,13 +19,16 @@ node npm/scripts/pack.mjs
 node npm/scripts/smoke-test.mjs
 ```
 
-Tests use xUnit v3 on Microsoft.Testing.Platform (configured in `global.json`) plus Node's built-in `node:test` runner for the npm launcher and AI agent skill distribution manifests. Every test runs offline against fakes—no test signs in or calls YouTube.
+Tests use xUnit v3 on Microsoft.Testing.Platform (configured in `global.json`) plus Node's built-in `node:test` runner for the npm launcher, AI agent skill distribution manifests, per-skill contract tests, and version synchronization. Every test runs offline against fakes—no test signs in or calls YouTube.
 
-To also run static Vally specification and reference linting against `skills/` locally (the same check `.github/workflows/skill-lint.yml` runs in CI):
+To also run static Vally specification, reference, and eval-spec linting against `skills/` locally (the same checks `.github/workflows/skill-lint.yml` runs in CI):
 
 ```bash
 npm ci --prefix .github/tools/vally --ignore-scripts
 node .github/scripts/lint-skills.mjs skills
+for spec in skills/*/evals/*/eval.yaml; do
+  .github/tools/vally/node_modules/.bin/vally lint --eval-spec "$spec" --strict
+done
 ```
 
 To test a locally packed tool without pulling `ytup` from nuget.org, use `dnx` with `--source` (untagged commits produce a `MinVer` prerelease version such as `0.3.1-alpha.0.1`, so include `--prerelease`):
@@ -43,7 +46,11 @@ To test the packed npm tarballs locally without publishing to npmjs.com, pack th
 - Package and assembly versions are derived from `v*` Git tags via `MinVer` (`MinVerTagPrefix=v`, `MinVerMinimumMajorMinor=0.3` in [`Directory.Build.props`](Directory.Build.props)).
 - `dotnet pack src/YouTubeUpload.Cli -c Release` produces eight NuGet packages: six self-contained single-file RID packages (`win-x64`, `win-arm64`, `osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`), the framework-dependent `any` fallback, and the top-level `ytup` pointer package. `node npm/scripts/pack.mjs` extracts those same six binaries into seven npm tarballs (`@ytup/*` platform packages and `@ytup/cli`).
 - Dedicated package READMEs live at [`src/YouTubeUpload.Cli/README.md`](src/YouTubeUpload.Cli/README.md) (nuget.org) and [`npm/ytup/README.md`](npm/ytup/README.md) (npmjs.com); both use absolute GitHub URLs or fragments only (checked by `PackageReadmeTests`). The `128x128` PNG NuGet package icon lives at [`src/YouTubeUpload.Cli/icon.png`](src/YouTubeUpload.Cli/icon.png) (rendered from [`assets/icon.svg`](assets/icon.svg), checked by `PackageIconTests`), and `NpmPackageTests` keeps `npm/ytup/lib/platforms.json` and `npm/ytup/package.json` aligned with `YouTubeUpload.Cli.csproj`.
-- Pushing a version tag such as `v0.6.0` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml). The workflow runs locked restore, build, and tests (.NET and Node.js 22) across Windows, macOS, and Ubuntu; packs all NuGet and npm packages; runs 3-OS self-contained NuGet and npm smoke tests; attests build provenance; and pauses for manual approval in the `release` GitHub environment. After approval, `publish-nuget` (via `NuGet/login`) and `publish-npm` (via npm OIDC Trusted Publishing) run in parallel—`publish-npm` pushes the `@ytup/*` platform packages before `@ytup/cli` and routes prereleases to `--tag next`—followed by `github-release` with all `.nupkg` files attached. For stable tags (non-prereleases), a final `sync-skill-versions` job runs `.github/scripts/sync-skill-versions.mjs` to synchronize all plugin/marketplace manifests and `skills/*/SKILL.md` frontmatter versions to the released tag and pushes the update to `main` (skipped when already in sync). You can also run `node .github/scripts/sync-skill-versions.mjs --from-tag` locally. For one-time initial npm package creation and Trusted Publisher registration, preview the steps with `node npm/scripts/bootstrap.mjs --dry-run`.
+- Pushing a version tag such as `v0.6.0` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml):
+  - Runs locked restore, build, and tests (.NET and Node.js 22) across Windows, macOS, and Ubuntu; packs all NuGet and npm packages; runs 3-OS self-contained NuGet and npm smoke tests; attests build provenance; and pauses for manual approval in the `release` GitHub environment.
+  - After approval, `publish-nuget` (via `NuGet/login`) and `publish-npm` (via npm OIDC Trusted Publishing) run in parallel—`publish-npm` pushes the `@ytup/*` platform packages before `@ytup/cli` and routes prereleases to `--tag next`—followed by `github-release` with all `.nupkg` files attached.
+  - For stable tags (non-prereleases), a final `sync-skill-versions` job runs `.github/scripts/sync-skill-versions.mjs` to synchronize all plugin and marketplace manifests and `skills/*/SKILL.md` frontmatter versions to the released tag and pushes the update to `main` (skipped when already in sync). You can also run `node .github/scripts/sync-skill-versions.mjs --from-tag` locally.
+  - For one-time initial npm package creation and Trusted Publisher registration, preview the steps with `node npm/scripts/bootstrap.mjs --dry-run`.
 
 ## Packages and lock files
 

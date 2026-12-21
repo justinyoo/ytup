@@ -37,7 +37,7 @@ dotnet build
 ```powershell
 # Windows (PowerShell)
 dotnet build
-.\src\YouTubeUpload.Cli\bin\Debug\net11.0\ytup.exe auth status
+./src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup.exe auth status
 ```
 
 Where this documentation shows `ytup`, use whichever form you prefer. Every installation and execution method—including npm and the .NET tool—shares the `~/.ytup` settings folder, so sign-ins, profiles, defaults, and saved progress carry over. If both global tools are installed, `PATH` order determines which `ytup` runs.
@@ -357,7 +357,7 @@ ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes --json
 
 - `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal (or with `--json`), `ytup` also refuses to upload or update unless you pass `--yes`.
 - **Scoped `--dry-run`**: `--dry-run` is supported on every mutating command (`upload`, `update`, `auth init`, `auth logout`, `auth remove`, `defaults set`, and `defaults clear`) and rejected on read-only commands (`auth status`, `auth list`, `defaults show`, `validate`, `schema`). `upload --dry-run` and local `auth`/`defaults --dry-run` commands need no sign-in and write nothing; `update --dry-run` signs in with read permissions to fetch current values from YouTube and compute the diff.
-- **Machine-readable `--json`**: passes a single indented JSON document to standard output (`command`, `ok`, optional `dryRun`, and command-specific fields), keeping standard output free of ANSI markup and progress tables. Errors, parse failures, and validation failures with `--json` emit a structured error object (`ok: false`, `exitCode`, `error`, optional `hint`/`videoId`/`step`/`issues`) with all sensitive values redacted. Token values and client secrets are never serialized.
+- **Machine-readable `--json`**: writes a single indented JSON document to standard output (`command`, `ok`, optional `dryRun`, and command-specific fields), keeping standard output free of ANSI markup and progress tables. Errors, parse failures, and validation failures with `--json` emit a structured error object (`ok: false`, `exitCode`, `error`, optional `hint`/`videoId`/`step`/`issues`) with all sensitive values redacted. Token values and client secrets are never serialized.
 - For AI coding agents (GitHub Copilot CLI, Claude Code, Codex, Cursor, Gemini CLI), see the [Skills installation guide](skills-installation-guide.md).
 
 ### Exit codes
@@ -366,7 +366,7 @@ ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes --json
 |---|---|
 | 0 | Success, including `--dry-run`, "already uploaded", and "nothing to change" |
 | 1 | The upload, update, or API call failed, or you declined the confirmation |
-| 2 | Invalid metadata or options, a missing required value, or a missing `--yes` without prompts |
+| 2 | Invalid metadata or options, a missing required value, or a missing `--yes` or `--force` without prompts |
 | 3 | Sign-in is required or failed |
 | 130 | Cancelled with Ctrl+C |
 

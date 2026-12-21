@@ -2,7 +2,7 @@
 
 ## What this skill is for
 
-Edit an already-uploaded YouTube video's metadata, `localizations` (merge or remove), custom thumbnail, caption tracks (`captions.insert` / `captions.update`), playlists, or visibility/schedule using `ytup update`. Always previews the before/after diff and quota estimate with `--dry-run --no-input --json` before requesting explicit confirmation to apply.
+Edit an already-uploaded YouTube video's metadata, `localizations` (merge or remove), custom thumbnail, caption tracks (`captions.insert` / `captions.update`), playlists, or visibility/schedule using `ytup update`. The workflow always previews the before/after diff and quota estimate with `--dry-run --no-input --json` before requesting explicit confirmation to apply.
 
 See [SKILL.md](SKILL.md) for the full workflow, API constraints, and safety boundaries.
 
