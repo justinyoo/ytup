@@ -1,5 +1,7 @@
 # ytup 文档
 
+[English](../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | 简体中文 | [Español](../es-es/README.md) | [Português (Brasil)](../pt-br/README.md)
+
 `ytup` 文档按 Diátaxis 框架组织：先完成入门配置，按任务导向的指南开展工作，在参考文档中查阅精确的命令与架构规则，或深入了解架构与安全设计。
 
 ## 快速入门

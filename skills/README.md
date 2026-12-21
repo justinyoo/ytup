@@ -1,5 +1,7 @@
 # ytup AI agent skills
 
+English | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 This directory contains four focused Agent Skills that guide AI coding agents through `ytup` workflows using `--no-input`, scoped `--dry-run`, and machine-readable `--json` output, while keeping credentials in `~/.ytup` strictly off-limits.
 
 ## Typical workflow

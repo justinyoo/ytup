@@ -1,5 +1,7 @@
 # ytup Upload
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | Español | [Português (Brasil)](README.pt-br.md)
+
 ## Para qué sirve esta skill
 
 Sube, programa, reanuda o reinicia de forma segura un vídeo de YouTube mediante `ytup upload`. El flujo comprueba el perfil y el canal activos, presenta el plan estructurado de `--dry-run --no-input --json` (pasos, ámbitos OAuth, cuota y visibilidad), exige aprobación explícita del usuario antes de ejecutar con `--yes` y guía la recuperación por reanudación si falla algún paso.

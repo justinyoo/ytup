@@ -1,5 +1,7 @@
 # ytup Prepare
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 技能用途
 
 根据脚本、笔记或 `.srt`/`.vtt` 字幕在本地起草并验证 `video.json`、`description.md`、章节时间戳、标签、字幕和多语言 `localizations`——零 YouTube API 配额消耗——直到 `ytup validate` 和 `ytup upload --dry-run --no-input --json` 全部通过。

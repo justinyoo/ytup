@@ -1,5 +1,7 @@
 # ytup Prepare
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | Español | [Português (Brasil)](README.pt-br.md)
+
 ## Para qué sirve esta skill
 
 Redacta y valida `video.json`, `description.md`, marcas de tiempo de capítulos, etiquetas, subtítulos y `localizations` multilingües a partir de guiones, notas o subtítulos `.srt`/`.vtt` —en local y con cuota cero de la API de YouTube— hasta que `ytup validate` y `ytup upload --dry-run --no-input --json` pasen sin errores.

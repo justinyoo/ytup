@@ -1,5 +1,7 @@
 # <img src="assets/icon.svg" alt="" width="32" height="32" align="absmiddle" /> ytup
 
+[English](README.md) | [한국어](README.ko-kr.md) | 日本語 | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 `ytup` は、YouTube Studio で画面を操作することなく、ターミナルから YouTube 動画のアップロード、更新、公開を行える .NET 11 コマンドラインツールです。次の 3 つの方法で操作できます。
 
 - **対話モード**: `ytup upload` または `ytup update` を実行し、プロンプトに沿って入力します。説明文はエディターで開きます。

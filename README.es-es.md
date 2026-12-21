@@ -1,5 +1,7 @@
 # <img src="assets/icon.svg" alt="" width="32" height="32" align="absmiddle" /> ytup
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | Español | [Português (Brasil)](README.pt-br.md)
+
 `ytup` es una herramienta de línea de comandos en .NET 11 que sube, actualiza y publica vídeos de YouTube desde el terminal, sin tener que hacer clic por YouTube Studio. Puedes utilizarla de tres formas:
 
 - **Interactiva**: ejecuta `ytup upload` o `ytup update` y responde a las preguntas interactivas. La descripción se abre en tu editor.

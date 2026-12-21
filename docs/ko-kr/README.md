@@ -1,5 +1,7 @@
 # ytup 문서
 
+[English](../README.md) | 한국어 | [日本語](../ja-jp/README.md) | [简体中文](../zh-cn/README.md) | [Español](../es-es/README.md) | [Português (Brasil)](../pt-br/README.md)
+
 Diátaxis 프레임워크에 따라 정리된 `ytup` 문서입니다. 초기 설정으로 시작하고, 작업 중심 가이드를 따라 익히며, 레퍼런스 문서에서 정확한 명령어와 스키마 규칙을 찾거나, 아키텍처와 보안 설계를 살펴보십시오.
 
 ## 시작하기

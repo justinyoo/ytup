@@ -1,5 +1,7 @@
 # ytup AI エージェントスキル
 
+[English](README.md) | [한국어](README.ko-kr.md) | 日本語 | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 このディレクトリには、`--no-input`、対象コマンド限定の `--dry-run`、機械可読な `--json` 出力を活用しながら、`~/.ytup` 内の認証情報には一切触れずに `ytup` のワークフローを AI コーディングエージェントへ案内する 4 つの専用 Agent Skills が収められています。
 
 ## 一般的なワークフロー

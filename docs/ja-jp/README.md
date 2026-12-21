@@ -1,5 +1,7 @@
 # ytup ドキュメント
 
+[English](../README.md) | [한국어](../ko-kr/README.md) | 日本語 | [简体中文](../zh-cn/README.md) | [Español](../es-es/README.md) | [Português (Brasil)](../pt-br/README.md)
+
 `ytup` のドキュメントは Diátaxis フレームワークに沿って構成されています。初期セットアップから始め、タスク別のガイドを参照し、リファレンスで正確なコマンドやスキーマルールを確認し、必要に応じてアーキテクチャとセキュリティ設計を確認できます。
 
 ## はじめに

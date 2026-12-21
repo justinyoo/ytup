@@ -1,5 +1,7 @@
 # ytup Setup
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 技能用途
 
 检测或安装 `ytup`，分步引导 Google Cloud 桌面端 OAuth 配置，管理多账号/频道配置文件以及按配置文件区分的上传默认值（`ytup defaults`），并在不暴露 `~/.ytup` 凭据的前提下排查身份验证或文件权限问题。

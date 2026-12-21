@@ -1,5 +1,7 @@
 # ytup Prepare
 
+[English](README.md) | 한국어 | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 이 스킬의 용도
 
 대본, 메모 또는 `.srt`/`.vtt` 자막을 바탕으로 `video.json`, `description.md`, 챕터 타임스탬프, 태그, 자막, 다국어 `localizations`를 작성하고, YouTube API 할당량을 전혀 사용하지 않고 로컬에서 `ytup validate`와 `ytup upload --dry-run --no-input --json`이 오류 없이 통과할 때까지 유효성을 검사합니다.

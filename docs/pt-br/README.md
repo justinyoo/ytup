@@ -1,5 +1,7 @@
 # Documentação do ytup
 
+[English](../README.md) | [한국어](../ko-kr/README.md) | [日本語](../ja-jp/README.md) | [简体中文](../zh-cn/README.md) | [Español](../es-es/README.md) | Português (Brasil)
+
 Documentação do `ytup`, organizada pelo framework Diátaxis: comece pela configuração, siga guias orientados a tarefas, consulte regras exatas de comandos e esquemas na referência ou examine a arquitetura e o design de segurança.
 
 ## Primeiros passos

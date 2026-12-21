@@ -1,5 +1,7 @@
 # ytup Setup
 
+[English](README.md) | 한국어 | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 이 스킬의 용도
 
 `~/.ytup`의 자격 증명을 노출하지 않으면서 `ytup` 설치 상태를 확인하거나 설치하고, Google Cloud 데스크톱 OAuth 설정을 안내하며, 다중 계정·채널 프로필과 프로필별 업로드 기본값(`ytup defaults`)을 관리하고, 인증 또는 파일 권한 문제를 해결합니다.

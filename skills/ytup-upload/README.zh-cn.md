@@ -1,5 +1,7 @@
 # ytup Upload
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 技能用途
 
 使用 `ytup upload` 安全地上传、定时发布、续传或重新上传 YouTube 视频。工作流会先核对当前配置文件和频道，展示结构化的 `--dry-run --no-input --json` 执行计划（步骤、OAuth 权限范围、配额、可见性），在获得用户明确批准后才以 `--yes` 执行，并在步骤失败时引导断点续传恢复。

@@ -1,5 +1,7 @@
 # ytup Upload
 
+[English](README.md) | [한국어](README.ko-kr.md) | 日本語 | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## このスキルの用途
 
 `ytup upload` を使って YouTube 動画を安全にアップロード、予約公開、再開、または再スタートします。アクティブプロファイルとチャンネルを確認し、構造化された `--dry-run --no-input --json` 計画 (ステップ、OAuth スコープ、クォータ、公開設定) を提示したうえで、`--yes` 付きで実行する前にユーザーの明示的な承認を求め、ステップ失敗時には再開手順を案内します。

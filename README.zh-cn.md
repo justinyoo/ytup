@@ -1,5 +1,7 @@
 # <img src="assets/icon.svg" alt="" width="32" height="32" align="absmiddle" /> ytup
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 `ytup` 是一个基于 .NET 11 的命令行工具，可直接从终端上传、更新和发布 YouTube 视频，无需在 YouTube Studio 中逐项点击操作。支持三种使用方式：
 
 - **交互模式**：运行 `ytup upload` 或 `ytup update`，按提示输入信息；视频简介会自动在默认编辑器中打开。

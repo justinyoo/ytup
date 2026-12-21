@@ -1,5 +1,7 @@
 # ytup AI 代理技能
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 本目录包含四个专注的代理技能（Agent Skills），引导 AI 编程代理使用 `--no-input`、限定范围的 `--dry-run` 和机器可读的 `--json` 输出完成 `ytup` 工作流，同时严格禁止访问 `~/.ytup` 中的凭据文件。
 
 ## 典型工作流

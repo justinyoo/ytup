@@ -87,6 +87,24 @@ npm --prefix website run verify
 
 `predev` and `prebuild` automatically copy `schemas/ytup.schema.json` and `assets/icon.svg` into `website/public/` and `website/src/assets/`. Keep `typescript` below `7.0.0` in `website/package.json` (also enforced in [`.github/dependabot.yml`](.github/dependabot.yml)) until Astro's language tooling supports TypeScript 7.
 
+## Multilingual documentation and translation sync
+
+`ytup` ships documentation in English (canonical source of truth) plus five localized locales (`es-es`, `ja-jp`, `ko-kr`, `pt-br`, `zh-cn`):
+
+- Root and skill READMEs sit beside their English counterparts (`README.<locale>.md`, `skills/README.<locale>.md`, `skills/<skill>/README.<locale>.md`).
+- Portable documentation lives under `docs/<locale>/` and is served automatically by Starlight alongside `website/src/content/docs/<locale>/index.mdx` and `website/src/data/home/<locale>.js`.
+- Repository-internal localization instructions and per-locale style rubrics live in `.github/skills/localizations/`, and per-file SHA-256 source baselines live in `.github/localization-state/<locale>.json`.
+
+Check translation drift or refresh baselines locally after updating localized files:
+
+```bash
+node --test "tests/localization/*.test.mjs"
+node .github/scripts/check-localization-sync.mjs
+node .github/scripts/check-localization-sync.mjs --strict
+```
+
+When English documentation changes on `main`, `.github/workflows/localization-sync.yml` reports stale files and (when `COPILOT_GITHUB_TOKEN` is configured in the `localization` GitHub Actions environment) opens or updates a rolling sync PR (`chore/sync-localizations`). While a localized page lags behind its English baseline, `ytupDocsLoader.ts` automatically renders a localized outdated-translation banner linking to the English page.
+
 ## Renaming the tool (`AppName`)
 
 The tool's name is defined once, as `AppName` (`ytup`) in [`Directory.Build.props`](Directory.Build.props). It sets the package ID, the command and executable's name, the settings folder `~/.ytup`, the `YTUP_*` environment variables, the schema file name, and the entropy that encrypts tokens. Changing it moves the settings folder and makes existing sign-ins and saved progress unreadable.

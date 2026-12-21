@@ -12,7 +12,7 @@ export const SITE_BASE = '/ytup';
 export const SUPPORTED_SUB_LOCALES = ['es-es', 'ja-jp', 'ko-kr', 'pt-br', 'zh-cn'];
 
 /** @type {ReadonlyArray<'root' | 'es-es' | 'ja-jp' | 'ko-kr' | 'pt-br' | 'zh-cn'>} */
-export const ENABLED_LOCALES = ['root'];
+export const ENABLED_LOCALES = ['root', ...SUPPORTED_SUB_LOCALES];
 
 /**
  * Known locale metadata. Keys match the lowercase hyphenated folder names under `docs/` and

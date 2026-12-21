@@ -1,5 +1,7 @@
 # ytup Upload
 
+[English](README.md) | 한국어 | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 이 스킬의 용도
 
 `ytup upload`를 사용해 YouTube 동영상을 안전하게 업로드, 예약 공개, 재개 또는 재시작합니다. 이 워크플로는 활성 프로필과 채널을 확인하고 구조화된 `--dry-run --no-input --json` 계획(실행 단계, OAuth 권한 범위, 할당량, 공개 상태)을 제시한 뒤, `--yes`로 실행하기 전에 명시적 사용자 승인을 요구하며, 단계 실패 시 재개 복구를 안내합니다.

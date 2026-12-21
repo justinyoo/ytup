@@ -1,5 +1,7 @@
 # Skills de agentes de IA do ytup
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | Português (Brasil)
+
 Este diretório contém quatro Agent Skills focadas que orientam agentes de programação com IA nos fluxos de trabalho do `ytup` usando `--no-input`, `--dry-run` com escopo definido e saída `--json` legível por máquina, mantendo as credenciais em `~/.ytup` estritamente fora de alcance.
 
 ## Fluxo de trabalho típico

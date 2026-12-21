@@ -1,5 +1,7 @@
 # ytup Setup
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | Español | [Português (Brasil)](README.pt-br.md)
+
 ## Para qué sirve esta skill
 
 Detecta o instala `ytup`, te guía paso a paso por la configuración de OAuth de escritorio en Google Cloud, gestiona perfiles para varias cuentas y canales junto con sus valores predeterminados de subida (`ytup defaults`), y resuelve problemas de autenticación o permisos de archivos sin exponer credenciales de `~/.ytup`.

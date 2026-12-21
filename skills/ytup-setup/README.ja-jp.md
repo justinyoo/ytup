@@ -1,5 +1,7 @@
 # ytup Setup
 
+[English](README.md) | [한국어](README.ko-kr.md) | 日本語 | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## このスキルの用途
 
 `ytup` の検出・インストール、Google Cloud デスクトップ OAuth のセットアップ案内、複数アカウント/チャンネルのプロファイルおよびプロファイル別アップロード既定値 (`ytup defaults`) の管理、`~/.ytup` 内の認証情報を露出させない認証・ファイル権限トラブルシューティングを支援します。

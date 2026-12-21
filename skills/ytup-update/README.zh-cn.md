@@ -1,5 +1,7 @@
 # ytup Update
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 技能用途
 
 使用 `ytup update` 编辑已上传 YouTube 视频的元数据、`localizations`（合并或移除）、自定义缩略图、字幕轨道（`captions.insert` / `captions.update`）、播放列表以及可见性或定时发布设置。工作流始终先通过 `--dry-run --no-input --json` 预览变更前后差异与配额估算，获得明确确认后再应用变更。

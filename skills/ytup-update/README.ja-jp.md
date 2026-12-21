@@ -1,5 +1,7 @@
 # ytup Update
 
+[English](README.md) | [한국어](README.ko-kr.md) | 日本語 | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## このスキルの用途
 
 `ytup update` を使って、アップロード済み YouTube 動画のメタデータ、`localizations` (マージまたは削除)、カスタムサムネイル、字幕トラック (`captions.insert` / `captions.update`)、再生リスト、公開設定/予約公開を編集します。適用前に明示的な確認を求めるにあたって、必ず `--dry-run --no-input --json` で変更前後の差分とクォータ見積もりをプレビューします。

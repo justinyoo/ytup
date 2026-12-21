@@ -1,5 +1,7 @@
 # ytup Update
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | Español | [Português (Brasil)](README.pt-br.md)
+
 ## Para qué sirve esta skill
 
 Edita los metadatos, las `localizations` (combinar o eliminar), la miniatura personalizada, las pistas de subtítulos (`captions.insert` / `captions.update`), las listas de reproducción o la visibilidad/programación de un vídeo de YouTube ya subido mediante `ytup update`. El flujo previsualiza siempre el diff antes/después y la estimación de cuota con `--dry-run --no-input --json` antes de solicitar confirmación explícita para aplicar los cambios.

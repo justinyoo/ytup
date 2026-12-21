@@ -1,5 +1,7 @@
 # ytup AI 에이전트 스킬
 
+[English](README.md) | 한국어 | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 이 디렉터리에는 네 개의 전문 에이전트 스킬(Agent Skills)이 들어 있습니다. 각 스킬은 AI 코딩 에이전트가 `~/.ytup`의 자격 증명에는 절대 접근하지 않으면서 `--no-input`, 범위 지정 `--dry-run`, 기계 판독 가능한 `--json` 출력을 사용해 `ytup` 워크플로를 안전하게 실행하도록 안내합니다.
 
 ## 일반적인 워크플로

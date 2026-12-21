@@ -1,5 +1,7 @@
 # ytup Upload
 
+[English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | Português (Brasil)
+
 ## Para que serve esta skill
 
 Envia, agenda, retoma ou reinicia com segurança um vídeo no YouTube usando `ytup upload`. O fluxo verifica o perfil e o canal ativos, apresenta o plano estruturado de `--dry-run --no-input --json` (etapas, escopos OAuth, cota, visibilidade), exige aprovação explícita do usuário antes de executar com `--yes` e orienta a retomada caso alguma etapa falhe.

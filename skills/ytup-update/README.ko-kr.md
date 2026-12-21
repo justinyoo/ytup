@@ -1,5 +1,7 @@
 # ytup Update
 
+[English](README.md) | 한국어 | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## 이 스킬의 용도
 
 `ytup update`를 사용해 이미 업로드된 YouTube 동영상의 메타데이터, `localizations`(병합 또는 제거), 맞춤 썸네일, 자막 트랙(`captions.insert` / `captions.update`), 재생목록, 공개 상태 또는 예약 공개를 수정합니다. 적용 확인을 요청하기 전에 항상 `--dry-run --no-input --json`으로 변경 전후 비교(Diff)와 예상 할당량을 미리 보여 줍니다.
