@@ -29,7 +29,7 @@
 ## 环境要求
 
 - **运行时（二选一）**：
-  - [Node.js 22 LTS](https://nodejs.org/) 或更高版本（用于 npm）：支持 Windows、macOS 以及基于 glibc 的 Linux（如 Debian 或 Ubuntu，`x64`/`arm64`），无需安装 .NET 运行时。
+  - [Node.js 22 LTS](https://nodejs.org/) 或更高版本（用于 npm）：支持 Windows、macOS 以及基于 glibc 的 Linux（如 Debian 或 Ubuntu，`x64`/`arm64`）。
   - [.NET 10 SDK](https://dotnet.microsoft.com/download) 或更高版本（用于 NuGet）：平台专用包（Windows、macOS 和基于 glibc 的 Linux 上的 `x64`/`arm64`）为独立可执行包，无需单独安装 .NET 11 运行时。其他平台（包括 Alpine Linux 的 musl）会回退到依赖框架的包，需要 .NET 11 或更高版本运行时。
 - 从源码构建需要 .NET 11 SDK。
 - 拥有 YouTube 频道的 Google 账号，以及自主管理的 Google Cloud 项目（参见 [Google Cloud 配置](docs/zh-cn/getting-started/google-cloud-setup.md)）。

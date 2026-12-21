@@ -17,7 +17,7 @@ export const homeCopy = {
   primaryCta: '快速开始 →',
   secondaryCta: '命令与选项',
   installNotes: {
-    npm: 'Node.js 22+ · 通过 `@ytup/*` 仅安装匹配当前操作系统和 CPU 的独立原生二进制文件，无需 .NET 运行时。',
+    npm: 'Node.js 22+ · 通过 `@ytup/*` 仅安装匹配当前操作系统和 CPU 的独立原生二进制文件。',
     dotnet:
       '.NET 10 SDK+ · 为 Windows、macOS 和 Linux（`x64`/`arm64`）提供独立 RID 可执行包。',
     npx: '无需全局安装即可按需运行。务必使用带作用域的 `@ytup/cli`（`-y` 用于跳过 npm 的安装确认提示）。',

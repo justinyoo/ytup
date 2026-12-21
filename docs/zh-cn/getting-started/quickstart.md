@@ -4,7 +4,7 @@
 
 ## 1. 安装 `ytup`
 
-选择 npm（Node.js 22+，无需 .NET 运行时）或 .NET 全局工具（.NET 10 SDK+）：
+选择 npm（Node.js 22+）或 .NET 全局工具（.NET 10 SDK+）：
 
 <!-- tabs:install -->
 <!-- tab:npm -->

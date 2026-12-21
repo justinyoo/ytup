@@ -29,7 +29,7 @@
 ## 要件
 
 - **ランタイム (いずれか 1 つ)**:
-  - [Node.js 22 LTS](https://nodejs.org/)以降 (npm 利用時): Windows、macOS、および Debian や Ubuntu などの glibc ベース Linux (`x64`/`arm64`) で動作し、.NET ランタイムは不要です。
+  - [Node.js 22 LTS](https://nodejs.org/)以降 (npm 利用時): Windows、macOS、および Debian や Ubuntu などの glibc ベース Linux (`x64`/`arm64`) で動作します。
   - [.NET 10 SDK](https://dotnet.microsoft.com/download)以降 (NuGet 利用時): プラットフォーム別パッケージ (Windows、macOS、glibc ベース Linux の `x64`/`arm64`) は自己完結型のため、別途 .NET 11 ランタイムをインストールする必要はありません。Alpine Linux (musl) を含むその他のプラットフォームではフレームワーク依存パッケージが使用され、.NET 11 ランタイム以降が必要です。
 - ソースからのビルドには .NET 11 SDK が必要です。
 - YouTube チャンネルを持つ Google アカウントと、管理可能な Google Cloud プロジェクト ([Google Cloud のセットアップ](docs/ja-jp/getting-started/google-cloud-setup.md)を参照)。

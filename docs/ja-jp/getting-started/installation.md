@@ -6,7 +6,7 @@ npm または NuGet から `ytup` をインストールする方法、インス�
 
 いずれか 1 つのランタイムを用意してください。
 
-- **[Node.js 22 LTS](https://nodejs.org/)以降 (npm)**: Windows、macOS、および Debian や Ubuntu などの glibc ベース Linux (`x64` および `arm64`) に対応しています。.NET ランタイムは不要です。
+- **[Node.js 22 LTS](https://nodejs.org/)以降 (npm)**: Windows、macOS、および Debian や Ubuntu などの glibc ベース Linux (`x64` および `arm64`) に対応しています。
 - **[.NET 10 SDK](https://dotnet.microsoft.com/download)以降 (NuGet)**: プラットフォーム別パッケージ (Windows、macOS、glibc ベース Linux の `x64` および `arm64`) は自己完結型のため、別途 .NET 11 ランタイムをインストールする必要はありません。Alpine Linux (musl) を含むその他のプラットフォームではフレームワーク依存パッケージにフォールバックし、.NET 11 ランタイム以降が必要です。
 - **ソースからのビルド**: [.NET 11 SDK](https://dotnet.microsoft.com/download)が必要です。
 
@@ -40,7 +40,7 @@ ytup --help
 
 ### `npx` を使う (Node.js 22 以上)
 
-Windows、macOS、または glibc ベース Linux (`x64`/`arm64`) では、.NET ランタイムなしで npm から直接 `ytup` を実行できます。
+Windows、macOS、または glibc ベース Linux (`x64`/`arm64`) では、npm から直接 `ytup` を実行できます。
 
 ```bash
 npx -y @ytup/cli auth status

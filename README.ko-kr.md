@@ -29,7 +29,7 @@
 ## 요구 사항
 
 - **런타임(하나 선택)**:
-  - [Node.js 22 LTS](https://nodejs.org/) 이상(npm용): Windows, macOS 및 Debian이나 Ubuntu 같은 glibc 기반 Linux(`x64`/`arm64`)에서 동작하며, 별도의 .NET 런타임이 필요하지 않습니다.
+  - [Node.js 22 LTS](https://nodejs.org/) 이상(npm용): Windows, macOS 및 Debian이나 Ubuntu 같은 glibc 기반 Linux(`x64`/`arm64`)에서 동작합니다.
   - [.NET 10 SDK](https://dotnet.microsoft.com/download) 이상(NuGet용): 플랫폼별 패키지(Windows, macOS, glibc 기반 Linux의 `x64`/`arm64`)는 자체 포함(Self-contained) 방식이므로 별도의 .NET 11 런타임이 필요하지 않습니다. Alpine Linux(musl)를 포함한 기타 플랫폼은 프레임워크 종속(Framework-dependent) 폴백을 사용하므로 .NET 11 런타임 이상이 필요합니다.
 - 소스 코드에서 직접 빌드하려면 .NET 11 SDK가 필요합니다.
 - YouTube 채널이 연결된 Google 계정과 직접 제어할 수 있는 Google Cloud 프로젝트가 필요합니다([Google Cloud 설정](docs/ko-kr/getting-started/google-cloud-setup.md) 참고).

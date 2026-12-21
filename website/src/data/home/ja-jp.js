@@ -17,7 +17,7 @@ export const homeCopy = {
   primaryCta: 'はじめに →',
   secondaryCta: 'コマンドとオプション',
   installNotes: {
-    npm: 'Node.js 22 以上 · `@ytup/*` を通じて使用中の OS/CPU 向けの自己完結型ネイティブバイナリのみをインストール。.NET ランタイム不要。',
+    npm: 'Node.js 22 以上 · `@ytup/*` を通じて使用中の OS/CPU 向けの自己完結型ネイティブバイナリのみをインストール。',
     dotnet:
       '.NET 10 SDK 以上 · Windows、macOS、Linux (`x64`/`arm64`) 向けの自己完結型 RID パッケージ。',
     npx: 'グローバルインストール不要でオンデマンド実行。必ずスコープ付きの `@ytup/cli` を指定してください (`-y` で npm のインストール確認を省略)。',

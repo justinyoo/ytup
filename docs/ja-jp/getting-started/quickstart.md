@@ -4,7 +4,7 @@
 
 ## 1. `ytup` をインストールする
 
-npm (Node.js 22 以上、.NET ランタイム不要) または .NET グローバルツール (.NET 10 SDK 以上) のいずれかを選びます。
+npm (Node.js 22 以上) または .NET グローバルツール (.NET 10 SDK 以上) のいずれかを選びます。
 
 <!-- tabs:install -->
 <!-- tab:npm -->

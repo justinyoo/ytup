@@ -17,7 +17,7 @@ export const homeCopy = {
   primaryCta: '시작하기 →',
   secondaryCta: '명령어 및 옵션',
   installNotes: {
-    npm: 'Node.js 22+ · `@ytup/*`를 통해 현재 OS와 CPU에 맞는 자체 포함 네이티브 바이너리만 설치합니다. .NET 런타임이 필요하지 않습니다.',
+    npm: 'Node.js 22+ · `@ytup/*`를 통해 현재 OS와 CPU에 맞는 자체 포함 네이티브 바이너리만 설치합니다.',
     dotnet:
       '.NET 10 SDK+ · Windows, macOS, Linux(`x64`/`arm64`)용 자체 포함 RID 패키지를 제공합니다.',
     npx: '전역 설치 없이 필요할 때 바로 실행합니다. 반드시 범위가 지정된 `@ytup/cli`를 사용하십시오(`-y`는 npm 설치 확인 프롬프트를 건너뜁니다).',

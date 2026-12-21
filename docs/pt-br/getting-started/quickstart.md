@@ -4,7 +4,7 @@ Visualize uma prévia do plano de envio localmente sem fazer login, conecte seu 
 
 ## 1. Instale o `ytup`
 
-Escolha npm (Node.js 22+, sem necessidade do runtime do .NET) ou a ferramenta global do .NET (SDK do .NET 10+):
+Escolha npm (Node.js 22+) ou a ferramenta global do .NET (SDK do .NET 10+):
 
 <!-- tabs:install -->
 <!-- tab:npm -->

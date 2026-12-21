@@ -4,7 +4,7 @@
 
 ## 1. `ytup` 설치
 
-npm(Node.js 22+, .NET 런타임 불필요) 또는 .NET 전역 도구(.NET 10 SDK+) 중 하나를 선택하여 설치합니다.
+npm(Node.js 22+) 또는 .NET 전역 도구(.NET 10 SDK+) 중 하나를 선택하여 설치합니다.
 
 <!-- tabs:install -->
 <!-- tab:npm -->

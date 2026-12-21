@@ -6,7 +6,7 @@ Instala `ytup` mediante npm o NuGet, ejecútalo bajo demanda sin instalarlo o co
 
 Elige un entorno de ejecución (runtime):
 
-- **[Node.js 22 LTS](https://nodejs.org/) o posterior (npm)**: compatible con Windows, macOS y Linux basado en glibc como Debian o Ubuntu (`x64` y `arm64`), sin necesidad de runtime de .NET.
+- **[Node.js 22 LTS](https://nodejs.org/) o posterior (npm)**: compatible con Windows, macOS y Linux basado en glibc como Debian o Ubuntu (`x64` y `arm64`).
 - **[.NET 10 SDK](https://dotnet.microsoft.com/download) o posterior (NuGet)**: los paquetes específicos de plataforma (`x64` y `arm64` en Windows, macOS y Linux basado en glibc) son autocontenidos, por lo que no se necesita un runtime de .NET 11 independiente. Otras plataformas, incluido Alpine Linux (musl), recurren al paquete alternativo dependiente del framework y requieren el runtime de .NET 11 o posterior.
 - **Compilar desde el código fuente**: requiere el [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
@@ -40,7 +40,7 @@ ytup --help
 
 ### Mediante `npx` (Node.js 22+)
 
-Ejecuta `ytup` directamente desde npm en Windows, macOS o Linux basado en glibc (`x64`/`arm64`) sin necesidad del runtime de .NET:
+Ejecuta `ytup` directamente desde npm en Windows, macOS o Linux basado en glibc (`x64`/`arm64`):
 
 ```bash
 npx -y @ytup/cli auth status

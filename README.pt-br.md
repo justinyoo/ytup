@@ -29,7 +29,7 @@ Todo envio é validado primeiro contra os limites do YouTube, enviado como **pri
 ## Requisitos
 
 - **Runtime (escolha um)**:
-  - [Node.js 22 LTS](https://nodejs.org/) ou superior (para npm): funciona no Windows, macOS e Linux baseado em glibc, como Debian ou Ubuntu (`x64`/`arm64`), sem necessidade do runtime do .NET.
+  - [Node.js 22 LTS](https://nodejs.org/) ou superior (para npm): funciona no Windows, macOS e Linux baseado em glibc, como Debian ou Ubuntu (`x64`/`arm64`).
   - [SDK do .NET 10](https://dotnet.microsoft.com/download) ou superior (para NuGet): os pacotes específicos de plataforma (`x64`/`arm64` no Windows, macOS e Linux baseado em glibc) são autocontidos, portanto não exigem o runtime do .NET 11 separado. Outras plataformas, incluindo Alpine Linux (musl), usam o pacote alternativo dependente de framework e exigem o runtime do .NET 11 ou superior.
 - Compilar a partir do código-fonte requer o SDK do .NET 11.
 - Uma conta do Google com um canal no YouTube e um projeto no Google Cloud sob seu controle (consulte [Configuração do Google Cloud](docs/pt-br/getting-started/google-cloud-setup.md)).

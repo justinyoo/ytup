@@ -29,7 +29,7 @@ Cada subida se valida primero frente a los límites de YouTube, se sube como **p
 ## Requisitos
 
 - **Entorno de ejecución (elige uno)**:
-  - [Node.js 22 LTS](https://nodejs.org/) o posterior (para npm): funciona en Windows, macOS y Linux basado en glibc como Debian o Ubuntu (`x64`/`arm64`), sin necesidad de instalar el entorno de ejecución (runtime) de .NET.
+  - [Node.js 22 LTS](https://nodejs.org/) o posterior (para npm): funciona en Windows, macOS y Linux basado en glibc como Debian o Ubuntu (`x64`/`arm64`).
   - [.NET 10 SDK](https://dotnet.microsoft.com/download) o posterior (para NuGet): los paquetes específicos de cada plataforma (`x64`/`arm64` en Windows, macOS y Linux basado en glibc) son autocontenidos, por lo que no se necesita un runtime de .NET 11 independiente. Otras plataformas, incluido Alpine Linux (musl), utilizan el paquete alternativo dependiente del framework y requieren el runtime de .NET 11 o posterior.
 - Compilar desde el código fuente requiere el .NET 11 SDK.
 - Una cuenta de Google con un canal de YouTube y un proyecto de Google Cloud bajo tu control (consulta [Configuración de Google Cloud](docs/es-es/getting-started/google-cloud-setup.md)).

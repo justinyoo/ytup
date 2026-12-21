@@ -6,7 +6,7 @@ npm이나 NuGet으로 `ytup`을 설치하거나, 설치 없이 필요할 때 바
 
 런타임 하나를 선택합니다.
 
-- [**Node.js 22 LTS**](https://nodejs.org/) 이상(npm): Windows, macOS 및 Debian이나 Ubuntu 같은 glibc 기반 Linux(`x64` 및 `arm64`)에서 지원되며 별도의 .NET 런타임이 필요하지 않습니다.
+- [**Node.js 22 LTS**](https://nodejs.org/) 이상(npm): Windows, macOS 및 Debian이나 Ubuntu 같은 glibc 기반 Linux(`x64` 및 `arm64`)에서 지원됩니다.
 - [**.NET 10 SDK**](https://dotnet.microsoft.com/download) 이상(NuGet): 플랫폼별 패키지(Windows, macOS, glibc 기반 Linux의 `x64` 및 `arm64`)는 자체 포함(Self-contained) 방식이므로 별도의 .NET 11 런타임이 필요하지 않습니다. Alpine Linux(musl)를 포함한 기타 플랫폼은 프레임워크 종속(Framework-dependent) 패키지로 폴백하므로 .NET 11 런타임 이상이 필요합니다.
 - **소스 코드에서 빌드**: [.NET 11 SDK](https://dotnet.microsoft.com/download)가 필요합니다.
 
@@ -40,7 +40,7 @@ ytup --help
 
 ### `npx`로 실행(Node.js 22+)
 
-Windows, macOS 또는 glibc 기반 Linux(`x64`/`arm64`)에서 .NET 런타임 없이 npm을 통해 `ytup`을 바로 실행할 수 있습니다.
+Windows, macOS 또는 glibc 기반 Linux(`x64`/`arm64`)에서 npm을 통해 `ytup`을 바로 실행할 수 있습니다.
 
 ```bash
 npx -y @ytup/cli auth status

@@ -6,7 +6,7 @@
 
 任选以下一种运行时：
 
-- **[Node.js 22 LTS](https://nodejs.org/) 或更高版本（npm）**：支持 Windows、macOS 和基于 glibc 的 Linux（如 Debian 或 Ubuntu，`x64` 与 `arm64`），无需 .NET 运行时。
+- **[Node.js 22 LTS](https://nodejs.org/) 或更高版本（npm）**：支持 Windows、macOS 和基于 glibc 的 Linux（如 Debian 或 Ubuntu，`x64` 与 `arm64`）。
 - **[.NET 10 SDK](https://dotnet.microsoft.com/download) 或更高版本（NuGet）**：平台专用包（Windows、macOS 和基于 glibc 的 Linux 上的 `x64` 与 `arm64`）均为独立包，无需单独安装 .NET 11 运行时。其他平台（包括 Alpine Linux 的 musl）会回退到依赖框架的包，需要 .NET 11 或更高版本运行时。
 - **从源码构建**：需要 [.NET 11 SDK](https://dotnet.microsoft.com/download)。
 
@@ -40,7 +40,7 @@ ytup --help
 
 ### 使用 `npx`（Node.js 22+）
 
-在 Windows、macOS 或基于 glibc 的 Linux（`x64`/`arm64`）上直接从 npm 运行 `ytup`，无需 .NET 运行时：
+在 Windows、macOS 或基于 glibc 的 Linux（`x64`/`arm64`）上直接从 npm 运行 `ytup`：
 
 ```bash
 npx -y @ytup/cli auth status

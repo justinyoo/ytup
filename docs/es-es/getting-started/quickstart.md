@@ -4,7 +4,7 @@ Previsualiza un plan de subida en local sin iniciar sesión, conecta tu propio c
 
 ## 1. Instala `ytup`
 
-Elige npm (Node.js 22+, sin necesidad del entorno de ejecución de .NET) o la herramienta global de .NET (.NET 10 SDK+):
+Elige npm (Node.js 22+) o la herramienta global de .NET (.NET 10 SDK+):
 
 <!-- tabs:install -->
 <!-- tab:npm -->
