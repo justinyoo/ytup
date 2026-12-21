@@ -6,7 +6,7 @@ Include `$schema` at the top of every `video.json` so editors provide completion
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json"
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup.schema.json"
 }
 ```
 
@@ -43,7 +43,7 @@ Values merge field by field in this exact order:
 | `language` | BCP-47 code (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`, such as `en`, `ko`, `en-US`). Sets both `defaultLanguage` and `defaultAudioLanguage`. | Required when `localizations` is non-empty (warning in `validate`, error in `upload` unless set by `--language` or `ytup defaults`). |
 | `localizations` | Unique BCP-47 keys (case-insensitive), each different from `language`; every entry requires `title` (1 to 100 characters, no `<>`) and `description` or `descriptionFile` (1 to 5,000 characters, non-empty, no `<>`). | Each localized description also warns over 5,000 UTF-8 bytes. Sent in the same `videos.insert` call (0 extra quota). |
 | `thumbnail` | `.jpg`, `.jpeg`, or `.png` with valid JPEG/PNG signature; max 50 MB (or **2 MB** when category is Movies / `30`). | Requires a verified YouTube channel (`https://www.youtube.com/verify`). |
-| `captions` | Valid BCP-47 `lang`, allowed extension (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), max 100 MB, unique `(lang, name)` pair; optional `name` max 150 characters. | Each caption track adds 400 quota units and requires `youtube.force-ssl`. |
+| `captions` | Valid BCP-47 `lang`, allowed extension (`.srt`, `.vtt`, `.sbv`, `.sub`, `.ttml`, `.dfxp`, `.scc`, `.smi`, `.sami`, `.stl`, `.cap`), max 100 MiB, unique `(lang, name)` pair; optional `name` max 150 characters. | Each caption track adds 400 quota units and requires `youtube.force-ssl`. |
 | `playlist` | Valid playlist ID or URL with `list=` parameter. | Adds 50 quota units and requires `youtube.force-ssl`. |
 | `publish` | `privacy`: `private` (default), `unlisted`, or `public`. `at`: future ISO 8601 timestamp (local timezone if offset omitted). | YouTube only schedules **public** releases: when `publish.at` is set, `publish.privacy` must be `public` or omitted. |
 | Status flags | `selfDeclaredMadeForKids`, `containsSyntheticMedia`, `embeddable`, `publicStatsViewable` (`bool`); `license` (`youtube` or `creativeCommon`). | Omitted unless explicitly set. |

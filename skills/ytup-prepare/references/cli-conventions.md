@@ -37,7 +37,7 @@ All installation methods share the same `~/.ytup` (`%USERPROFILE%/.ytup` on Wind
 | `1` | Upload, update, or API failure, or declined confirmation | Inspect `error`, `hint`, `step`, and `videoId` in JSON output. |
 | `2` | Invalid metadata or options, missing required value, or missing `--yes`/`--force` | Fix `issues[]` and re-validate. |
 | `3` | Authentication required or failed | Hand off `ytup auth login` to the user. |
-| `130` | Cancelled with Ctrl+C | Report cancellation. |
+| `130` | Canceled with Ctrl+C | Report cancellation. |
 
 ## Security invariants
 

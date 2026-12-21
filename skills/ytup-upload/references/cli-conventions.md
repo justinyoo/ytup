@@ -34,7 +34,7 @@ Detect and reuse the first available command in this exact order:
 | `1` | Upload or API step failed | Progress is saved; video remains private unless publish ran. Report `step`, `videoId`, `error`, and `hint`, then offer to resume. |
 | `2` | Invalid input, missing required field, or missing `--yes` | Fix `issues[]` or obtain user confirmation before running with `--yes`. |
 | `3` | Sign-in required, expired (7-day Testing token), or missing scope | Hand off `ytup auth login` to the user. |
-| `130` | Cancelled with Ctrl+C | Progress is saved; re-running the same command resumes. |
+| `130` | Canceled with Ctrl+C | Progress is saved; re-running the same command resumes. |
 
 ## Security invariants
 

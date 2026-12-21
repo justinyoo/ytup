@@ -38,7 +38,7 @@ All installation methods share the same `~/.ytup` (`%USERPROFILE%/.ytup` on Wind
 | `1` | Upload, update, or API failure, or declined confirmation | Inspect `error`, `hint`, `step`, and `videoId` in JSON output; guide recovery or resume. |
 | `2` | Invalid input, validation error, missing required option, or missing `--yes`/`--force` | Fix `issues[]` or obtain user confirmation before passing `--yes`/`--force`. |
 | `3` | Authentication required or failed (including 7-day Testing refresh token expiry) | Hand off `ytup auth login` to the user in their browser. |
-| `130` | Cancelled with Ctrl+C | Report cancellation; saved upload progress can be resumed. |
+| `130` | Canceled with Ctrl+C | Report cancellation; saved upload progress can be resumed. |
 
 ## Security invariants
 
