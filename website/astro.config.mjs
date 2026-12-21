@@ -9,6 +9,7 @@ import {
   buildStarlightLocales,
 } from './src/config/locales.js';
 import { sidebar } from './src/config/sidebar.js';
+import { powershellCliGrammar } from './src/config/powershellCliGrammar.js';
 
 const locales = buildStarlightLocales();
 
@@ -66,6 +67,9 @@ export default defineConfig({
       },
       expressiveCode: {
         themes: ['github-dark-default'],
+        shiki: {
+          langs: [powershellCliGrammar],
+        },
         styleOverrides: {
           borderRadius: '0px',
           borderColor: '#0A0A0A',
