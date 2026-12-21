@@ -1,0 +1,48 @@
+name: Feature Request
+description: Suggest a new feature, CLI option, or enhancement for ytup.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! Before submitting, please check
+        [Unsupported by the public YouTube Data API v3](https://github.com/justinyoo/ytup/blob/main/docs/reference/limits-and-quota.md#unsupported-by-the-public-youtube-data-api-v3)
+        to verify whether the YouTube Data API v3 supports the capability.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the workflow gap or frustration this feature would solve.
+      placeholder: When uploading/updating videos, I want to...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the CLI flags, JSON metadata fields, or behavior you envision.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative designs you considered.
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Links to YouTube Data API v3 documentation, examples, or screenshots.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct
+          required: true

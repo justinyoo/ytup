@@ -273,3 +273,49 @@ jobs:
           git add plugin.json marketplace.json .claude-plugin .codex-plugin gemini-extension.json skills
           git commit -m "chore: sync skill and plugin versions to $TOOL_VERSION"
           git push origin HEAD:main
+
+  update-changelog:
+    name: Update CHANGELOG.md on main
+    needs: [verify, github-release, sync-skill-versions]
+    # Runs sequentially after sync-skill-versions on stable tags only to avoid concurrent pushes to main.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Update CHANGELOG.md for release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/update-changelog.mjs --repo "$GITHUB_REPOSITORY" --tag "$TAG"
+
+      - name: Commit and push updated CHANGELOG.md to main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "CHANGELOG.md is already up to date for $TAG."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "docs: update CHANGELOG.md for $TAG"
+          git push origin HEAD:main
+

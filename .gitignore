@@ -448,3 +448,12 @@ website/public/schemas/
 website/public/favicon.svg
 website/src/assets/icon.svg
 
+# OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
