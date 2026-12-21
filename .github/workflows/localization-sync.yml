@@ -104,45 +104,24 @@ jobs:
         || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
       && needs.check.outputs.has_drift == 'true'
     runs-on: ubuntu-latest
-    environment: localization
     timeout-minutes: 45
     permissions:
       contents: write
       pull-requests: write
+      copilot-requests: write
     steps:
-      - name: Verify COPILOT_GITHUB_TOKEN configuration
-        id: token_check
-        env:
-          HAS_COPILOT_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
-        run: |
-          set -euo pipefail
-          if [ "${HAS_COPILOT_TOKEN}" != "true" ]; then
-            {
-              echo "### Automatic localization PR skipped"
-              echo ""
-              echo "Localization drift was detected, but \`COPILOT_GITHUB_TOKEN\` is not configured."
-              echo "Add a fine-grained PAT with **Copilot Requests (read-only)** permission to the \`localization\` GitHub Actions environment (recommended, restricted to \`main\`) or repository secrets, or run \`/localizations\` locally."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Check out full history
-        if: steps.token_check.outputs.configured == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up .NET
-        if: steps.token_check.outputs.configured == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
       - name: Set up Node.js
-        if: steps.token_check.outputs.configured == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -150,13 +129,11 @@ jobs:
           cache-dependency-path: website/package-lock.json
 
       - name: Install GitHub Copilot CLI
-        if: steps.token_check.outputs.configured == 'true'
         run: npm install --global @github/copilot
 
       - name: Run incremental localization with Copilot CLI
-        if: steps.token_check.outputs.configured == 'true'
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           INPUT_LOCALES: ${{ inputs.locales }}
         run: |
           set -euo pipefail
@@ -197,7 +174,6 @@ jobs:
             -p "$prompt"
 
       - name: Enforce localized-only change boundary
-        if: steps.token_check.outputs.configured == 'true'
         run: |
           set -euo pipefail
           node --input-type=module -e '
@@ -230,7 +206,6 @@ jobs:
           '
 
       - name: Validate localized links, skills, sync state, and website build
-        if: steps.token_check.outputs.configured == 'true'
         env:
           INPUT_LOCALES: ${{ inputs.locales }}
         run: |
@@ -252,9 +227,8 @@ jobs:
           npm --prefix website run verify
 
       - name: Push rolling branch and open or update PR
-        if: steps.token_check.outputs.configured == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           BRANCH_NAME: chore/sync-localizations
         run: |
           set -euo pipefail

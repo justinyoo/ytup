@@ -151,8 +151,10 @@ test("localization-sync workflow enforces repository security baseline", async (
     "utf8",
   );
   assert.doesNotMatch(source, /pull_request_target\s*:/);
-  assert.match(source, /^permissions:\s*$/m);
-  assert.match(source, /environment:\s*localization/);
+  assert.match(source, /^permissions:\r?\n  contents: read\s*$/m);
+  assert.match(source, /^      copilot-requests: write\s*$/m);
+  assert.match(source, /GITHUB_TOKEN:\s*\$\{\{\s*github\.token\s*\}\}/);
+  assert.doesNotMatch(source, /COPILOT_GITHUB_TOKEN/);
   assert.match(source, /persist-credentials:\s*false/);
   for (const match of source.matchAll(/uses:\s*[^@\s]+@([^\s#]+)/g)) {
     assert.match(match[1], /^[a-f0-9]{40}$/, `Action must be pinned to 40-char SHA: ${match[0]}`);

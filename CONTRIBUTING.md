@@ -103,7 +103,7 @@ node .github/scripts/check-localization-sync.mjs
 node .github/scripts/check-localization-sync.mjs --strict
 ```
 
-When English documentation changes on `main`, `.github/workflows/localization-sync.yml` reports stale files and (when `COPILOT_GITHUB_TOKEN` is configured in the `localization` GitHub Actions environment) opens or updates a rolling sync PR (`chore/sync-localizations`). While a localized page lags behind its English baseline, `ytupDocsLoader.ts` automatically renders a localized outdated-translation banner linking to the English page.
+When English documentation changes on `main`, `.github/workflows/localization-sync.yml` reports stale files and uses GitHub Actions' built-in `GITHUB_TOKEN` (with `copilot-requests: write`, requiring no PAT secret) to open or update a rolling sync PR (`chore/sync-localizations`). While a localized page lags behind its English baseline, `ytupDocsLoader.ts` automatically renders a localized outdated-translation banner linking to the English page.
 
 ## Renaming the tool (`AppName`)
 
