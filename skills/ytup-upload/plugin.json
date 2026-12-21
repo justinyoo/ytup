@@ -1,6 +1,6 @@
 {
   "name": "ytup-upload",
-  "version": "1.0.0",
+  "version": "0.6.0",
   "description": "Verify target profile/channel, preview upload --dry-run --json, obtain approval, and upload, schedule, or resume videos with ytup.",
   "license": "MIT",
   "skills": "./"

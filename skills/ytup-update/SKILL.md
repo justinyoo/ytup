@@ -9,7 +9,7 @@ description: >-
   cancelling a schedule. DO NOT USE FOR: OAuth/profile setup (use ytup-setup), drafting a new
   upload video.json locally (use ytup-prepare), uploading a new video file (use ytup-upload).
 metadata:
-  version: "1.0.0"
+  version: "0.6.0"
 ---
 
 > [!CAUTION]
