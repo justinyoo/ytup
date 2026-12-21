@@ -1,6 +1,6 @@
 # Contributing to ytup
 
-See [docs/design.md](docs/design.md) for the architecture, design decisions, and test suite overview.
+See [Architecture overview](docs/architecture/overview.md), [Security design](docs/architecture/security.md), and [Distribution and release](docs/architecture/distribution-and-release.md) for the design decisions, release pipeline, and test suite overview.
 
 ## Requirements
 

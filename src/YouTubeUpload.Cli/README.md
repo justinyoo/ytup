@@ -11,7 +11,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 ## Requirements
 
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download) or later on Windows, macOS, and Linux (`x64`/`arm64`)—the platform-specific packages are self-contained, so no separate .NET 11 runtime is required. Other platforms fall back to the framework-dependent package (requires the .NET 11 runtime or later).
-- A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md)).
+- A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md)).
 
 ## Install
 
@@ -68,19 +68,22 @@ copilot plugin marketplace add justinyoo/ytup
 copilot plugin install ytup@ytup
 ```
 
-See the [Skills installation guide](https://github.com/justinyoo/ytup/blob/main/docs/skills-installation-guide.md) for individual skill installation, `npx skills`, Claude Code, Codex, Cursor, and Gemini CLI.
+See [Using with AI agents](https://github.com/justinyoo/ytup/blob/main/docs/guides/ai-agent-skills.md) for workflow details, individual skill installation, `npx skills`, Claude Code, Codex, Cursor, and Gemini CLI.
 
 ## Security
 
 - **OAuth & least privilege**: Uses a Desktop app client with PKCE (S256), a `127.0.0.1` loopback redirect with checked `state`, and a 5-minute timeout. By default, `auth login` requests `youtube.force-ssl`, `openid`, and `email` so uploads, channel display, captions, playlists, and publishing work in one sign-in. Pass `--upload-only` to request only `youtube.upload`, `youtube.readonly`, `openid`, and `email` for private uploads and thumbnails. `ytup` never requests `youtube` or `youtubepartner`.
 - **Token & file protection**: Tokens, upload progress, profile configuration, and `client_secret.json` live in `~/.ytup` (DPAPI on Windows; `0600` in a `0700` folder elsewhere). Secrets are never printed, even with `--verbose`, and input files are checked against per-type allowlists and the settings folder.
-- See [Security design](https://github.com/justinyoo/ytup/blob/main/docs/design.md#security-design) for details, and [Revoking access](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md#revoking-access) to sign out or remove the app.
+- See [Security design](https://github.com/justinyoo/ytup/blob/main/docs/architecture/security.md) for details, and [Revoking access](https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md#revoking-access) to sign out or remove the app.
 
 ## Documentation and feedback
 
-- [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
-- [Usage guide](https://github.com/justinyoo/ytup/blob/main/docs/usage.md) — commands, options, JSON metadata, scripts, exit codes, resuming, and limits
-- [Design](https://github.com/justinyoo/ytup/blob/main/docs/design.md) — architecture, upload flow, and security design
+- [Documentation hub](https://github.com/justinyoo/ytup/blob/main/docs/README.md) — Getting started, Guides, Reference, and Architecture index
+- [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md) — create and install your OAuth client, troubleshoot sign-in, or revoke access
+- [Commands and options](https://github.com/justinyoo/ytup/blob/main/docs/reference/commands.md) — commands, `upload`/`update` options, environment variables, and exit codes
+- [Scripts and automation](https://github.com/justinyoo/ytup/blob/main/docs/guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, and machine-readable `--json` automation
+- [Using with AI agents](https://github.com/justinyoo/ytup/blob/main/docs/guides/ai-agent-skills.md) — install and use `ytup` AI agent skills across Copilot CLI, Claude Code, Codex, Cursor, and Gemini CLI
+- [Architecture and security](https://github.com/justinyoo/ytup/blob/main/docs/architecture/overview.md) — architecture, upload/update flows, and security design
 - [Source code and issues](https://github.com/justinyoo/ytup) — report bugs, request features, or browse sample files
-- [Contributing](https://github.com/justinyoo/ytup/blob/main/CONTRIBUTING.md) — build, test, pack, lock files, and schema regeneration
+- [Contributing](https://github.com/justinyoo/ytup/blob/main/CONTRIBUTING.md) — build, test, pack, lock files, skill linting, and schema regeneration
 - [License (MIT)](https://github.com/justinyoo/ytup/blob/main/LICENSE)
