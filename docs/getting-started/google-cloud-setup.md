@@ -4,7 +4,7 @@
 
 *Google Cloud console steps last checked: December 14, 2026.*
 
-## 1. Create an OAuth client
+## Create an OAuth client
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project or pick one. You don't need billing.
 2. Open the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) page, check that your project is selected at the top, and select **Enable**.
@@ -22,7 +22,7 @@
 
 > **Note:** Staying in **Testing** restricts sign-in to listed test users and avoids Google's OAuth verification for sensitive YouTube scopes (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`). The trade-off for an External app in Testing is that Google expires refresh tokens after **7 days** (run `ytup auth login` again when prompted). To avoid 7-day expiry, use an **Internal** audience (Google Workspace accounts only), or select **Publish app** without verification (under 100 users)—refresh tokens stop expiring every 7 days, though any Google account with your client file can attempt sign-in and the unverified-app warning remains.
 
-## 2. Install the client secret
+## Install the client secret
 
 Install the downloaded JSON file with `ytup auth init`:
 
@@ -37,7 +37,7 @@ ytup auth init
 - **Custom paths**: pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET` to keep the client file elsewhere, or set `YTUP_HOME` to an absolute path to move the entire settings folder.
 - **Replacing an existing client**: installing a different client ID asks for confirmation (or pass `--force`) and deletes affected local sign-ins, which the new client can't refresh. Rotating the secret for the same client ID keeps existing sign-ins.
 
-## 3. Sign in
+## Sign in
 
 Sign in and verify the connected Google account and YouTube channel:
 
