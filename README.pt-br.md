@@ -36,7 +36,7 @@ Todo envio é validado primeiro contra os limites do YouTube, enviado como **pri
 
 ## Instalação
 
-### Usando npm (Node.js 22+, sem necessidade do .NET)
+### Usando npm (Node.js 22+)
 
 Instale `@ytup/cli` globalmente a partir do [npmjs.com](https://www.npmjs.com/package/@ytup/cli) para disponibilizar o comando `ytup`:
 

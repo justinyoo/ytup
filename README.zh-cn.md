@@ -36,7 +36,7 @@
 
 ## 安装
 
-### 使用 npm（Node.js 22+，无需 .NET）
+### 使用 npm（Node.js 22+）
 
 从 [npmjs.com](https://www.npmjs.com/package/@ytup/cli) 全局安装 `@ytup/cli`，即可使用 `ytup` 命令：
 

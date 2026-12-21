@@ -2,127 +2,127 @@
   "version": 1,
   "files": {
     "README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
-      "source_sha256": "c53ef8c96c23168b30bc279533a5c1fe8764a352b8ca1ecc71a3b932d89b4306",
-      "localized_sha256": "ab30cf5e343d268b054804dd00f1285864fcc92f59f06bbb699ccebb5811d0ea"
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
+      "source_sha256": "eae99cf1f6192e312686f97951061902e1cb829c9acad0db33286d0ca0a3e7e7",
+      "localized_sha256": "fab72f6ee217c01138366cc00b3fac289ca300a8816205c663b8650909d766d3"
     },
     "docs/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "b88f6fd0dc442ab1504f4e44c209a2ac75b5d25d8680cf2fa7fe2342d2723ea8",
       "localized_sha256": "bbeb520d1bb7f0383d4f406482148bfe1c159b738c8c92434d33fd1e6e9258c6"
     },
     "docs/architecture/distribution-and-release.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "e8b06b5c68600f5847404b946d603a94a48bf0c402d7b66ba6de3eff152a9e18",
       "localized_sha256": "8083358de2de93e0c75dcad7bf1ae926a8c747e3cd1440427d9f1166a179812a"
     },
     "docs/architecture/overview.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "01ca5900182cbffe02c2f7d17d79af97ae38df6cc9c140860effba7f19dbaa0f",
       "localized_sha256": "6d61cb8f7ad7186d0dee0581e09e6b0cd63060344e4c3a10c92b19a7c4f9c955"
     },
     "docs/architecture/security.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "9b163caa532f28ceef2d377abf908548abc7acb1684ac3e3d884f5963cbf4d37",
       "localized_sha256": "ffb7c858092615852d820d09651645eae893a92c36f8a102fd5a274d009dda29"
     },
     "docs/getting-started/google-cloud-setup.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "1689af1c9c140d2e060ce70f6b19b2a3268c26e42cb7d6074b394d4bfa6c6a2f",
       "localized_sha256": "64a5ced05533e29fee0c616e6a0a80f8b297210a7a473478b7cb32c8a7453f35"
     },
     "docs/getting-started/installation.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "294829d3ec659bd5bb8e1ce82b00eba0b70d99d1af68967131a41a47f1aa5089",
       "localized_sha256": "e9cfe57c748aa5ee94575243646e5059e9912a3d81886c6b232b347d4ca05219"
     },
     "docs/getting-started/quickstart.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "30d8567df5324b5dce9c1cb38e8c23dcce196287a4e35497e1a81fa956303c44",
       "localized_sha256": "f8a140f715c9b46be194f848d535977788a8578fa2ec083ffd16eada9cf893ce"
     },
     "docs/guides/ai-agent-skills.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "dcd0d568001246ab9050318be52554ce37aba1e1d4030a96a2147191d3a89294",
       "localized_sha256": "68ac0672ea30278abf1ca248f67e854ade4efea5e44652d9459370a7fec53c7b"
     },
     "docs/guides/automation.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "11aa43a11e0282e626cfbeac6b82a133068c294d587ee7b7862cddfcbe7cd814",
       "localized_sha256": "bd98ed7e8a7778bf0bb37bdee9ff90588a2bfd3244e81d048793539385b141dc"
     },
     "docs/guides/localizations.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "a35457a9e15f02360b5383ffd84f4618e6f704f33061703d1aacc71416a2a387",
       "localized_sha256": "8fa45346f2ff3c18f584e3f887115cc6c2ae2394fc8c212ac6c7efc646867677"
     },
     "docs/guides/profiles-and-defaults.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "0fbe7aa622eccff38fdd1d39ae652865206d6501c75eb6e568bda24042992c2d",
       "localized_sha256": "3586af8bc322fe5c6157baba829f7577308286d491d03b1192cd41ed366a623a"
     },
     "docs/guides/updating.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "62ca7e952b27f3eb70229cca37fd2f0d7e0192654b6b5d3a16e747a3572fc304",
       "localized_sha256": "2d933a9d12e68983c226e0112b0af4ddccc611d36bafbaf5ca6f00a7d342d8b2"
     },
     "docs/guides/uploading.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "d28440180a5af0bb97de04a242533271519fa786e6a5488e9766441057414c52",
       "localized_sha256": "2c572d78985449d92a431b9b1195a463330c046d3d96086105bd8d3eaa3f0fdc"
     },
     "docs/reference/commands.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "cf82770ca44fbdc7fbba94360fd0973efc8dfb08953eb9d81776746d6c54822b",
       "localized_sha256": "63d6cbb57320a7928de5b5fa7099631caab2af2a5b2c29b20e7997b5cf67790f"
     },
     "docs/reference/limits-and-quota.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "116c48b11a5eed63ef2c53ff4e538c801bf8189cca9a036bb86a880f71485211",
       "localized_sha256": "ac133346c57770c2fedb92913e9d2e01f544f0ab296b600d4ff0c7769fb4cc13"
     },
     "docs/reference/metadata-schema.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "a66364056a29fcb3aafef2cd32b3fdf8957aeeb9842bca1911cffc17dee75a8f",
       "localized_sha256": "2be5e34e96c8e279d14f60d446cad48c0292a25a887116725d5d10bb18efba33"
     },
     "skills/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "1d95b6e0b532b25fb0ffbe154392d86272d117f60fbfb5957205b14b9c2fb6dc",
       "localized_sha256": "553865e8692f1cc220af3e695ad593b26545a83be0c4249392a7355061fbed58"
     },
     "skills/ytup-prepare/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "645ba22e27f88aaea62ff6ae070016bae8ac2237a11ace947b9f20521b1f3e6f",
       "localized_sha256": "e90b66fb0426bd7e2ca1f63c500faf97996a3573500173c61920233606612243"
     },
     "skills/ytup-setup/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "b667398ed7bae6d4c59a6072eef2e7d7cfad383347f5361879c9a31a14cf19ab",
       "localized_sha256": "b4aec12c62a5d87d510166cb74593a074a222fed421ac9434b836f1145a55b68"
     },
     "skills/ytup-update/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "b45ea4d92fdb5136553c7c8a9f9e43e762731a49084f6061bfab619b564325e1",
       "localized_sha256": "00a5c2541451bfdce53c2e36678690f199eec6528d54eb77d1b851f075e3fc46"
     },
     "skills/ytup-upload/README.md": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "b637c0990792309b82e72421c9670c9c01e916f58f3325e0bfb03d451d369fdb",
       "localized_sha256": "da16a4794f3cd987dfa0b1fba9c19d41d74b46ffc2d6e4304b1a8697c27437f5"
     },
     "website/src/content/docs/index.mdx": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "710c575b23bf2f42371f72bff03636783d3b07ebc4019ae11f993988950d306d",
       "localized_sha256": "082925fb304947fc0397c5205cda783d5d6d7dc4169224e1b91f71ed19374d24"
     },
     "website/src/content/docs/privacy.mdx": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "d1b8faeca7cb0e73006cc31dbdfb2169e7055f544312b3dd9c0c5e3ebe8cfbf2",
       "localized_sha256": "d9a54d6fd7932cd1de38dee88e103aab09a94c837261f78fb556af99639c7fae"
     },
     "website/src/data/home/root.js": {
-      "source_commit": "01ebeeee8d694a096a23d737e7ba1323040d7605",
+      "source_commit": "0868e6b8c09668f192d849cc9dc47c22f398c67d",
       "source_sha256": "2c748bc37b9ffb228ddb05f9998cc3f1dbe33f341392780b54f79405eb46805d",
       "localized_sha256": "c6ad2ac9932f061956c6e07bdf8dcbb8f4d5c45d58e6741a2655ed90ec207439"
     }

@@ -36,7 +36,7 @@
 
 ## インストール
 
-### npm を使う (Node.js 22 以上、.NET 不要)
+### npm を使う (Node.js 22 以上)
 
 [npmjs.com](https://www.npmjs.com/package/@ytup/cli)から `@ytup/cli` をグローバルインストールすると、`ytup` コマンドを使えるようになります。
 

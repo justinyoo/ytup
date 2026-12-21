@@ -36,7 +36,7 @@
 
 ## 설치
 
-### npm으로 설치(Node.js 22+, .NET 불필요)
+### npm으로 설치(Node.js 22+)
 
 [npmjs.com](https://www.npmjs.com/package/@ytup/cli)에서 `@ytup/cli`를 전역으로 설치하면 `ytup` 명령어를 바로 사용할 수 있습니다.
 
