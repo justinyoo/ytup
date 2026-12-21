@@ -230,10 +230,14 @@ starlight-toc a[aria-current='true'] {
   border-bottom: 1px solid var(--ytup-hairline);
 }
 
-/* Keep identifier/type code tokens intact inside tables so Field/Type columns never split mid-word */
+/* Keep identifier/type code tokens intact inside tables so Field/Type/Option columns never split mid-word */
 .sl-markdown-content table code:not(pre code) {
   overflow-wrap: normal;
   word-break: normal;
+}
+
+.sl-markdown-content table td:first-child code:not(pre code) {
+  white-space: nowrap;
 }
 
 /* ==================== ACCORDION (<details> / <summary>) ==================== */
