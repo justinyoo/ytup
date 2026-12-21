@@ -7,6 +7,7 @@ on:
     paths:
       - "skills/**"
       - "tests/skills/**"
+      - "docs/guides/ai-agent-skills.md"
       - ".github/tools/vally/**"
       - ".github/scripts/lint-skills.mjs"
       - ".github/scripts/sync-skill-versions.mjs"
@@ -24,6 +25,7 @@ on:
     paths:
       - "skills/**"
       - "tests/skills/**"
+      - "docs/guides/ai-agent-skills.md"
       - ".github/tools/vally/**"
       - ".github/scripts/lint-skills.mjs"
       - ".github/scripts/sync-skill-versions.mjs"

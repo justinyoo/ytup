@@ -62,7 +62,7 @@ test("each ytup skill has valid portable frontmatter, trigger boundaries, and si
 test("skills and references enforce the scoped @ytup/cli runner and never suggest unscoped npx ytup", async () => {
   const files = [
     ...(await markdownFilesUnder("skills")),
-    path.join(root, "docs", "skills-installation-guide.md"),
+    path.join(root, "docs", "guides", "ai-agent-skills.md"),
   ];
   for (const file of files) {
     const text = await readFile(file, "utf8");
@@ -129,14 +129,14 @@ test("each skill README documents GitHub Copilot CLI marketplace install and cop
     assert.match(readme, new RegExp(`copilot plugin install ${name}@ytup`));
     assert.match(readme, new RegExp(`^/${name} `, "m"));
     assert.match(readme, /\]\(SKILL\.md\)/);
-    assert.match(readme, /\]\(\.\.\/\.\.\/docs\/skills-installation-guide\.md\)/);
+    assert.match(readme, /\]\(\.\.\/\.\.\/docs\/guides\/ai-agent-skills\.md\)/);
   }
 });
 
-test("all relative Markdown links in skills/ and docs/skills-installation-guide.md resolve", async () => {
+test("all relative Markdown links in skills/ and docs/guides/ai-agent-skills.md resolve", async () => {
   const files = [
     ...(await markdownFilesUnder("skills")),
-    path.join(root, "docs", "skills-installation-guide.md"),
+    path.join(root, "docs", "guides", "ai-agent-skills.md"),
   ];
   for (const file of files) {
     const content = stripCodeBlocks(await readFile(file, "utf8"));
