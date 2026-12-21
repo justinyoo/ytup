@@ -108,8 +108,9 @@ Whenever you add or modify a YouTube limit or metadata field, update all coupled
 
 ## 7. Git, Commits, Pull Request Labeling, & Release Conventions
 
-### Atomic Commits
+### Atomic Commits & Pushing
 
+- **Always commit and push**: Unless the user explicitly requests otherwise, always commit and push your changes to the current branch after verifying them.
 - Follow **atomic commit conventions**: one cohesive, self-contained logical change per commit.
 - Use clear [Conventional Commits](https://www.conventionalcommits.org/) messages (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
 
