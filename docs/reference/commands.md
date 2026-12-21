@@ -161,33 +161,33 @@ Usage: `ytup upload [options]`
 
 Validates inputs, shows a summary (with profile, account, channel, steps, and quota), uploads as private with step-by-step resume, attaches thumbnail, captions, and playlist, then publishes or schedules.
 
-`--video` (`-v`) is an option rather than a positional argument so every value has a name matching its JSON field and a value passed to `--tags` or `--caption` is never misread as the video path.
+`--video` (`-v`) is an option rather than a positional argument so every value has a name matching its JSON field and a value passed to `--tags` or `--caption` is never misread as the video path. For the corresponding `--meta` JSON fields, see [JSON metadata and schema](metadata-schema.md#schema-fields).
 
-| Option | JSON field | Notes |
-| --- | --- | --- |
-| `--video`, `-v` `<file>` | `video` | Optional on the command line; can come from JSON or a prompt. |
-| `--meta`, `-m` `<file>` | | JSON metadata file. Relative paths inside it resolve against its folder. |
-| `--title`, `-t` | `title` | 1 to 100 characters, without `<` or `>`. |
-| `--description`, `-d` | `description` | At most 5,000 characters, without `<` or `>`. |
-| `--description-file` `<file>` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description (at most 64 KB). |
-| `--tags` `<tags>` | `tags` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
-| `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
-| `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. Required when `localizations` is set. |
-| `--localized-title` `<lang>=<title>` | `localizations.<lang>.title` | Several at once or repeated. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
-| `--localized-description` `<lang>=<text>` | `localizations.<lang>.description` | Several at once or repeated. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
-| `--localized-description-file` `<lang>=<file>` | `localizations.<lang>.descriptionFile` | Several at once or repeated. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
-| `--thumbnail` `<file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
-| `--caption` `<lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
-| `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
-| `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
-| `--publish-at` `<datetime>` | `publish.at` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
-| `--made-for-kids` `<bool>` | `selfDeclaredMadeForKids` | `true` or `false`. Not sent unless set. |
-| `--synthetic-media` `<bool>` | `containsSyntheticMedia` | AI disclosure (`true` or `false`). Not sent unless set. |
-| `--embeddable` `<bool>` | `embeddable` | `true` or `false`. Not sent unless set. |
-| `--public-stats-viewable` `<bool>` | `publicStatsViewable` | `true` or `false`. Not sent unless set. |
-| `--license` | `license` | `youtube` or `creativeCommon`. Not sent unless set. |
-| `--yes`, `-y` | | Skip the confirmation prompt. |
-| `--restart` | | Discard saved progress for this video file (for the selected profile) and start a new upload. |
+| Option | Notes |
+| --- | --- |
+| `--video`, `-v` `<file>` | Optional on the command line; can come from JSON or a prompt. |
+| `--meta`, `-m` `<file>` | JSON metadata file. Relative paths inside it resolve against its folder. |
+| `--title`, `-t` | 1 to 100 characters, without `<` or `>`. |
+| `--description`, `-d` | At most 5,000 characters, without `<` or `>`. |
+| `--description-file` `<file>` | Text (`.txt`, `.md`) file holding the description (at most 64 KB). |
+| `--tags` `<tags>` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
+| `--category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
+| `--language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. Required when `localizations` is set. |
+| `--localized-title` `<lang>=<title>` | Several at once or repeated. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
+| `--localized-description` `<lang>=<text>` | Several at once or repeated. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
+| `--localized-description-file` `<lang>=<file>` | Several at once or repeated. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
+| `--thumbnail` `<file>` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
+| `--caption` `<lang>=<file>` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
+| `--playlist` | Playlist ID or a playlist URL containing `list=`. |
+| `--privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
+| `--publish-at` `<datetime>` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
+| `--made-for-kids` `<bool>` | `true` or `false`. Not sent unless set. |
+| `--synthetic-media` `<bool>` | AI disclosure (`true` or `false`). Not sent unless set. |
+| `--embeddable` `<bool>` | `true` or `false`. Not sent unless set. |
+| `--public-stats-viewable` `<bool>` | `true` or `false`. Not sent unless set. |
+| `--license` | `youtube` or `creativeCommon`. Not sent unless set. |
+| `--yes`, `-y` | Skip the confirmation prompt. |
+| `--restart` | Discard saved progress for this video file (for the selected profile) and start a new upload. |
 
 **Common options**: `--no-input`, `--dry-run` (validates and prints the plan without signing in or uploading), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
@@ -195,7 +195,7 @@ Validates inputs, shows a summary (with profile, account, channel, steps, and qu
 
 Usage: `ytup update [options]`
 
-Reads current values from YouTube, shows a before/after diff and quota estimate, and edits metadata, localizations, thumbnail, captions, playlists, or visibility on an uploaded video.
+Reads current values from YouTube, shows a before/after diff and quota estimate, and edits metadata, localizations, thumbnail, captions, playlists, or visibility on an uploaded video. For the corresponding `--meta` JSON fields, see [JSON metadata and schema](metadata-schema.md#schema-fields).
 
 | Option | Notes |
 | --- | --- |
