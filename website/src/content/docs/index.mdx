@@ -24,28 +24,26 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
         <TabItem label="npm">
 ```bash
 npm install --global @ytup/cli
-ytup --help
+ytup upload --video my-video.mp4
 ```
           <p class="ytup-install-note">{'Node.js 22+ · Installs only the self-contained native binary for your OS/CPU via '}<code>{'@ytup/*'}</code>{'. No .NET runtime required.'}</p>
         </TabItem>
         <TabItem label=".NET">
 ```bash
 dotnet tool install --global ytup
-ytup --help
+ytup upload --video my-video.mp4
 ```
           <p class="ytup-install-note">{'.NET 10 SDK+ · Self-contained RID packages for Windows, macOS, and Linux ('}<code>{'x64'}</code>{'/'}<code>{'arm64'}</code>{').'}</p>
         </TabItem>
         <TabItem label="npx">
 ```bash
-npx -y @ytup/cli auth status
-npx -y @ytup/cli --help
+npx -y @ytup/cli upload --video my-video.mp4
 ```
           <p class="ytup-install-note">{'Run on demand without installing globally. Always use scoped '}<code>{'@ytup/cli'}</code>{' ('}<code>{'-y'}</code>{' skips npm\'s install prompt).'}</p>
         </TabItem>
         <TabItem label="dnx">
 ```bash
-dnx ytup -- auth status
-dnx ytup -- --help
+dnx ytup -- upload --video my-video.mp4
 ```
           <p class="ytup-install-note">{'Run directly from nuget.org (.NET 10 SDK+). Keep '}<code>{'--'}</code>{' before '}<code>{'ytup'}</code>{' commands and flags.'}</p>
         </TabItem>
