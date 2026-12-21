@@ -8,7 +8,7 @@
     "test": "node --test ../../../tests/skills/*.test.mjs"
   },
   "devDependencies": {
-    "@microsoft/vally-cli": "0.19.0"
+    "@microsoft/vally-cli": "0.23.0"
   },
   "allowScripts": {
     "@vscode/deviceid": false,

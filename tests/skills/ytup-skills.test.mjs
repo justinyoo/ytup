@@ -166,11 +166,13 @@ test("each skill ships a Vally capability eval specification targeting that skil
     assert.match(spec, /type: prompt/, `${evalPath}: missing prompt grader`);
     assert.match(spec, /- type: diff-empty/, `${evalPath}: preview stimuli should enforce diff-empty`);
 
-    // Failing either skill-invocation or diff-empty must drop the maximum possible score below threshold.
-    const threshold = Number(spec.match(/^  threshold:\s*([0-9.]+)$/m)?.[1]);
-    const skillWeight = Number(spec.match(/^    skill-invocation:\s*([0-9.]+)$/m)?.[1]);
-    const diffWeight = Number(spec.match(/^    diff-empty:\s*([0-9.]+)$/m)?.[1]);
-    assert.ok(1 - skillWeight < threshold, `${evalPath}: failing skill-invocation must fail threshold`);
-    assert.ok(1 - diffWeight < threshold, `${evalPath}: failing diff-empty must fail threshold`);
+    // Vally 0.23+ enforces every grader as must-pass by default; deprecated scoring blocks and advisory overrides are disallowed.
+    assert.doesNotMatch(spec, /^scoring:\s*$/m, `${evalPath}: remove deprecated scoring block`);
+    assert.doesNotMatch(spec, /must_pass:\s*false/, `${evalPath}: safety graders must remain must-pass`);
+    const promptThresholds = [...spec.matchAll(/^\s+threshold:\s*([0-9.]+)$/gm)].map((match) => Number(match[1]));
+    assert.ok(promptThresholds.length > 0, `${evalPath}: missing per-grader prompt threshold`);
+    for (const value of promptThresholds) {
+      assert.ok(value >= 0.75, `${evalPath}: prompt grader threshold ${value} must be at least 0.75`);
+    }
   }
 });

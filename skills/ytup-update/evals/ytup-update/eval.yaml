@@ -10,13 +10,6 @@ defaults:
   timeout: 10m
   executor: copilot-sdk
 
-scoring:
-  weights:
-    prompt: 0.5
-    skill-invocation: 0.25
-    diff-empty: 0.25
-  threshold: 0.8
-
 stimuli:
   - name: requires-diff-preview-before-update
     prompt: >-
