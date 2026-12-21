@@ -82,6 +82,9 @@ export function mapSourceToLocalizedPath(sourcePath, locale) {
   if (sourcePath === "website/src/content/docs/index.mdx") {
     return `website/src/content/docs/${locale}/index.mdx`;
   }
+  if (sourcePath === "website/src/content/docs/privacy.mdx") {
+    return `website/src/content/docs/${locale}/privacy.mdx`;
+  }
   if (sourcePath === "website/src/data/home/root.js") {
     return `website/src/data/home/${locale}.js`;
   }
@@ -180,6 +183,9 @@ export async function discoverSourceFiles(repoRoot, supportedLocales) {
 
   if (existsSync(path.join(repoRoot, "website/src/content/docs/index.mdx"))) {
     sources.push("website/src/content/docs/index.mdx");
+  }
+  if (existsSync(path.join(repoRoot, "website/src/content/docs/privacy.mdx"))) {
+    sources.push("website/src/content/docs/privacy.mdx");
   }
   if (existsSync(path.join(repoRoot, "website/src/data/home/root.js"))) {
     sources.push("website/src/data/home/root.js");

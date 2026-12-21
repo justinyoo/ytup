@@ -41,7 +41,10 @@ The skill takes canonical English source files and translates them into each tar
 │       │   └── <locale>.js                   # Localized landing-page copy
 │       └── content/docs/
 │           ├── index.mdx                     # Canonical English landing wrapper
-│           └── <locale>/index.mdx            # Localized landing wrapper
+│           ├── privacy.mdx                   # Canonical English Privacy Notice
+│           └── <locale>/
+│               ├── index.mdx                 # Localized landing wrapper
+│               └── privacy.mdx               # Localized Privacy Notice
 └── .github/
     └── localization-state/
         └── <locale>.json                     # Per-locale SHA-256 source/output baselines
@@ -58,6 +61,7 @@ The canonical English inputs for localization in `ytup` are:
 - `skills/ytup-*/README.md` (each skill's `README.md`) → `skills/ytup-*/README.<locale>.md`
 - `website/src/data/home/root.js` → `website/src/data/home/<locale>.js`
 - `website/src/content/docs/index.mdx` → `website/src/content/docs/<locale>/index.mdx`
+- `website/src/content/docs/privacy.mdx` → `website/src/content/docs/<locale>/privacy.mdx`
 
 Explicitly **out of scope** (never translate):
 

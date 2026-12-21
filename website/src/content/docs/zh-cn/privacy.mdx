@@ -1,0 +1,62 @@
+---
+title: 隐私声明
+description: 说明 ytup 文档网站如何使用 Google Analytics 4 和 Microsoft Clarity、不会收集哪些数据，以及如何管理同意偏好。
+prev: false
+next: false
+editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/zh-cn/privacy.mdx
+---
+
+import CookieSettingsButton from '../../../components/CookieSettingsButton.astro';
+
+本隐私声明说明 `ytup` 文档网站（`https://justinyoo.github.io/ytup/`）如何处理聚合访问分析数据，以及如何管理同意偏好。
+
+:::note[适用范围]
+本声明仅适用于文档网站。`ytup` CLI 工具本身不包含任何分析或遥测功能，仅使用用户自行配置的 Google Cloud 桌面 OAuth 客户端与 Google OAuth 及 YouTube Data API 通信。
+:::
+
+## 生产环境使用的分析工具
+
+本文档网站的生产构建使用两项可选分析服务，用于了解哪些指南更有帮助以及哪些文档需要改进：
+
+### Google Analytics 4 (GA4)
+
+- **用途：** 衡量整体文档访问量与浏览路径。
+- **收集的聚合数据：** 页面浏览量、所选站点语言、来源（Referrer）URL、设备与浏览器类别以及整体导航模式。
+- **同意处理方式：** 初始化时将 Google Consent Mode v2 默认值设为 `denied`（`analytics_storage`、`ad_storage`、`ad_user_data`、`ad_personalization`）。仅在点击**接受**后将 `analytics_storage` 切换为 `granted`；所有广告相关信号始终保持 `denied`。
+
+### Microsoft Clarity
+
+- **用途：** 了解页面可读性与布局体验问题。
+- **收集的聚合数据：** 聚合滚动深度、点击交互指标及匿名会话诊断信息。
+- **同意处理方式：** 点击**接受**前不会加载脚本，也不会设置任何 Clarity Cookie。接受后通过 Consent API v2（`ad_Storage: "denied"`、`analytics_Storage: "granted"`）启用。
+
+除非在构建时显式提供分析 ID，否则本地开发构建和拉取请求预览均不包含分析脚本和同意横幅。
+
+## 不收集的信息
+
+- **不收集个人身份信息（PII）：** 不收集姓名、电子邮件地址、账户标识符、OAuth 令牌、YouTube 频道凭据或已上传媒体的元数据。
+- **不进行广告或广告个性化：** 本站不展示广告，也绝不启用 Google Ads 或跨站广告再营销。`ad_storage`、`ad_user_data` 和 `ad_personalization` 始终保持 `denied`。
+- **不转售数据：** 聚合站点使用指标绝不出售或共享给数据代理商。
+
+## 如何退出或更改偏好
+
+同意偏好仅保存在本地浏览器的 `localStorage` 键 `ytup-analytics-consent`（`granted` 或 `denied`）中，可随时更改或撤回：
+
+- **站点 Cookie 设置：** 点击任意页面页脚中的 **Cookie 设置**（或在分析功能启用时使用下方按钮），即可接受、拒绝或撤回同意。选择拒绝后，GA4 的 `analytics_storage` 保持 `denied`，且不会加载 Microsoft Clarity（若在同一会话中此前已启用，将通过 Consent API v2 立即清除 Clarity Cookie）。
+- **Google Analytics 停用浏览器插件：** 安装 Google 官方的 [Google Analytics 停用浏览器插件](https://tools.google.com/dlpage/gaoptout)，即可在各网站中停用 GA4 JavaScript 测量。
+- **浏览器 Cookie 与存储控制：** 使用浏览器隐私设置阻止第三方或站点 Cookie，或清除本站点的 `localStorage` 以重置已保存的偏好。
+
+<CookieSettingsButton />
+
+## 第三方隐私政策
+
+有关 Google 和 Microsoft 如何处理分析数据的详情，请参阅各自官方文档：
+
+- [Google 隐私权政策](https://policies.google.com/privacy)
+- [Google 如何使用来自使用我们服务的网站或应用的信息](https://policies.google.com/technologies/partner-sites)
+- [Microsoft 隐私声明](https://privacy.microsoft.com/privacystatement)
+- [Microsoft Clarity 数据收集](https://learn.microsoft.com/clarity/setup-and-installation/clarity-data)
+
+## 疑问与反馈
+
+如对本文档网站的隐私保护有任何疑问或顾虑，请在 [`justinyoo/ytup` GitHub 存储库](https://github.com/justinyoo/ytup/issues)中提交议题。

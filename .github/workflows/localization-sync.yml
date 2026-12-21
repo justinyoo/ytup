@@ -12,6 +12,7 @@ on:
       - 'skills/README.md'
       - 'skills/*/README.md'
       - 'website/src/content/docs/index.mdx'
+      - 'website/src/content/docs/privacy.mdx'
       - 'website/src/data/home/root.js'
       - '.github/localization-state/**'
       - '.github/scripts/check-localization-sync.mjs'
@@ -30,6 +31,7 @@ on:
       - 'skills/README.md'
       - 'skills/*/README.md'
       - 'website/src/content/docs/index.mdx'
+      - 'website/src/content/docs/privacy.mdx'
       - 'website/src/data/home/root.js'
   workflow_dispatch:
     inputs:
@@ -191,6 +193,7 @@ jobs:
                 new RegExp(`^skills/README\\.${esc}\\.md$`),
                 new RegExp(`^skills/[^/]+/README\\.${esc}\\.md$`),
                 new RegExp(`^website/src/content/docs/${esc}/index\\.mdx$`),
+                new RegExp(`^website/src/content/docs/${esc}/privacy\\.mdx$`),
                 new RegExp(`^website/src/data/home/${esc}\\.js$`),
                 new RegExp(`^\\.github/localization-state/${esc}\\.json$`),
               ];
