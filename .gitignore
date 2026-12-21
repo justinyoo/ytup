@@ -437,3 +437,6 @@ token-*.bin
 *.state
 Google.Apis.Auth/
 .ytup/
+
+# Skill validation output
+vally-results/

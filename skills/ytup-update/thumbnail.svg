@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="88" x2="512" y2="936" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="yt" x1="512" y1="328" x2="512" y2="792" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF2040" />
+      <stop offset="100%" stop-color="#D90429" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#0B1220" />
+  <rect x="88" y="88" width="848" height="848" rx="184" fill="url(#bg)" stroke="#334155" stroke-width="18" />
+
+  <!-- Terminal indicators -->
+  <circle cx="240" cy="216" r="26" fill="#EF4444" />
+  <circle cx="332" cy="216" r="26" fill="#F59E0B" />
+  <circle cx="424" cy="216" r="26" fill="#22C55E" />
+  <rect x="656" y="196" width="176" height="40" rx="20" fill="#3B2A12" stroke="#F59E0B" stroke-width="6" />
+  <circle cx="696" cy="216" r="10" fill="#F59E0B" />
+  <rect x="722" y="210" width="82" height="12" rx="6" fill="#FDE68A" />
+
+  <!-- YouTube-inspired rounded video frame -->
+  <rect x="192" y="328" width="640" height="464" rx="116" fill="url(#yt)" />
+
+  <!-- Bold edit pencil + diff line glyph -->
+  <path
+    d="M388 672 L420 572 L584 408 C602 390 632 390 650 408 L674 432 C692 450 692 480 674 498 L510 662 L388 672 Z"
+    stroke="#FFFFFF"
+    stroke-width="34"
+    stroke-linecap="round"
+    stroke-linejoin="round" />
+  <line x1="540" y1="452" x2="630" y2="542" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" />
+  <line x1="548" y1="672" x2="676" y2="672" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" />
+</svg>

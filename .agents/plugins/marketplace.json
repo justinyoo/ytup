@@ -1,0 +1,20 @@
+{
+  "name": "ytup",
+  "interface": {
+    "displayName": "ytup YouTube Skills"
+  },
+  "plugins": [
+    {
+      "name": "ytup",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

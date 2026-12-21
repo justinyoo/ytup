@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="88" x2="512" y2="936" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="yt" x1="512" y1="328" x2="512" y2="792" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF2040" />
+      <stop offset="100%" stop-color="#D90429" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#0B1220" />
+  <rect x="88" y="88" width="848" height="848" rx="184" fill="url(#bg)" stroke="#334155" stroke-width="18" />
+
+  <!-- Terminal indicators -->
+  <circle cx="240" cy="216" r="26" fill="#EF4444" />
+  <circle cx="332" cy="216" r="26" fill="#F59E0B" />
+  <circle cx="424" cy="216" r="26" fill="#22C55E" />
+  <rect x="656" y="196" width="176" height="40" rx="20" fill="#143B34" stroke="#34D399" stroke-width="6" />
+  <circle cx="696" cy="216" r="10" fill="#34D399" />
+  <rect x="722" y="210" width="82" height="12" rx="6" fill="#A7F3D0" />
+
+  <!-- YouTube-inspired rounded video frame -->
+  <rect x="192" y="328" width="640" height="464" rx="116" fill="url(#yt)" />
+
+  <!-- Schema & metadata checklist glyph -->
+  <rect x="336" y="400" width="352" height="320" rx="44" stroke="#FFFFFF" stroke-width="32" />
+  <path d="M402 496 L426 520 L468 476" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="512" y1="498" x2="622" y2="498" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" />
+  <path d="M402 596 L426 620 L468 576" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="512" y1="598" x2="600" y2="598" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" />
+
+  <!-- Zero-quota local badge -->
+  <circle cx="808" cy="764" r="78" fill="#0F172A" />
+  <circle cx="808" cy="764" r="62" fill="#14B8A6" />
+  <path d="M778 764 L799 785 L842 742" stroke="#0F172A" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

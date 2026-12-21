@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ytup",
+  "description": "AI agent skills for uploading, preparing, updating, and managing YouTube videos with ytup.",
+  "version": "0.6.0",
+  "author": {
+    "name": "Justin Yoo",
+    "url": "https://github.com/justinyoo"
+  },
+  "license": "MIT",
+  "keywords": [
+    "youtube",
+    "ytup",
+    "skills",
+    "agent-skills",
+    "ytup-prepare",
+    "ytup-setup",
+    "ytup-update",
+    "ytup-upload"
+  ],
+  "repository": "https://github.com/justinyoo/ytup"
+}

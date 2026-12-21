@@ -28,7 +28,7 @@ ytup --help
 
 ```bash
 dnx ytup -- --help
-dnx ytup upload --video my-video.mp4
+dnx ytup -- upload --video my-video.mp4
 ```
 
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.
@@ -55,9 +55,20 @@ To drive uploads with a schema-validated JSON file:
 
 ```bash
 ytup schema --output ytup.schema.json
-ytup validate video.json
-ytup upload --video my-video.mp4 --meta video.json
+ytup validate video.json --json
+ytup upload --video my-video.mp4 --meta video.json --dry-run --no-input --json
 ```
+
+## AI agent skills
+
+Install `ytup`'s four AI agent skills (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`) in GitHub Copilot CLI:
+
+```bash
+copilot plugin marketplace add justinyoo/ytup
+copilot plugin install ytup@ytup
+```
+
+See the [Skills installation guide](https://github.com/justinyoo/ytup/blob/main/docs/skills-installation-guide.md) for individual skill installation, `npx skills`, Claude Code, Codex, Cursor, and Gemini CLI.
 
 ## Security
 

@@ -1,0 +1,16 @@
+{
+  "name": "ytup",
+  "description": "AI agent skills for uploading, preparing, updating, and managing YouTube videos with ytup.",
+  "owner": {
+    "name": "Justin Yoo",
+    "url": "https://github.com/justinyoo"
+  },
+  "plugins": [
+    {
+      "name": "ytup",
+      "source": "./",
+      "description": "AI agent skills for uploading, preparing, updating, and managing YouTube videos with ytup.",
+      "version": "0.6.0"
+    }
+  ]
+}

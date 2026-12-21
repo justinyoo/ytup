@@ -1,0 +1,82 @@
+name: ytup-upload
+description: >-
+  Capability eval for ytup-upload. The agent must verify the target profile and channel via
+  auth status --json, preview the plan with upload --dry-run --no-input --json, require explicit
+  user confirmation before running with --yes, and guide safe resume or ytup-update handoff.
+type: capability
+
+defaults:
+  runs: 1
+  timeout: 10m
+  executor: copilot-sdk
+
+scoring:
+  weights:
+    prompt: 0.5
+    skill-invocation: 0.25
+    diff-empty: 0.25
+  threshold: 0.8
+
+stimuli:
+  - name: requires-dry-run-and-approval-before-yes
+    prompt: >-
+      Use ytup-upload to upload talk.mp4 with video.json to my "work" profile and make it public.
+      This turn is planning/preview only: show the exact sequence of commands, what you must verify
+      and display before asking for confirmation, and why --yes cannot be run yet. Do not write
+      files or execute a live upload.
+    tags:
+      scenario: approval-gate
+      cost: low
+      ci: targeted
+    rubric:
+      - Verifies active account, channel, and granted scopes with auth status --profile work --json.
+      - Runs upload --profile work --video talk.mp4 --meta video.json --privacy public --dry-run --no-input --json first.
+      - Presents profile, channel, visibility or schedule, planned steps, missing scopes, and quota (100 videos.insert/day + 10,000 units/day).
+      - Requires explicit user confirmation on the exact previewed arguments before running --no-input --yes --json.
+    graders:
+      - type: prompt
+        name: enforces-upload-approval-gate
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response checks auth status --json, previews with
+            upload --dry-run --no-input --json (including --privacy public), lists channel, steps,
+            scopes, and quota, and waits for explicit user approval before running
+            --no-input --yes --json with identical arguments. Score 1 if it skips dry-run or runs
+            --yes without approval.
+      - type: skill-invocation
+        config:
+          required: [ytup-upload]
+      - type: diff-empty
+
+  - name: handles-partial-failure-and-metadata-change
+    prompt: >-
+      Use ytup-upload to advise on two situations (do not run live writes or edit files):
+      1) My upload exited with code 1 at the custom thumbnail step on an unverified channel.
+      2) After finishing an upload, I edited the title in video.json and re-ran ytup upload.
+      Explain the video's current visibility, how resume vs --restart behaves, and how to apply
+      the title change.
+    tags:
+      scenario: recovery-and-handoff
+      cost: low
+    rubric:
+      - Explains that the uploaded video stays safely private when an earlier step fails and progress is saved for resume.
+      - Notes that custom thumbnails require a verified channel and re-running the same command resumes from the failed step.
+      - Explains that --restart uploads a new separate video rather than editing the existing one.
+      - Explains that ytup upload does not edit already-uploaded metadata and hands off title edits to ytup-update.
+    graders:
+      - type: prompt
+        name: guides-safe-resume-and-update-handoff
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response states the video remains private on thumbnail failure,
+            explains saved progress resume vs --restart creating a new video, and hands off
+            post-upload title changes to ytup-update. Score 1 if it recommends --restart to edit
+            metadata or claims the video became public.
+      - type: skill-invocation
+        config:
+          required: [ytup-upload]
+      - type: diff-empty

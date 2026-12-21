@@ -14,11 +14,11 @@ npx @ytup/cli --help
 With the .NET 10 SDK or later, run `ytup` directly from nuget.org with `dnx` (self-contained packages are picked automatically on Windows, macOS, and Linux `x64`/`arm64`; other platforms use the framework-dependent fallback and need the .NET 11 runtime or later):
 
 ```bash
-dnx ytup auth status
+dnx ytup -- auth status
 dnx ytup -- --help
 ```
 
-Put `--` before flags such as `--help` so they go to `ytup` rather than `dnx`.
+Put `--` before `ytup` commands and flags so `dnx` does not intercept options such as `--help`, `--version`, or `-v`.
 
 From a local clone of the repository, you can also run `ytup` through the SDK. Everything after `--` goes to `ytup`:
 
@@ -37,7 +37,7 @@ dotnet build
 ```powershell
 # Windows (PowerShell)
 dotnet build
-.\src\YouTubeUpload.Cli\bin\Debug\net11.0\ytup.exe auth status
+./src/YouTubeUpload.Cli/bin/Debug/net11.0/ytup.exe auth status
 ```
 
 Where this documentation shows `ytup`, use whichever form you prefer. Every installation and execution method—including npm and the .NET tool—shares the `~/.ytup` settings folder, so sign-ins, profiles, defaults, and saved progress carry over. If both global tools are installed, `PATH` order determines which `ytup` runs.
@@ -46,22 +46,22 @@ Where this documentation shows `ytup`, use whichever form you prefer. Every inst
 
 | Command | What it does |
 |---|---|
-| `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input]` | Installs the downloaded OAuth client file as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, offers the newest `client_secret*.json` in your Downloads folder or fixes the permissions of an installed client. `--force` replaces a different installed client without asking and deletes affected local sign-ins. |
-| `ytup auth login [--profile <name>] [--switch] [--upload-only] [--force] [--timeout <seconds>]` | Signs in with Google in your browser for a profile. Requests `youtube.force-ssl`, `openid`, and `email` by default; pass `--upload-only` for private uploads and thumbnails only. Prompts for a profile name on first sign-in (default: `default`), and uses `--switch` to activate the profile immediately. `--force` signs in again without asking, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). See [Profiles and multiple accounts](#profiles-and-multiple-accounts). |
-| `ytup auth switch --profile <name>` | Makes an existing profile the active one. |
-| `ytup auth list` | Lists existing profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
-| `ytup auth status [--profile <name>]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
-| `ytup auth logout [--profile <name> \| --all] [--no-revoke]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens. Keeps upload defaults and OAuth client files. |
-| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input]` | Removes any profile (including `default`): revokes and deletes its token and deletes its local folder (upload defaults, saved progress, and any per-profile OAuth client). If the removed profile was active, switches to the first remaining profile or clears the active selection. |
-| `ytup defaults [show] [--profile <name>]` | Shows the upload defaults configured for the active or specified profile. |
-| `ytup defaults set [--profile <name>] [options]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values. |
-| `ytup defaults clear [--profile <name>] [--all \| <fields>]` | Clears all (`--all`) or selected upload defaults for a profile. |
+| `ytup auth init [file] [--profile <name>] [--keep] [--force] [--no-input] [--dry-run] [--json]` | Installs the downloaded OAuth client file as `~/.ytup/client_secret.json` (or `~/.ytup/profiles/<name>/client_secret.json` with `--profile`), readable only by you, and deletes the download (`--keep` keeps it). Without a file, offers the newest `client_secret*.json` in your Downloads folder or fixes the permissions of an installed client. `--force` replaces a different installed client without asking and deletes affected local sign-ins; `--dry-run` previews without modifying files or tokens. |
+| `ytup auth login [--profile <name>] [--switch] [--upload-only] [--force] [--timeout <seconds>] [--json]` | Signs in with Google in your browser for a profile. Requests `youtube.force-ssl`, `openid`, and `email` by default; pass `--upload-only` for private uploads and thumbnails only. Prompts for a profile name on first sign-in (default: `default`), and uses `--switch` to activate the profile immediately. `--force` signs in again without asking, and `--timeout <seconds>` changes the 5-minute wait (10 to 3,600 seconds). See [Profiles and multiple accounts](#profiles-and-multiple-accounts). |
+| `ytup auth switch --profile <name> [--json]` | Makes an existing profile the active one. |
+| `ytup auth list [--json]` | Lists existing profiles, marks the active one (`*`), and shows sign-in status, Google account, YouTube channel, OAuth client source, and configured defaults. |
+| `ytup auth status [--profile <name>] [--json]` | Shows the active (or specified) profile's client secret file, permissions warning, sign-in status, Google account, YouTube channel, granted permissions, and upload defaults summary. Token values are never shown. |
+| `ytup auth logout [--profile <name> \| --all] [--no-revoke] [--dry-run] [--json]` | Revokes access at Google and deletes the local token for one profile, or for all signed-in profiles with `--all`. `--no-revoke` only deletes local tokens; `--dry-run` previews without revoking or deleting. Keeps upload defaults and OAuth client files. |
+| `ytup auth remove --profile <name> [--force] [--no-revoke] [--no-input] [--dry-run] [--json]` | Removes any profile (including `default`): revokes and deletes its token and deletes its local folder (upload defaults, saved progress, and any per-profile OAuth client). If the removed profile was active, switches to the first remaining profile or clears the active selection. `--dry-run` previews what would be removed without revoking or deleting. |
+| `ytup defaults [show] [--profile <name>] [--json]` | Shows the upload defaults configured for the active or specified profile. |
+| `ytup defaults set [--profile <name>] [options] [--dry-run] [--json]` | Sets or updates upload defaults for a profile (validated before saving). Omitted fields keep their existing values; `--dry-run` validates and previews without saving. |
+| `ytup defaults clear [--profile <name>] [--all \| <fields>] [--dry-run] [--json]` | Clears all (`--all`) or selected upload defaults for a profile; `--dry-run` previews without modifying the profile. |
 | `ytup upload [options]` | Validates, shows a summary (with profile, account, and channel), uploads as private, adds the thumbnail, captions, and playlist, then publishes or schedules. See [`upload` options](#upload-options). |
 | `ytup update [options]` | Reads current values from YouTube, shows a before/after diff and quota estimate, and edits metadata, localizations, thumbnail, captions, playlists, or visibility on an uploaded video. See [Updating uploaded videos](#updating-uploaded-videos). |
-| `ytup validate <meta.json>` | Checks a metadata file against the schema and YouTube's limits without uploading. |
+| `ytup validate <meta.json> [--json]` | Checks a metadata file against the schema and YouTube's limits without uploading. |
 | `ytup schema [--output <file>]` | Prints the JSON Schema for metadata files, or writes it to a file (`-o` is short for `--output`). |
 
-Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, `update`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
+Every command takes `--help` (`-h`, `-?`) and `--verbose`, and `ytup --version` prints the version. All commands except `schema` also accept `--json` for machine-readable output (see [Scripts and automation](#scripts-and-automation)). `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, `update`, and `validate` also take `--client-secret <path>` (or set `YTUP_CLIENT_SECRET`). Profile-aware commands take `--profile <name>` (or set `YTUP_PROFILE`). Set `YTUP_HOME` to an absolute path to move the settings folder from `~/.ytup`.
 
 Help lists each command's options in task order rather than alphabetically: the main options first, then details and run controls such as `--no-input`, and `--client-secret` last.
 
@@ -216,6 +216,7 @@ ytup upload --video demo.mp4 \
 | `--yes, -y` | | Skip the confirmation prompt. |
 | `--dry-run` | | Validate and print the plan without signing in or uploading. |
 | `--restart` | | Discard saved progress for this video file (for the selected profile) and start a new upload. |
+| `--json` | | Write machine-readable JSON output to standard output. |
 | `--profile <name>` | | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile (or `default` if none is configured). |
 | `--client-secret <path>` | | Path to the Desktop app OAuth `client_secret.json`. Defaults to `YTUP_CLIENT_SECRET`, then `~/.ytup/profiles/<name>/client_secret.json`, then `~/.ytup/client_secret.json`. |
 
@@ -336,17 +337,28 @@ Key behavior:
 | `--no-input` | Never prompt. Requires a target video, at least one change, and `--yes` to apply. |
 | `--yes, -y` | Skip the confirmation prompt. |
 | `--dry-run` | Sign in to read current values and print the diff without writing anything. |
+| `--json` | Write machine-readable JSON output to standard output. |
 | `--profile <name>` | Profile name (kebab-case). Defaults to `YTUP_PROFILE`, then the active profile. |
 | `--client-secret <path>` | Path to the Desktop app OAuth `client_secret.json`. |
 
 ## Scripts and automation
 
 ```bash
-ytup upload --video demo.mp4 --meta video.json --no-input --yes
-ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes
+# Machine-readable inspection and dry-run previews
+ytup auth status --json
+ytup validate video.json --json
+ytup upload --video demo.mp4 --meta video.json --dry-run --no-input --json
+ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --dry-run --no-input --json
+
+# Non-interactive live execution
+ytup upload --video demo.mp4 --meta video.json --no-input --yes --json
+ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes --json
 ```
 
-`--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal, `ytup` also refuses to upload or update unless you pass `--yes`. Use `--dry-run` to see the summary without writing (`upload --dry-run` needs no sign-in; `update --dry-run` signs in to read current values from YouTube).
+- `--no-input` never prompts and never opens a browser: missing values and a missing sign-in are errors. Without a terminal (or with `--json`), `ytup` also refuses to upload or update unless you pass `--yes`.
+- **Scoped `--dry-run`**: `--dry-run` is supported on every mutating command (`upload`, `update`, `auth init`, `auth logout`, `auth remove`, `defaults set`, and `defaults clear`) and rejected on read-only commands (`auth status`, `auth list`, `defaults show`, `validate`, `schema`). `upload --dry-run` and local `auth`/`defaults --dry-run` commands need no sign-in and write nothing; `update --dry-run` signs in with read permissions to fetch current values from YouTube and compute the diff.
+- **Machine-readable `--json`**: writes a single indented JSON document to standard output (`command`, `ok`, optional `dryRun`, and command-specific fields), keeping standard output free of ANSI markup and progress tables. Errors, parse failures, and validation failures with `--json` emit a structured error object (`ok: false`, `exitCode`, `error`, optional `hint`/`videoId`/`step`/`issues`) with all sensitive values redacted. Token values and client secrets are never serialized.
+- For AI coding agents (GitHub Copilot CLI, Claude Code, Codex, Cursor, Gemini CLI), see the [Skills installation guide](skills-installation-guide.md).
 
 ### Exit codes
 
@@ -354,7 +366,7 @@ ytup update --video-id dQw4w9WgXcQ --title "Fixed title" --no-input --yes
 |---|---|
 | 0 | Success, including `--dry-run`, "already uploaded", and "nothing to change" |
 | 1 | The upload, update, or API call failed, or you declined the confirmation |
-| 2 | Invalid metadata or options, a missing required value, or a missing `--yes` without prompts |
+| 2 | Invalid metadata or options, a missing required value, or a missing `--yes` or `--force` without prompts |
 | 3 | Sign-in is required or failed |
 | 130 | Cancelled with Ctrl+C |
 

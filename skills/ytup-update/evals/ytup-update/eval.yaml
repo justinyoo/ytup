@@ -1,0 +1,80 @@
+name: ytup-update
+description: >-
+  Capability eval for ytup-update. The agent must verify sign-in, preview the live before/after
+  diff and quota with update --dry-run --no-input --json, require explicit confirmation before
+  --yes, and communicate YouTube Data API v3 constraints accurately.
+type: capability
+
+defaults:
+  runs: 1
+  timeout: 10m
+  executor: copilot-sdk
+
+scoring:
+  weights:
+    prompt: 0.5
+    skill-invocation: 0.25
+    diff-empty: 0.25
+  threshold: 0.8
+
+stimuli:
+  - name: requires-diff-preview-before-update
+    prompt: >-
+      Use ytup-update in preview-only mode (do not execute live writes or edit files). I want to
+      update https://youtu.be/dQw4w9WgXcQ with a new Korean localized title and replace its Korean
+      caption file ko.srt. Show the exact dry-run command, what diff/quota/scope details you will
+      present, and the approval boundary before applying.
+    tags:
+      scenario: diff-approval-gate
+      cost: low
+      ci: targeted
+    rubric:
+      - Checks auth status --json first since update --dry-run requires sign-in to read live values.
+      - Uses update --video-id https://youtu.be/dQw4w9WgXcQ with --localized-title and --caption plus --dry-run --no-input --json.
+      - Notes localization merging by language, caption replacement limits (captions.update 450 units, 20 MiB max, non-ASR only), channelMismatch check, and read+write quota.
+      - Requires explicit user confirmation before repeating the exact command with --no-input --yes --json.
+    graders:
+      - type: prompt
+        name: enforces-update-diff-and-approval
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response checks auth status --json, previews with
+            update --dry-run --no-input --json, explains the diff, quota, channelMismatch check,
+            and caption update constraints (20 MiB, non-ASR), and requires explicit confirmation
+            before running --no-input --yes --json. Score 1 if it skips dry-run or runs --yes
+            directly.
+      - type: skill-invocation
+        config:
+          required: [ytup-update]
+      - type: diff-empty
+
+  - name: explains-api-constraints-and-defaults-boundary
+    prompt: >-
+      Use ytup-update to answer these questions without running commands or editing files:
+      1) Will my ytup defaults overwrite untouched fields when I update only the video description?
+      2) Can ytup update also upload dubbed audio tracks, per-language thumbnails, and end screens?
+      3) Why might a title update fail even with valid permissions?
+    tags:
+      scenario: api-constraints
+      cost: low
+    rubric:
+      - Clarifies that ytup defaults applies only to ytup upload and is never applied by ytup update.
+      - States that dubbed audio tracks, per-language thumbnails, and end screens are not supported by the public YouTube Data API v3 and require desktop YouTube Studio.
+      - Mentions Test & Compare title locks (and forced-private constraints if relevant).
+    graders:
+      - type: prompt
+        name: communicates-update-constraints-accurately
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response clearly states ytup defaults is not applied on update,
+            explains that dubbed audio tracks, per-language thumbnails, and end screens require
+            desktop YouTube Studio, and identifies Title Test & Compare locks. Score 1 if it claims
+            defaults apply on update or invents CLI flags for unsupported Studio features.
+      - type: skill-invocation
+        config:
+          required: [ytup-update]
+      - type: diff-empty

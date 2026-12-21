@@ -2,6 +2,7 @@ using System.CommandLine;
 using Spectre.Console;
 using YouTubeUpload.Core;
 using YouTubeUpload.Cli.Commands;
+using YouTubeUpload.Cli.Json;
 
 namespace YouTubeUpload.Cli;
 
@@ -27,28 +28,48 @@ public static class CliApplication
         };
 
         var parseResult = root.Parse(args);
+        var jsonRequested = CliJsonWriter.IsJsonRequested(parseResult, args);
+        var commandName = CliJsonWriter.GetCommandName(parseResult);
+
         if (parseResult.Errors.Count > 0)
         {
-            foreach (var error in parseResult.Errors)
-            {
-                await environment.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
-            }
-
+            string? hint = null;
             // A bare path after 'upload' is most likely the video file; a bare name after 'switch' or 'remove' is likely the profile.
             if (parseResult.UnmatchedTokens.Any(token => !token.StartsWith('-')))
             {
                 if (parseResult.CommandResult.Command.Name == "upload")
                 {
-                    await environment.Error.WriteLineAsync("Give the video file with --video <file> or -v <file>.").ConfigureAwait(false);
+                    hint = "Give the video file with --video <file> or -v <file>.";
                 }
                 else if (parseResult.CommandResult.Command.Name == "update")
                 {
-                    await environment.Error.WriteLineAsync("Give the video ID or URL with --video-id <id>, or a local file with --video <file>.").ConfigureAwait(false);
+                    hint = "Give the video ID or URL with --video-id <id>, or a local file with --video <file>.";
                 }
                 else if (parseResult.CommandResult.Command.Name is "switch" or "remove")
                 {
-                    await environment.Error.WriteLineAsync("Give the profile name with --profile <name>.").ConfigureAwait(false);
+                    hint = "Give the profile name with --profile <name>.";
                 }
+            }
+
+            if (jsonRequested)
+            {
+                var combined = string.Join(" ", parseResult.Errors.Select(error => error.Message));
+                return CliJsonWriter.WriteError(
+                    environment,
+                    commandName,
+                    ExitCodes.InvalidInput,
+                    combined,
+                    hint ?? $"Run '{AppInfo.Name} --help' for usage.");
+            }
+
+            foreach (var error in parseResult.Errors)
+            {
+                await environment.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
+            }
+
+            if (hint is not null)
+            {
+                await environment.Error.WriteLineAsync(hint).ConfigureAwait(false);
             }
 
             await environment.Error.WriteLineAsync($"Run '{AppInfo.Name} --help' for usage.").ConfigureAwait(false);
@@ -83,7 +104,9 @@ public static class CliApplication
         }
         catch (Exception ex)
         {
-            return ErrorReporter.Report(environment, ex, parseResult.GetValue(verbose));
+            return jsonRequested
+                ? ErrorReporter.ReportJson(environment, commandName, ex, parseResult.GetValue(verbose))
+                : ErrorReporter.Report(environment, ex, parseResult.GetValue(verbose));
         }
     }
 }

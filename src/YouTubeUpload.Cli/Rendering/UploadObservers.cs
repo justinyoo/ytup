@@ -97,3 +97,23 @@ internal sealed class LiveUploadObserver(IAnsiConsole console) : IUploadObserver
 
     public void OnWarning(string message) => warnings.Add(message);
 }
+
+/// <summary>Quiet observer for <c>--json</c> mode that captures warnings without writing to standard output.</summary>
+internal sealed class CollectingUploadObserver(IAnsiConsole? verboseErrorConsole = null) : IUploadObserver
+{
+    private readonly List<string> warnings = [];
+
+    public IReadOnlyList<string> Warnings => warnings;
+
+    public void OnStepStarted(UploadStep step, int number, int total) =>
+        verboseErrorConsole?.MarkupLine($"[[{number}/{total}]] {Markup.Escape(step.Title)}…");
+
+    public void OnUploadProgress(long bytesSent, long totalBytes)
+    {
+    }
+
+    public void OnStepCompleted(UploadStep step) =>
+        verboseErrorConsole?.MarkupLine("      [green]done[/]");
+
+    public void OnWarning(string message) => warnings.Add(message);
+}

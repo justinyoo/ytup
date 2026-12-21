@@ -28,7 +28,7 @@
    ytup auth init
    ```
 
-   `ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It checks that the file belongs to a Desktop app client, saves it as `client_secret.json` in `.ytup` in your home directory, and deletes the download. The path is `~/.ytup/client_secret.json` on every platform (`%USERPROFILE%\.ytup\client_secret.json` on Windows). On macOS and Linux, only you can read the file and folder (`0600` and `0700`).
+   `ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It checks that the file belongs to a Desktop app client, saves it as `client_secret.json` in `.ytup` in your home directory, and deletes the download. The path is `~/.ytup/client_secret.json` on every platform (`%USERPROFILE%/.ytup/client_secret.json` on Windows). On macOS and Linux, only you can read the file and folder (`0600` and `0700`).
 
    - To install a specific file, pass it: `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download.
    - If you saved the file yourself, run `ytup auth init` without a file to make it readable only by you. `ytup auth status` warns when other users can read it.
@@ -89,4 +89,4 @@ Copy only `client_secret.json` (and any per-profile `profiles/<name>/client_secr
 - `ytup auth logout --all` revokes and deletes the local tokens for every signed-in profile at once (can be combined with `--no-revoke`; keeps upload defaults and OAuth client files).
 - `ytup auth remove --profile <name>` revokes and deletes a profile's token together with its local folder (upload defaults, saved progress, and any per-profile OAuth client).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
-- To remove everything, delete the settings folder, `~/.ytup` (`%USERPROFILE%\.ytup` on Windows).
+- To remove everything, delete the settings folder, `~/.ytup` (`%USERPROFILE%/.ytup` on Windows).

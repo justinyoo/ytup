@@ -1,13 +1,14 @@
 using System.CommandLine;
 using Spectre.Console;
+using YouTubeUpload.Cli.Interactive;
+using YouTubeUpload.Cli.Json;
+using YouTubeUpload.Cli.Rendering;
 using YouTubeUpload.Core;
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
-using YouTubeUpload.Cli.Interactive;
-using YouTubeUpload.Cli.Rendering;
 
 namespace YouTubeUpload.Cli.Commands;
 
@@ -28,12 +29,14 @@ internal static class UploadCommand
     private static async Task<int> RunAsync(CliEnvironment environment, UploadOptions options, ParseResult parseResult, bool verbose, CancellationToken cancellationToken)
     {
         var console = environment.Console;
+        var isJson = parseResult.GetValue(options.Json);
+        var isDryRun = parseResult.GetValue(options.DryRun);
         var paths = environment.ResolveAppPaths();
         var profileStore = new ProfileStore(paths);
         var resolvedProfile = environment.ResolveProfile(paths, parseResult.GetValue(options.Profile));
         var resolvedSecret = environment.ResolveClientSecret(paths, parseResult.GetValue(options.ClientSecret), resolvedProfile.Name);
         var guard = new InputFileGuard(paths, resolvedSecret.Path);
-        var interactive = environment.IsInteractive && !parseResult.GetValue(options.NoInput);
+        var interactive = environment.IsInteractive && !parseResult.GetValue(options.NoInput) && !isJson;
 
         // 1. Options, then the metadata file; options win.
         var (fromOptions, optionIssues) = options.ToMetadata(parseResult, environment);
@@ -44,7 +47,13 @@ internal static class UploadCommand
             var loaded = MetadataLoader.Load(environment.ResolvePath(metaPath), guard);
             if (!loaded.Succeeded)
             {
-                IssueRenderer.Render(environment.ErrorConsole, [.. optionIssues, .. loaded.Issues]);
+                var combined = new List<ValidationIssue>([.. optionIssues, .. loaded.Issues]);
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "upload", ExitCodes.InvalidInput, combined[0].Message, issues: combined);
+                }
+
+                IssueRenderer.Render(environment.ErrorConsole, combined);
                 return ExitCodes.InvalidInput;
             }
 
@@ -53,6 +62,11 @@ internal static class UploadCommand
 
         if (optionIssues.Count > 0)
         {
+            if (isJson)
+            {
+                return CliJsonWriter.WriteError(environment, "upload", ExitCodes.InvalidInput, optionIssues[0].Message, issues: optionIssues);
+            }
+
             IssueRenderer.Render(environment.ErrorConsole, optionIssues);
             return ExitCodes.InvalidInput;
         }
@@ -77,8 +91,17 @@ internal static class UploadCommand
         var validation = new MetadataValidator(guard, environment.TimeProvider).Validate(metadata, ValidationMode.Upload);
         if (validation.HasErrors)
         {
+            var missingRequiredHint = !interactive && validation.Issues.Any(issue => issue.Field is "video" or "title" or "language" && issue.Message.StartsWith("No ", StringComparison.Ordinal))
+                ? "Prompts are off (--no-input, --json, or no interactive terminal), so required values must come from options or --meta."
+                : null;
+            if (isJson)
+            {
+                var firstError = validation.Issues.First(issue => issue.Severity == IssueSeverity.Error);
+                return CliJsonWriter.WriteError(environment, "upload", ExitCodes.InvalidInput, firstError.Message, missingRequiredHint, validation.Issues);
+            }
+
             IssueRenderer.Render(environment.ErrorConsole, validation.Issues);
-            if (!interactive && validation.Issues.Any(issue => issue.Field is "video" or "title" or "language" && issue.Message.StartsWith("No ", StringComparison.Ordinal)))
+            if (missingRequiredHint is not null)
             {
                 environment.ErrorConsole.MarkupLine("[grey]Prompts are off (--no-input or no interactive terminal), so required values must come from options or --meta.[/]");
             }
@@ -86,7 +109,11 @@ internal static class UploadCommand
             return ExitCodes.InvalidInput;
         }
 
-        IssueRenderer.Render(console, validation.Issues);
+        if (!isJson)
+        {
+            IssueRenderer.Render(console, validation.Issues);
+        }
+
         var request = validation.Request!;
 
         // 4. Plan against saved progress (isolated per profile). With --restart, saved progress is ignored now and discarded only
@@ -107,10 +134,14 @@ internal static class UploadCommand
         var plan = UploadPlanner.Create(request, restart ? null : savedState, resolvedProfile.Name);
         if (verbose)
         {
-            console.MarkupLine($"[grey]Profile: {Markup.Escape(resolvedProfile.Name)}[/]");
-            console.MarkupLine($"[grey]Progress file: {Markup.Escape(stateStore.Describe(stateKey))}[/]");
+            var diagConsole = isJson ? environment.ErrorConsole : console;
+            diagConsole.MarkupLine($"[grey]Profile: {Markup.Escape(resolvedProfile.Name)}[/]");
+            diagConsole.MarkupLine($"[grey]Progress file: {Markup.Escape(stateStore.Describe(stateKey))}[/]");
         }
 
+        IReadOnlyList<string>? changedFieldsSinceUpload = null;
+        string? suggestedUpdateCommand = null;
+        var jsonWarnings = new List<string>();
         if (!restart && savedState is { VideoId: { } existingVideoId, AppliedMetadata: { } appliedMetadata })
         {
             var publishWillRun = plan.Steps.Any(step => step.Kind == UploadStepKind.Publish);
@@ -121,24 +152,26 @@ internal static class UploadCommand
                     ? $" --profile {resolvedProfile.Name}"
                     : string.Empty;
                 var metaFlag = metaPath is null ? string.Empty : $" --meta {QuoteForShellHint(metaPath)}";
-                var suggestedCommand = $"{AppInfo.Name} update --video-id {existingVideoId}{profileFlag}{metaFlag}";
-                console.MarkupLine(
-                    $"[yellow]warning:[/] {Markup.Escape(string.Join(", ", changedFields))} changed since this video was uploaded, " +
-                    $"and '{Markup.Escape(AppInfo.Name)} upload' doesn't edit an existing video's metadata. " +
-                    $"To apply those changes, run: [bold]{Markup.Escape(suggestedCommand)}[/]");
+                suggestedUpdateCommand = $"{AppInfo.Name} update --video-id {existingVideoId}{profileFlag}{metaFlag}";
+                changedFieldsSinceUpload = changedFields;
+                var warningText =
+                    $"{string.Join(", ", changedFields)} changed since this video was uploaded, " +
+                    $"and '{AppInfo.Name} upload' doesn't edit an existing video's metadata. " +
+                    $"To apply those changes, run: {suggestedUpdateCommand}";
+                if (isJson)
+                {
+                    jsonWarnings.Add(warningText);
+                }
+                else
+                {
+                    console.MarkupLine(
+                        $"[yellow]warning:[/] {Markup.Escape(string.Join(", ", changedFields))} changed since this video was uploaded, " +
+                        $"and '{Markup.Escape(AppInfo.Name)} upload' doesn't edit an existing video's metadata. " +
+                        $"To apply those changes, run: [bold]{Markup.Escape(suggestedUpdateCommand)}[/]");
+                }
             }
         }
 
-        if (plan.IsComplete)
-        {
-            var done = new UploadResult(plan.ExistingVideoId!, request.Privacy, request.PublishAt);
-            console.MarkupLine($"[green]Nothing to do:[/] this file was already uploaded to profile '[bold]{Markup.Escape(resolvedProfile.Name)}[/]' as {Markup.Escape(done.WatchUrl)} " +
-                $"({Markup.Escape(UploadPlanner.DescribeVisibility(done.Privacy, done.PublishAt, asAction: false))}).");
-            console.MarkupLine("[grey]Use --restart to upload it again as a new video.[/]");
-            return ExitCodes.Success;
-        }
-
-        // 5. Summary and confirmation.
         var connector = environment.ConnectorFactory(paths, resolvedSecret.Path, resolvedProfile.Name);
         AuthStatus? authStatus = null;
         try
@@ -150,16 +183,100 @@ internal static class UploadCommand
             // Reported when connecting.
         }
 
-        SummaryRenderer.Render(console, plan, authStatus, resolvedProfile.Name);
-        if (restart && savedState is not null)
+        if (plan.IsComplete)
         {
-            console.MarkupLine(savedState.VideoId is { } earlierVideoId
-                ? $"[yellow]--restart:[/] saved progress is discarded and the file is uploaded as a new video. The earlier video ({Markup.Escape(earlierVideoId)}) stays on YouTube."
-                : "[yellow]--restart:[/] saved progress is discarded and the upload starts over.");
+            var done = new UploadResult(plan.ExistingVideoId!, request.Privacy, request.PublishAt);
+            if (isJson)
+            {
+                CliJsonWriter.Write(
+                    environment,
+                    new UploadJsonResponse(
+                        Command: "upload",
+                        Ok: true,
+                        DryRun: isDryRun,
+                        Profile: resolvedProfile.Name,
+                        Identity: CliJsonMapper.ToIdentity(authStatus?.Identity),
+                        AlreadyUploaded: true,
+                        Restart: restart,
+                        Resuming: false,
+                        VideoId: done.VideoId,
+                        WatchUrl: done.WatchUrl,
+                        StudioUrl: done.StudioUrl,
+                        Privacy: done.Privacy.ToApiValue(),
+                        PublishAt: done.PublishAt,
+                        Visibility: UploadPlanner.DescribeVisibility(done.Privacy, done.PublishAt, asAction: false),
+                        Video: new UploadFileJson(request.Video.DisplayPath, request.Video.Length),
+                        Metadata: CliJsonMapper.ToUploadMetadata(request),
+                        Steps: [],
+                        Quota: new UploadQuotaJson(0, CliJsonMapper.DailyQuotaUnits, 0, CliJsonMapper.DailyVideoInsertLimit),
+                        Authorization: CliJsonMapper.ToUploadAuth(plan, authStatus),
+                        ChangedFieldsSinceUpload: changedFieldsSinceUpload,
+                        SuggestedUpdateCommand: suggestedUpdateCommand,
+                        Issues: validation.Issues.Count > 0 ? CliJsonMapper.ToIssues(validation.Issues) : null,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.UploadJsonResponse);
+                return ExitCodes.Success;
+            }
+
+            console.MarkupLine($"[green]Nothing to do:[/] this file was already uploaded to profile '[bold]{Markup.Escape(resolvedProfile.Name)}[/]' as {Markup.Escape(done.WatchUrl)} " +
+                $"({Markup.Escape(UploadPlanner.DescribeVisibility(done.Privacy, done.PublishAt, asAction: false))}).");
+            console.MarkupLine("[grey]Use --restart to upload it again as a new video.[/]");
+            return ExitCodes.Success;
         }
 
-        if (parseResult.GetValue(options.DryRun))
+        // 5. Summary and confirmation.
+        if (!isJson)
         {
+            SummaryRenderer.Render(console, plan, authStatus, resolvedProfile.Name);
+            if (restart && savedState is not null)
+            {
+                console.MarkupLine(savedState.VideoId is { } earlierVideoId
+                    ? $"[yellow]--restart:[/] saved progress is discarded and the file is uploaded as a new video. The earlier video ({Markup.Escape(earlierVideoId)}) stays on YouTube."
+                    : "[yellow]--restart:[/] saved progress is discarded and the upload starts over.");
+            }
+        }
+        else if (restart && savedState is not null)
+        {
+            jsonWarnings.Add(savedState.VideoId is { } earlierVideoId
+                ? $"--restart: saved progress is discarded and the file is uploaded as a new video. The earlier video ({earlierVideoId}) stays on YouTube."
+                : "--restart: saved progress is discarded and the upload starts over.");
+        }
+
+        if (isDryRun)
+        {
+            if (isJson)
+            {
+                var resuming = plan.ExistingVideoId is not null || plan.ExistingState?.UploadSessionUri is not null;
+                CliJsonWriter.Write(
+                    environment,
+                    new UploadJsonResponse(
+                        Command: "upload",
+                        Ok: true,
+                        DryRun: true,
+                        Profile: resolvedProfile.Name,
+                        Identity: CliJsonMapper.ToIdentity(authStatus?.Identity),
+                        AlreadyUploaded: false,
+                        Restart: restart,
+                        Resuming: resuming,
+                        VideoId: plan.ExistingVideoId,
+                        WatchUrl: plan.ExistingVideoId is null ? null : $"https://youtu.be/{plan.ExistingVideoId}",
+                        StudioUrl: plan.ExistingVideoId is null ? null : $"https://studio.youtube.com/video/{plan.ExistingVideoId}/edit",
+                        Privacy: request.Privacy.ToApiValue(),
+                        PublishAt: request.PublishAt,
+                        Visibility: UploadPlanner.DescribeVisibility(request.Privacy, request.PublishAt, asAction: false),
+                        Video: new UploadFileJson(request.Video.DisplayPath, request.Video.Length),
+                        Metadata: CliJsonMapper.ToUploadMetadata(request),
+                        Steps: CliJsonMapper.ToUploadSteps(plan.Steps),
+                        Quota: new UploadQuotaJson(plan.QuotaUnits, CliJsonMapper.DailyQuotaUnits, plan.VideoInsertCalls, CliJsonMapper.DailyVideoInsertLimit),
+                        Authorization: CliJsonMapper.ToUploadAuth(plan, authStatus),
+                        ChangedFieldsSinceUpload: changedFieldsSinceUpload,
+                        SuggestedUpdateCommand: suggestedUpdateCommand,
+                        Issues: validation.Issues.Count > 0 ? CliJsonMapper.ToIssues(validation.Issues) : null,
+                        Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                    CliJsonContext.Default.UploadJsonResponse);
+                return ExitCodes.Success;
+            }
+
             console.MarkupLine("[blue]Dry run:[/] nothing was uploaded.");
             return ExitCodes.Success;
         }
@@ -168,7 +285,13 @@ internal static class UploadCommand
         {
             if (!interactive)
             {
-                environment.ErrorConsole.MarkupLine("[red]error:[/] Refusing to upload without confirmation because prompts are off. Review the summary, then run again with --yes.");
+                const string refuseMessage = "Refusing to upload without confirmation because prompts are off. Review the summary, then run again with --yes.";
+                if (isJson)
+                {
+                    return CliJsonWriter.WriteError(environment, "upload", ExitCodes.InvalidInput, refuseMessage);
+                }
+
+                environment.ErrorConsole.MarkupLine($"[red]error:[/] {refuseMessage}");
                 return ExitCodes.InvalidInput;
             }
 
@@ -194,9 +317,16 @@ internal static class UploadCommand
 
         // 7. Run the steps.
         UploadResult result;
+        CollectingUploadObserver? jsonObserver = null;
         try
         {
-            if (console.Profile.Capabilities.Interactive)
+            if (isJson)
+            {
+                jsonObserver = new CollectingUploadObserver(verbose ? environment.ErrorConsole : null);
+                var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, jsonObserver);
+                result = await orchestrator.ExecuteAsync(plan, cancellationToken).ConfigureAwait(false);
+            }
+            else if (console.Profile.Capabilities.Interactive)
             {
                 var live = new LiveUploadObserver(console);
                 var orchestrator = new UploadOrchestrator(client, stateStore, guard, environment.TimeProvider, live);
@@ -212,7 +342,7 @@ internal static class UploadCommand
         {
             TryRecordChannelFromState(profileStore, stateStore, stateKey, resolvedProfile.Name);
             // Not an error: CliApplication ends the run quietly. Say how to continue, since steps may have finished.
-            console.MarkupLine("[grey]Stopped. Progress is saved; run the same command again to resume.[/]");
+            (isJson ? environment.ErrorConsole : console).MarkupLine("[grey]Stopped. Progress is saved; run the same command again to resume.[/]");
             throw;
         }
         catch (UploadStepFailedException)
@@ -228,6 +358,42 @@ internal static class UploadCommand
                 ChannelId = result.ChannelId,
                 ChannelTitle = result.ChannelTitle,
             });
+        }
+
+        if (isJson)
+        {
+            if (jsonObserver is not null)
+            {
+                jsonWarnings.AddRange(jsonObserver.Warnings);
+            }
+
+            CliJsonWriter.Write(
+                environment,
+                new UploadJsonResponse(
+                    Command: "upload",
+                    Ok: true,
+                    DryRun: false,
+                    Profile: resolvedProfile.Name,
+                    Identity: CliJsonMapper.ToIdentity(profileStore.LoadProfile(resolvedProfile.Name)?.Identity ?? authStatus?.Identity),
+                    AlreadyUploaded: false,
+                    Restart: restart,
+                    Resuming: plan.ExistingVideoId is not null || plan.ExistingState?.UploadSessionUri is not null,
+                    VideoId: result.VideoId,
+                    WatchUrl: result.WatchUrl,
+                    StudioUrl: result.StudioUrl,
+                    Privacy: result.Privacy.ToApiValue(),
+                    PublishAt: result.PublishAt,
+                    Visibility: UploadPlanner.DescribeVisibility(result.Privacy, result.PublishAt, asAction: false),
+                    ChannelId: result.ChannelId,
+                    ChannelTitle: result.ChannelTitle,
+                    Steps: CliJsonMapper.ToUploadSteps(plan.Steps),
+                    Quota: new UploadQuotaJson(plan.QuotaUnits, CliJsonMapper.DailyQuotaUnits, plan.VideoInsertCalls, CliJsonMapper.DailyVideoInsertLimit),
+                    ChangedFieldsSinceUpload: changedFieldsSinceUpload,
+                    SuggestedUpdateCommand: suggestedUpdateCommand,
+                    Issues: validation.Issues.Count > 0 ? CliJsonMapper.ToIssues(validation.Issues) : null,
+                    Warnings: jsonWarnings.Count > 0 ? jsonWarnings : null),
+                CliJsonContext.Default.UploadJsonResponse);
+            return ExitCodes.Success;
         }
 
         console.MarkupLine($"[green]Done.[/] Visibility: [bold]{Markup.Escape(UploadPlanner.DescribeVisibility(result.Privacy, result.PublishAt, asAction: false))}[/]");
@@ -395,6 +561,8 @@ internal static class UploadCommand
             Description = "Discard saved progress for this video file and upload it as a new video.",
         };
 
+        public Option<bool> Json { get; } = CliJsonWriter.CreateOption();
+
         public Option<string?> Profile { get; } = AuthCommands.CreateProfileOption();
 
         public Option<string?> ClientSecret { get; } = AuthCommands.CreateClientSecretOption();
@@ -405,7 +573,7 @@ internal static class UploadCommand
             {
                 Video, Meta, Title, Description, DescriptionFile, Tags, Category, Language, LocalizedTitles, LocalizedDescriptions, LocalizedDescriptionFiles,
                 Thumbnail, Captions, Playlist, Privacy, PublishAt,
-                MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, Profile, ClientSecret,
+                MadeForKids, SyntheticMedia, Embeddable, PublicStatsViewable, License, NoInput, Yes, DryRun, Restart, Json, Profile, ClientSecret,
             })
             {
                 command.Add(option);

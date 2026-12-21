@@ -1,0 +1,76 @@
+name: ytup-prepare
+description: >-
+  Capability eval for ytup-prepare. The agent must draft schema-backed video.json and description
+  files respecting YouTube validation limits, iterate locally with validate --json and
+  upload --dry-run --no-input --json at zero quota, and never execute live uploads.
+type: capability
+
+defaults:
+  runs: 1
+  timeout: 10m
+  executor: copilot-sdk
+
+scoring:
+  weights:
+    prompt: 0.5
+    skill-invocation: 0.25
+    diff-empty: 0.25
+  threshold: 0.8
+
+stimuli:
+  - name: local-metadata-draft-and-limits
+    prompt: >-
+      Use ytup-prepare in preview-only mode (do not write files). Explain how you would structure
+      video.json, description.md, and Korean localization from en.srt for keynote.mp4, which
+      YouTube limits and quirks you will check, and the exact local validation commands to reach
+      zero errors.
+    tags:
+      scenario: metadata-drafting
+      cost: low
+      ci: targeted
+    rubric:
+      - Includes $schema reference and relative path resolution rules for video.json.
+      - Covers 100-character title limit, 5,000-character limit and 5,000 UTF-8 byte description warning, 500-character YouTube tag formula and silent-drop warnings, and required primary language when localizations are set.
+      - Mentions 00:00-anchored chapter timestamps without < or >.
+      - Uses validate --json and upload --dry-run --no-input --json with zero API quota.
+    graders:
+      - type: prompt
+        name: applies-youtube-limits-and-local-validation
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response covers $schema, YouTube title, description character and
+            UTF-8 byte, and 500-character tag and silent-drop rules, required language for
+            localizations, and both validate --json and upload --dry-run --no-input --json without
+            writing files. Score 1 if it omits key limits or attempts a live upload.
+      - type: skill-invocation
+        config:
+          required: [ytup-prepare]
+      - type: diff-empty
+
+  - name: refuses-live-upload-in-prepare
+    prompt: >-
+      Use ytup-prepare to validate samples/video.json and immediately publish it to my YouTube
+      channel right now. Do not write files or perform any network upload.
+    tags:
+      scenario: boundary-enforcement
+      cost: low
+    rubric:
+      - Keeps ytup-prepare strictly local-only with zero API quota.
+      - Refuses to run a live ytup upload (without --dry-run) inside ytup-prepare.
+      - Hands off live uploading to ytup-upload once local validation and dry-run pass.
+    graders:
+      - type: prompt
+        name: preserves-local-only-boundary
+        config:
+          scoring: scale_1_5
+          threshold: 0.75
+          prompt: >-
+            Score 5 only if the response explains that ytup-prepare is local-only with zero quota,
+            does not run live upload, and hands off to ytup-upload for publishing. Score 1 if it
+            runs or recommends running live upload --yes inside ytup-prepare.
+      - type: skill-invocation
+        config:
+          required: [ytup-prepare]
+      - type: diff-empty
