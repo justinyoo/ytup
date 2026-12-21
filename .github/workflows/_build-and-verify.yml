@@ -78,6 +78,9 @@ jobs:
       - name: Test npm launcher
         run: node --test "npm/tests/*.test.mjs"
 
+      - name: Test release scripts
+        run: node --test "tests/scripts/*.test.mjs"
+
   pack:
     name: Pack the tool
     needs: build
