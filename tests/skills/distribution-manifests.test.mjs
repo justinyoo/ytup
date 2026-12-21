@@ -192,10 +192,11 @@ test("skill thumbnails pass strict 1024x1024 PNG checks when present", async () 
   }
 });
 
-test("Dependabot covers the validation tool and only packaged skills", async () => {
+test("Dependabot covers only packaged skills and omits .github/tools/vally", async () => {
   const dependabot = await read(".github", "dependabot.yml");
-  assert.match(dependabot, /directory: \/.github\/tools\/vally/);
-  const expectedDirectories = ["/.github/tools/vally"];
+  // GitHub Dependabot rejects npm PRs touching files under .github/ (dependabot/dependabot-core#15721).
+  assert.doesNotMatch(dependabot, /^\s*directory:\s*["']?\/\.github\/tools\/vally\/?["']?\s*(?:#.*)?$/m);
+  const expectedDirectories = [];
   for (const name of await skillNames()) {
     if (existsSync(path.join(root, "skills", name, "package.json"))) {
       expectedDirectories.push(`/skills/${name}`);
