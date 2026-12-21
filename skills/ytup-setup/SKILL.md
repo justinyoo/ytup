@@ -9,7 +9,7 @@ description: >-
   FOR: drafting or validating video.json metadata (use ytup-prepare), uploading or scheduling a new
   video (use ytup-upload), editing an already-uploaded YouTube video (use ytup-update).
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 > [!CAUTION]

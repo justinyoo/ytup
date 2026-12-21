@@ -1,6 +1,6 @@
 {
   "name": "ytup-update",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Preview before/after diff with update --dry-run --json, obtain approval, and update uploaded YouTube videos with ytup.",
   "license": "MIT",
   "skills": "./"

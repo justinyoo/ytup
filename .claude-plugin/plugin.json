@@ -1,6 +1,6 @@
 {
   "name": "ytup",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "AI agent skills for uploading, preparing, updating, and managing YouTube videos with ytup.",
   "author": {
     "name": "Justin Yoo",

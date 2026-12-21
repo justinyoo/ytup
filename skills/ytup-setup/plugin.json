@@ -1,6 +1,6 @@
 {
   "name": "ytup-setup",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Detect or install ytup, guide Google Cloud Desktop OAuth setup, manage profiles and defaults, and troubleshoot auth issues.",
   "license": "MIT",
   "skills": "./"
