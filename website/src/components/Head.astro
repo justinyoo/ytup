@@ -1,0 +1,14 @@
+---
+import DefaultHead from '@astrojs/starlight/components/Head.astro';
+import { getFontStylesheetsForLang } from '../config/locales.js';
+
+const { lang } = Astro.locals.starlightRoute;
+const fontStylesheets = getFontStylesheetsForLang(lang);
+---
+
+<DefaultHead />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+{fontStylesheets.map((href) => (
+  <link rel="stylesheet" href={href} />
+))}

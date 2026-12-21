@@ -1,0 +1,600 @@
+/*
+ * ytup Documentation Theme — Swiss Modernism 2.0 x Neubrutalism Hybrid (Light-only)
+ *
+ * Design split:
+ * - Layout, prose, sidebar, tables, and feature grid: Swiss Modernism 2.0
+ *   (1px hairline rules, 0px corners, 2px top-rule numbered cards, high-contrast ink on white).
+ * - Interactive focal points (hero eyebrow, CTAs, install tabs, Starlight asides, active nav):
+ *   Neubrutalism (2px solid #0A0A0A border, 4-5px hard offset shadow, press-down button states).
+ *
+ * Webfonts are loaded conditionally per locale by src/components/Head.astro:
+ * - EN / base: Space Grotesk + IBM Plex Sans + JetBrains Mono
+ * - KO (lang="ko"): adds 42dot Sans + IBM Plex Sans KR + Nanum Gothic Coding
+ */
+
+:root,
+:root[data-theme='light'] {
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --sl-font: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Brand & Swiss neutral tokens */
+  --ytup-ink: #0a0a0a;
+  --ytup-muted: #4b5563;
+  --ytup-surface: #ffffff;
+  --ytup-surface-alt: #f7f7f5;
+  --ytup-hairline: #e5e7eb;
+  --ytup-crimson: #dc2626;
+  --ytup-crimson-dark: #b91c1c;
+  --ytup-crimson-soft: #fef2f2;
+  --ytup-aside-note: #fffbeb;
+  --ytup-aside-tip: #f0fdf4;
+  --ytup-aside-caution: #fef2f2;
+
+  /* Starlight Light-only palette overrides (also applied on :root for no-JS consistency) */
+  --sl-color-white: #0a0a0a;
+  --sl-color-gray-1: #18181b;
+  --sl-color-gray-2: #374151;
+  --sl-color-gray-3: #4b5563;
+  --sl-color-gray-4: #6b7280;
+  --sl-color-gray-5: #d1d5db;
+  --sl-color-gray-6: #f3f4f6;
+  --sl-color-gray-7: #f7f7f5;
+  --sl-color-black: #ffffff;
+
+  --sl-color-accent-low: #fef2f2;
+  --sl-color-accent: #dc2626;
+  --sl-color-accent-high: #991b1b;
+
+  --sl-color-text: #18181b;
+  --sl-color-text-accent: #dc2626;
+  --sl-color-text-invert: #ffffff;
+
+  --sl-color-bg: #ffffff;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #f7f7f5;
+  --sl-color-bg-inline-code: #f3f4f6;
+  --sl-color-bg-accent: #dc2626;
+
+  --sl-color-hairline-light: #e5e7eb;
+  --sl-color-hairline: #e5e7eb;
+  --sl-color-hairline-shade: #d1d5db;
+
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+
+  /* Expressive Code keeps dark terminal contrast inside Light-only pages */
+  --ec-codeFontFml: var(--sl-font-mono);
+}
+
+/* Korean locale typography override (activated automatically on lang="ko" pages in #24) */
+:root[lang='ko'],
+:root[lang='ko'][data-theme='light'] {
+  --font-display: 'Space Grotesk', '42dot Sans', sans-serif;
+  --sl-font: 'IBM Plex Sans', 'IBM Plex Sans KR', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', 'Nanum Gothic Coding', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[lang='ko'] body {
+  word-break: keep-all;
+}
+
+/* ==================== GLOBAL SWISS TYPOGRAPHY & FOCUS ==================== */
+
+h1,
+h2,
+h3,
+.site-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+h1 {
+  font-weight: 700;
+}
+
+:root[lang='ko'] h1,
+:root[lang='ko'] h2,
+:root[lang='ko'] h3 {
+  font-weight: 800;
+}
+
+:is(a, button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ytup-crimson);
+  outline-offset: 3px;
+}
+
+/* ==================== HEADER & SEARCH ==================== */
+
+header.header {
+  border-bottom: 1px solid var(--ytup-hairline);
+  background: var(--ytup-surface);
+}
+
+.site-title {
+  font-weight: 700;
+  color: var(--ytup-ink);
+  gap: 0.625rem;
+}
+
+site-search button[data-open-modal] {
+  border-radius: 0;
+  border: 1px solid var(--sl-color-gray-5);
+  background: var(--ytup-surface-alt);
+  color: var(--ytup-muted);
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: var(--ytup-ink);
+  color: var(--ytup-ink);
+}
+
+/* Hide trailing divider after social icons when ThemeSelect is omitted and no language switcher is active */
+header.header .right-group:not(:has(starlight-lang-select)) .social-icons::after {
+  display: none;
+}
+
+/* ==================== SIDEBAR & TOC ==================== */
+
+nav.sidebar .sidebar-pane {
+  border-inline-end: 1px solid var(--ytup-hairline);
+}
+
+.sidebar-content a {
+  border-radius: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  font-weight: 700;
+  border: 1.5px solid var(--ytup-ink);
+  box-shadow: 2px 2px 0 var(--ytup-crimson);
+}
+
+starlight-toc a[aria-current='true'] {
+  color: var(--ytup-crimson);
+  font-weight: 600;
+}
+
+/* ==================== MARKDOWN PROSE, TABLES & INLINE CODE ==================== */
+
+.sl-markdown-content code:not(pre code),
+.ytup-home code:not(pre code) {
+  border-radius: 0;
+  border: 1px solid var(--ytup-hairline);
+  background: var(--ytup-surface-alt);
+  color: var(--ytup-ink);
+  font-family: var(--sl-font-mono);
+  font-size: 0.875em;
+  padding: 0.12em 0.35em;
+}
+
+.sl-markdown-content table {
+  border-collapse: collapse;
+  border: 1px solid var(--ytup-hairline);
+}
+
+.sl-markdown-content th {
+  background: var(--ytup-surface-alt);
+  color: var(--ytup-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-bottom: 2px solid var(--ytup-ink);
+}
+
+.sl-markdown-content td {
+  border-bottom: 1px solid var(--ytup-hairline);
+}
+
+/* ==================== NEUBRUTALIST FOCAL POINT: STARLIGHT ASIDES ==================== */
+
+.starlight-aside {
+  border: 2px solid var(--ytup-ink);
+  border-inline-start-width: 2px;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+  background: var(--ytup-aside-note);
+  color: var(--ytup-ink);
+}
+
+.starlight-aside--tip {
+  background: var(--ytup-aside-tip);
+}
+
+.starlight-aside--caution,
+.starlight-aside--danger {
+  background: var(--ytup-aside-caution);
+  box-shadow: 4px 4px 0 var(--ytup-crimson);
+}
+
+.starlight-aside__title {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8125rem;
+  color: var(--ytup-ink);
+}
+
+.starlight-aside--caution .starlight-aside__title,
+.starlight-aside--danger .starlight-aside__title {
+  color: var(--ytup-crimson-dark);
+}
+
+.starlight-aside__content a {
+  color: var(--ytup-crimson-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ==================== NEUBRUTALIST FOCAL POINT: TABS & PAGINATION ==================== */
+
+starlight-tabs [role='tablist'] {
+  border-bottom: 2px solid var(--ytup-ink);
+  gap: 0;
+}
+
+starlight-tabs [role='tab'] {
+  border-radius: 0;
+  font-family: var(--sl-font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ytup-muted);
+  padding: 0.65rem 1.1rem;
+  margin-bottom: -2px;
+  border-bottom: 3px solid transparent;
+}
+
+starlight-tabs [role='tab'][aria-selected='true'] {
+  color: var(--ytup-ink);
+  border-bottom-color: var(--ytup-crimson);
+  background: var(--ytup-surface);
+}
+
+.pagination-links a {
+  border-radius: 0;
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 3px 3px 0 var(--ytup-ink);
+  background: var(--ytup-surface);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.pagination-links a:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--ytup-crimson);
+  border-color: var(--ytup-ink);
+}
+
+/* ==================== SPLASH LANDING PAGE (HOME) ==================== */
+
+.content-panel:has(> .sl-container:empty) {
+  display: none;
+}
+
+.ytup-home {
+  display: flex;
+  flex-direction: column;
+  gap: 4rem;
+  padding-block: 1.5rem 3rem;
+}
+
+.ytup-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .ytup-hero {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+}
+
+.ytup-eyebrow {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  padding: 0.25rem 0.65rem;
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 3px 3px 0 var(--ytup-ink);
+  background: var(--ytup-crimson-soft);
+  color: var(--ytup-crimson);
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ytup-hero-title {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4.4vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--ytup-ink);
+}
+
+.ytup-hero-lead {
+  margin: 0 0 1.75rem;
+  font-size: 1.075rem;
+  line-height: 1.68;
+  color: var(--ytup-muted);
+  max-width: 56ch;
+}
+
+.ytup-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  align-items: center;
+}
+
+.ytup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.4rem;
+  border-radius: 0;
+  border: 2px solid var(--ytup-ink);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ytup-btn--primary {
+  background: var(--ytup-ink);
+  color: var(--ytup-surface);
+  box-shadow: 4px 4px 0 var(--ytup-crimson);
+}
+
+.ytup-btn--primary:hover {
+  color: var(--ytup-surface);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ytup-crimson);
+}
+
+.ytup-btn--primary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ytup-crimson);
+}
+
+.ytup-btn--secondary {
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+}
+
+.ytup-btn--secondary:hover {
+  color: var(--ytup-ink);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ytup-ink);
+}
+
+.ytup-btn--secondary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ytup-ink);
+}
+
+/* Neubrutalist install tabs panel */
+.ytup-install-panel {
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 5px 5px 0 var(--ytup-ink);
+  background: var(--ytup-surface);
+  padding: 0;
+}
+
+.ytup-install-panel starlight-tabs {
+  margin: 0;
+}
+
+.ytup-install-panel starlight-tabs [role='tablist'] {
+  background: var(--ytup-surface-alt);
+  padding-inline: 0.25rem;
+}
+
+.ytup-install-panel starlight-tabs [role='tabpanel'] {
+  margin-top: 0;
+  padding: 1rem;
+}
+
+.ytup-install-panel .expressive-code {
+  margin: 0;
+}
+
+.ytup-install-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ytup-muted);
+}
+
+/* Swiss section header & 2px top-rule feature grid */
+.ytup-section {
+  border-top: 1px solid var(--ytup-hairline);
+  padding-top: 2.5rem;
+}
+
+.ytup-kicker {
+  margin: 0 0 1.5rem;
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ytup-crimson);
+}
+
+.ytup-features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem 1.75rem;
+}
+
+@media (max-width: 56rem) {
+  .ytup-features-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .ytup-features-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ytup-feature-card {
+  border-top: 2px solid var(--ytup-ink);
+  padding-top: 1.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  transition: border-color 180ms ease;
+}
+
+.ytup-feature-card:hover {
+  border-top-color: var(--ytup-crimson);
+}
+
+.ytup-feature-num {
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ytup-crimson);
+}
+
+.ytup-feature-card h3 {
+  margin: 0;
+  font-size: 1.075rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ytup-ink);
+}
+
+.ytup-feature-card p {
+  margin: 0;
+  font-size: 0.925rem;
+  line-height: 1.62;
+  color: var(--ytup-muted);
+}
+
+/* Diataxis quick-navigation & static endpoints strip */
+.ytup-routes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+@media (max-width: 60rem) {
+  .ytup-routes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .ytup-routes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ytup-route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.15rem;
+  border: 2px solid var(--ytup-ink);
+  box-shadow: 4px 4px 0 var(--ytup-ink);
+  background: var(--ytup-surface);
+  text-decoration: none;
+  color: var(--ytup-ink);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ytup-route-card:hover {
+  color: var(--ytup-ink);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ytup-crimson);
+}
+
+.ytup-route-label {
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ytup-crimson);
+}
+
+.ytup-route-card strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.ytup-route-card span:last-child {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--ytup-muted);
+}
+
+.ytup-endpoints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--ytup-hairline);
+  background: var(--ytup-surface-alt);
+}
+
+.ytup-endpoints-label {
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ytup-muted);
+  margin-inline-end: 0.5rem;
+}
+
+.ytup-endpoint-chip {
+  font-family: var(--sl-font-mono);
+  font-size: 0.8rem;
+  padding: 0.35rem 0.65rem;
+  border: 1.5px solid var(--ytup-ink);
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ytup-endpoint-chip:hover {
+  background: var(--ytup-ink);
+  color: var(--ytup-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytup-btn,
+  .ytup-route-card,
+  .ytup-feature-card,
+  .pagination-links a,
+  site-search button[data-open-modal],
+  .ytup-endpoint-chip {
+    transition: none;
+  }
+
+  .ytup-btn:hover,
+  .ytup-btn:active,
+  .ytup-route-card:hover,
+  .pagination-links a:hover {
+    transform: none;
+  }
+}

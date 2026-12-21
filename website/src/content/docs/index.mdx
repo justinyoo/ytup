@@ -1,0 +1,125 @@
+---
+title: ytup — Upload & Publish YouTube Videos from the Terminal
+description: Upload, update, and publish YouTube videos from the terminal with pre-upload validation, private-first auto-resume, profiles, localizations, and AI agent skills.
+template: splash
+editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/index.mdx
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+<div class="ytup-home not-content">
+  <section class="ytup-hero" aria-label="Introduction">
+    <div>
+      <div class="ytup-eyebrow">CLI for YouTube Publishing</div>
+      <h1 id="_top" class="ytup-hero-title">Upload, update, and publish YouTube videos from your terminal.</h1>
+      <p class="ytup-hero-lead">{'Validate against YouTube limits first, upload privately with automatic resume, attach thumbnails, captions, playlists, and multilingual localizations, and automate safely with '}<code>{'--dry-run'}</code>{' and '}<code>{'--json'}</code>{'.'}</p>
+      <div class="ytup-cta-row">
+        <a class="ytup-btn ytup-btn--primary" href="/ytup/getting-started/quickstart/">Get Started →</a>
+        <a class="ytup-btn ytup-btn--secondary" href="/ytup/reference/commands/">Commands &amp; Schema</a>
+      </div>
+    </div>
+
+    <div class="ytup-install-panel">
+      <Tabs syncKey="install">
+        <TabItem label="npm">
+```bash
+npm install --global @ytup/cli
+ytup --help
+```
+          <p class="ytup-install-note">{'Node.js 22+ · Installs only the self-contained native binary for your OS/CPU via '}<code>{'@ytup/*'}</code>{'. No .NET runtime required.'}</p>
+        </TabItem>
+        <TabItem label=".NET">
+```bash
+dotnet tool install --global ytup
+ytup --help
+```
+          <p class="ytup-install-note">{'.NET 10 SDK+ · Self-contained RID packages for Windows, macOS, and Linux ('}<code>{'x64'}</code>{'/'}<code>{'arm64'}</code>{').'}</p>
+        </TabItem>
+        <TabItem label="npx">
+```bash
+npx @ytup/cli auth status
+npx -y @ytup/cli --help
+```
+          <p class="ytup-install-note">{'Run on demand without installing globally. Always use scoped '}<code>{'@ytup/cli'}</code>{'; pass '}<code>{'-y'}</code>{' in scripts and agent workflows.'}</p>
+        </TabItem>
+        <TabItem label="dnx">
+```bash
+dnx ytup -- auth status
+dnx ytup -- --help
+```
+          <p class="ytup-install-note">{'Run directly from nuget.org (.NET 10 SDK+). Keep '}<code>{'--'}</code>{' before '}<code>{'ytup'}</code>{' commands and flags.'}</p>
+        </TabItem>
+      </Tabs>
+    </div>
+  </section>
+
+  <section class="ytup-section" aria-label="Core capabilities">
+    <p class="ytup-kicker">Core Capabilities</p>
+    <div class="ytup-features-grid">
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">01</span>
+        <h3>Private-first &amp; Auto-resume</h3>
+        <p>{'Uploads every video as private first, applies thumbnail, captions, and playlist, then publishes or schedules. Re-running resumes seamlessly if any step fails.'}</p>
+      </div>
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">02</span>
+        <h3>Update with Before/After Diff</h3>
+        <p>{'Edit uploaded videos via '}<code>{'ytup update'}</code>{' and inspect metadata, localization, caption, playlist, and schedule diffs with '}<code>{'--dry-run'}</code>{'.'}</p>
+      </div>
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">03</span>
+        <h3>Least-privilege OAuth &amp; PKCE</h3>
+        <p>{'Uses a Desktop app OAuth client with PKCE (S256), loopback '}<code>{'state'}</code>{' validation, DPAPI/'}<code>{'0600'}</code>{' storage, and optional '}<code>{'--upload-only'}</code>{' scope.'}</p>
+      </div>
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">04</span>
+        <h3>Multi-account Profiles &amp; Defaults</h3>
+        <p>{'Separate Google accounts and YouTube channels into named profiles with isolated progress and reusable per-profile '}<code>{'ytup defaults'}</code>{'.'}</p>
+      </div>
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">05</span>
+        <h3>Multilingual Localizations</h3>
+        <p>{'Author, merge, update, and remove localized titles and '}<code>{'descriptionFile'}</code>{' entries with VS Code JSON Schema completion.'}</p>
+      </div>
+      <div class="ytup-feature-card">
+        <span class="ytup-feature-num">06</span>
+        <h3>AI Agent Skills &amp; /llms.txt</h3>
+        <p>{'Ships four safety-gated Agent Skills (Copilot CLI, Claude Code, Codex, Cursor, Gemini) plus machine-readable '}<code>{'--json'}</code>{' and hosted '}<code>{'/llms.txt'}</code>{'.'}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ytup-section" aria-label="Documentation sections">
+    <p class="ytup-kicker">Explore the Docs (Diátaxis)</p>
+    <div class="ytup-routes-grid">
+      <a class="ytup-route-card" href="/ytup/getting-started/quickstart/">
+        <span class="ytup-route-label">Getting Started</span>
+        <strong>Quickstart &amp; OAuth Setup</strong>
+        <span>{'Preview locally with '}<code>{'--dry-run'}</code>{', install via npm or .NET, and configure Google Cloud Desktop OAuth once.'}</span>
+      </a>
+      <a class="ytup-route-card" href="/ytup/guides/uploading/">
+        <span class="ytup-route-label">Guides</span>
+        <strong>Upload, Update &amp; Automate</strong>
+        <span>Task-oriented workflows for profiles, multilingual localizations, CI scripts, and AI coding agents.</span>
+      </a>
+      <a class="ytup-route-card" href="/ytup/reference/commands/">
+        <span class="ytup-route-label">Reference</span>
+        <strong>Commands, Schema &amp; Quota</strong>
+        <span>Full CLI flags, JSON metadata precedence, YouTube API validation rules, and daily quota costs.</span>
+      </a>
+      <a class="ytup-route-card" href="/ytup/architecture/overview/">
+        <span class="ytup-route-label">Architecture</span>
+        <strong>Security &amp; Supply Chain</strong>
+        <span>Resumable upload pipeline, OAuth PKCE/DPAPI security model, RID/npm packaging, and Trusted Publishing.</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="ytup-endpoints" aria-label="Static machine-readable endpoints">
+    <span class="ytup-endpoints-label">Hosted Endpoints</span>
+    <a class="ytup-endpoint-chip" href="/ytup/schemas/ytup.schema.json">/schemas/ytup.schema.json</a>
+    <a class="ytup-endpoint-chip" href="/ytup/llms.txt">/llms.txt</a>
+    <a class="ytup-endpoint-chip" href="/ytup/llms-full.txt">/llms-full.txt</a>
+    <a class="ytup-endpoint-chip" href="/ytup/llms-small.txt">/llms-small.txt</a>
+  </section>
+</div>
