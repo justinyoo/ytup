@@ -11,7 +11,7 @@ Supply-chain controls, NuGet RID and npm native-binary packaging, CI/CD workflow
   - **NuGet**: one grouped weekly pull request. Because Dependabot does not regenerate lock files for projects that reference an updated project ([dependabot/dependabot-core#13950](https://github.com/dependabot/dependabot-core/issues/13950)), run `dotnet restore --force-evaluate` on the PR branch and push updated lock files before merging.
   - **.NET SDK**: opens pull requests only for new major versions, since `global.json` rolls forward (`latestFeature`) across feature bands and patches.
   - **GitHub Actions**: one grouped weekly pull request; every action in `.github/workflows/` is pinned to a full 40-character commit SHA with least-privilege `permissions`.
-  - **npm (`/.github/tools/vally`)**: weekly updates with a 7-day cooldown for the pinned Vally skill validation tooling.
+  - **Vally tooling (`/.github/tools/vally`)**: intentionally omitted from Dependabot because GitHub Dependabot rejects npm pull requests modifying files under `.github/` with HTTP 400 ([dependabot/dependabot-core#15721](https://github.com/dependabot/dependabot-core/issues/15721)); update `.github/tools/vally/package.json` and `package-lock.json` manually when upgrading `@microsoft/vally-cli`.
 - **Tag-derived versioning**: `MinVer` (`Directory.Build.props`, `MinVerTagPrefix=v`, `MinVerMinimumMajorMinor=0.3`) derives assembly and package versions from `v*` Git tags at compile/pack time (never restore time), keeping `packages.lock.json` stable across commits and tags.
 
 ## NuGet RID-specific `.NET tool` packaging
