@@ -440,3 +440,11 @@ Google.Apis.Auth/
 
 # Skill validation output
 vally-results/
+
+# Documentation website build and synced assets
+website/.astro/
+website/dist/
+website/public/schemas/
+website/public/favicon.svg
+website/src/assets/icon.svg
+
