@@ -1,7 +1,9 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
-import { REPO_GITHUB_URL, SITE_BASE } from '../config/locales.js';
+import { REPO_GITHUB_URL, SITE_BASE, getUiStringsForLang } from '../config/locales.js';
 
+const { lang } = Astro.locals.starlightRoute;
+const ui = getUiStringsForLang(lang);
 const base = SITE_BASE.replace(/\/+$/, '');
 const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/@ytup/cli';
 const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
@@ -9,7 +11,13 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 
 <DefaultFooter />
 
-<div class="ytup-site-footer not-content" role="contentinfo" aria-label="Site resources and legal notice">
+<div
+	class="ytup-site-footer not-content"
+	role="contentinfo"
+	aria-label="Site resources and legal notice"
+	data-expand-label={ui.expandAll}
+	data-collapse-label={ui.collapseAll}
+>
 	<div class="ytup-site-footer__top">
 		<div class="ytup-site-footer__brand">
 			<span><strong class="ytup-site-footer__name">ytup</strong> © 2026 Justin Yoo</span>
@@ -57,10 +65,7 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 	</div>
 
 	<div class="ytup-site-footer__legal">
-		<span>
-			ytup is an independent open-source project and is not affiliated with Google LLC or YouTube.
-			YouTube is a trademark of Google LLC.
-		</span>
+		<span>{ui.legalNotice}</span>
 		<span class="ytup-site-footer__credits">
 			Built with <a href="https://astro.build/">Astro</a> &amp; <a href="https://starlight.astro.build/">Starlight</a>
 		</span>
@@ -174,9 +179,9 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 
 	// Enhance any consecutive group of 2+ <details> accordions with an Expand all / Collapse all toggle.
 	const markdownRoots = document.querySelectorAll<HTMLElement>('.sl-markdown-content');
-	const isKorean = document.documentElement.lang.toLowerCase().startsWith('ko');
-	const expandLabel = isKorean ? '모두 펼치기' : 'Expand all';
-	const collapseLabel = isKorean ? '모두 접기' : 'Collapse all';
+	const footerEl = document.querySelector<HTMLElement>('.ytup-site-footer');
+	const expandLabel = footerEl?.dataset.expandLabel || 'Expand all';
+	const collapseLabel = footerEl?.dataset.collapseLabel || 'Collapse all';
 
 	for (const root of markdownRoots) {
 		const children = [...root.children];
@@ -227,12 +232,15 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 	const mermaidHosts = document.querySelectorAll<HTMLElement>('.ytup-mermaid');
 	if (mermaidHosts.length > 0) {
 		import('mermaid').then(async ({ default: mermaid }) => {
+			const computedFont =
+				getComputedStyle(document.documentElement).getPropertyValue('--sl-font').trim() ||
+				'"IBM Plex Sans", system-ui, sans-serif';
 			mermaid.initialize({
 				startOnLoad: false,
 				securityLevel: 'strict',
 				theme: 'base',
 				themeVariables: {
-					fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+					fontFamily: computedFont,
 					fontSize: '14px',
 					background: '#ffffff',
 					primaryColor: '#ffffff',

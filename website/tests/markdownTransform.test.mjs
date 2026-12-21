@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import {
   BASE_FONT_STYLESHEET,
   LOCALE_FONT_STYLESHEETS,
   getFontStylesheetsForLang,
+  getUiStringsForLang,
 } from '../src/config/locales.js';
 import {
+  checkLocalizedDocOutdated,
+  computeNormalizedSha256,
+} from '../src/lib/localizationState.js';
+import {
   bashToPowerShell,
+  buildOutdatedBannerMarkdown,
   extractMermaidDiagrams,
   extractTabGroups,
   renderMermaidBlockHtml,
@@ -66,18 +75,22 @@ test('rewriteLinkTarget maps docs-internal links with base path and preserves lo
     '/ytup/',
   );
 
-  // Future #24 Korean locale routes
+  // Multi-locale routes (ko-kr, ja-jp, zh-cn, es-es, pt-br)
   assert.equal(
-    rewriteLinkTarget('installation.md#using-npx', 'docs/ko/getting-started/quickstart.md'),
-    '/ytup/ko/getting-started/installation/#using-npx',
+    rewriteLinkTarget('installation.md#설치-없이-실행하기', 'docs/ko-kr/getting-started/quickstart.md'),
+    '/ytup/ko-kr/getting-started/installation/#설치-없이-실행하기',
   );
   assert.equal(
-    rewriteLinkTarget('../guides/uploading.md', 'docs/ko/getting-started/quickstart.md'),
-    '/ytup/ko/guides/uploading/',
+    rewriteLinkTarget('../guides/uploading.md', 'docs/ja-jp/getting-started/quickstart.md'),
+    '/ytup/ja-jp/guides/uploading/',
   );
   assert.equal(
-    rewriteLinkTarget('../README.md', 'docs/ko/getting-started/quickstart.md'),
-    '/ytup/ko/',
+    rewriteLinkTarget('../README.md', 'docs/ko-kr/getting-started/quickstart.md'),
+    '/ytup/ko-kr/',
+  );
+  assert.equal(
+    rewriteLinkTarget('../../../CONTRIBUTING.md', 'docs/zh-cn/getting-started/installation.md'),
+    'https://github.com/justinyoo/ytup/blob/main/CONTRIBUTING.md',
   );
 });
 
@@ -128,24 +141,112 @@ test('rewriteBodyLinksAndCallouts converts portable Note/Tip/Warning blockquotes
   assert.match(out, /> \*\*Note:\*\* Inside fence stays verbatim \[ref\]\(installation\.md\)\./);
 });
 
-test('getFontStylesheetsForLang loads Korean webfonts only for ko locales', () => {
-  const enSheets = getFontStylesheetsForLang('en');
-  assert.deepEqual(enSheets, [BASE_FONT_STYLESHEET]);
-  assert.ok(!enSheets.some((url) => url.includes('IBM+Plex+Sans+KR')));
-  assert.ok(!enSheets.some((url) => url.includes('42dot+Sans')));
-  assert.ok(!enSheets.some((url) => url.includes('Nanum+Gothic+Coding')));
+test('rewriteBodyLinksAndCallouts converts localized callouts and GitHub alert syntax across locales', () => {
+  const ko = rewriteBodyLinksAndCallouts(
+    '> **참고:** [설치](installation.md)를 확인합니다.\n\n> **주의:** 비밀 파일을 삭제하지 마십시오.',
+    'docs/ko-kr/getting-started/quickstart.md',
+  );
+  assert.match(ko, /:::note\n\[설치\]\(\/ytup\/ko-kr\/getting-started\/installation\/\)를 확인합니다\.\n:::/);
+  assert.match(ko, /:::caution\n비밀 파일을 삭제하지 마십시오\.\n:::/);
 
-  const enUsSheets = getFontStylesheetsForLang('en-US');
-  assert.deepEqual(enUsSheets, [BASE_FONT_STYLESHEET]);
+  const ja = rewriteBodyLinksAndCallouts(
+    '> **注：** テストモードで確認します。\n\n> **注意：** 削除すると戻せません。',
+    'docs/ja-jp/getting-started/google-cloud-setup.md',
+  );
+  assert.match(ja, /:::note\nテストモードで確認します。\n:::/);
+  assert.match(ja, /:::caution\n削除すると戻せません。\n:::/);
 
-  const koSheets = getFontStylesheetsForLang('ko');
+  const zh = rewriteBodyLinksAndCallouts(
+    '> **说明：** 先运行预览。\n\n> [!CAUTION]\n> 删除后不可恢复。',
+    'docs/zh-cn/getting-started/google-cloud-setup.md',
+  );
+  assert.match(zh, /:::note\n先运行预览。\n:::/);
+  assert.match(zh, /:::caution\n删除后不可恢复。\n:::/);
+
+  const esPt = rewriteBodyLinksAndCallouts(
+    '> **Precaución:** Revisa los permisos.\n\n> **Observação:** Use `--dry-run`.',
+    'docs/es-es/getting-started/quickstart.md',
+  );
+  assert.match(esPt, /:::caution\nRevisa los permisos\.\n:::/);
+  assert.match(esPt, /:::note\nUse `--dry-run`\.\n:::/);
+});
+
+test('getFontStylesheetsForLang loads CJK webfonts strictly per locale and keeps Latin locales lightweight', () => {
+  for (const latinTag of ['en', 'en-US', 'es', 'es-ES', 'pt', 'pt-BR']) {
+    const sheets = getFontStylesheetsForLang(latinTag);
+    assert.deepEqual(sheets, [BASE_FONT_STYLESHEET], `${latinTag} should only load base Latin fonts`);
+  }
+
+  const koSheets = getFontStylesheetsForLang('ko-KR');
   assert.deepEqual(koSheets, [BASE_FONT_STYLESHEET, LOCALE_FONT_STYLESHEETS.ko]);
   assert.ok(koSheets[1].includes('42dot+Sans'));
   assert.ok(koSheets[1].includes('IBM+Plex+Sans+KR'));
   assert.ok(koSheets[1].includes('Nanum+Gothic+Coding'));
 
-  const koKrSheets = getFontStylesheetsForLang('ko-KR');
-  assert.deepEqual(koKrSheets, [BASE_FONT_STYLESHEET, LOCALE_FONT_STYLESHEETS.ko]);
+  const jaSheets = getFontStylesheetsForLang('ja-JP');
+  assert.deepEqual(jaSheets, [BASE_FONT_STYLESHEET, LOCALE_FONT_STYLESHEETS.ja]);
+  assert.ok(jaSheets[1].includes('LINE+Seed+JP'));
+  assert.ok(jaSheets[1].includes('IBM+Plex+Sans+JP'));
+  assert.ok(jaSheets[1].includes('M+PLUS+1+Code'));
+
+  const zhSheets = getFontStylesheetsForLang('zh-CN');
+  assert.deepEqual(zhSheets, [BASE_FONT_STYLESHEET, LOCALE_FONT_STYLESHEETS.zh]);
+  assert.ok(zhSheets[1].includes('Noto+Sans+SC'));
+});
+
+test('checkLocalizedDocOutdated detects hash drift and buildOutdatedBannerMarkdown formats localized caution aside', async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'ytup-loc-state-'));
+  try {
+    await mkdir(path.join(tempRoot, 'docs', 'getting-started'), { recursive: true });
+    await mkdir(path.join(tempRoot, '.github', 'localization-state'), { recursive: true });
+
+    const originalEn = '# Quickstart\r\n\r\nHello world.\r\n';
+    await writeFile(path.join(tempRoot, 'docs', 'getting-started', 'quickstart.md'), originalEn, 'utf8');
+
+    const recordedHash = computeNormalizedSha256('# Quickstart\n\nHello world.\n');
+    await writeFile(
+      path.join(tempRoot, '.github', 'localization-state', 'ko-kr.json'),
+      JSON.stringify({
+        version: 1,
+        files: {
+          'docs/getting-started/quickstart.md': {
+            source_commit: null,
+            source_sha256: recordedHash,
+            localized_sha256: 'abc',
+          },
+        },
+      }),
+      'utf8',
+    );
+
+    const fresh = await checkLocalizedDocOutdated({
+      repoRoot: tempRoot,
+      locale: 'ko-kr',
+      sourceRepoRelPath: 'docs/getting-started/quickstart.md',
+    });
+    assert.equal(fresh.outdated, false);
+
+    // Mutate English source -> must flag outdated
+    await writeFile(
+      path.join(tempRoot, 'docs', 'getting-started', 'quickstart.md'),
+      '# Quickstart\n\nUpdated content.\n',
+      'utf8',
+    );
+    const stale = await checkLocalizedDocOutdated({
+      repoRoot: tempRoot,
+      locale: 'ko-kr',
+      sourceRepoRelPath: 'docs/getting-started/quickstart.md',
+    });
+    assert.equal(stale.outdated, true);
+
+    const banner = buildOutdatedBannerMarkdown('ko-KR', '/ytup/getting-started/quickstart/');
+    assert.match(banner, /^:::caution\[/);
+    assert.ok(banner.includes(getUiStringsForLang('ko-KR').outdatedTitle));
+    assert.ok(banner.includes('(/ytup/getting-started/quickstart/)'));
+    assert.match(banner, /\n:::$/);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test('bashToPowerShell converts trailing backslash continuations to backticks while preserving comments', () => {

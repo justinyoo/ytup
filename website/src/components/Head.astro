@@ -1,10 +1,16 @@
 ---
 import DefaultHead from '@astrojs/starlight/components/Head.astro';
 import { SITE_BASE, getFontStylesheetsForLang } from '../config/locales.js';
+import {
+	buildClarityBootstrapScript,
+	buildGaBootstrapScript,
+	resolveAnalyticsConfig,
+} from '../lib/analytics.js';
 
 const { lang } = Astro.locals.starlightRoute;
 const fontStylesheets = getFontStylesheetsForLang(lang);
 const base = SITE_BASE.replace(/\/+$/, '');
+const { gaMeasurementId, clarityProjectId } = resolveAnalyticsConfig(import.meta.env);
 ---
 
 <DefaultHead />
@@ -15,6 +21,19 @@ const base = SITE_BASE.replace(/\/+$/, '');
 {fontStylesheets.map((href) => (
   <link rel="stylesheet" href={href} />
 ))}
+{gaMeasurementId && (
+  <>
+    <link rel="preconnect" href="https://www.googletagmanager.com" />
+    <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`}></script>
+    <script is:inline set:html={buildGaBootstrapScript(gaMeasurementId)} />
+  </>
+)}
+{clarityProjectId && (
+  <>
+    <link rel="preconnect" href="https://www.clarity.ms" />
+    <script is:inline set:html={buildClarityBootstrapScript(clarityProjectId)} />
+  </>
+)}
 {/* Restore synced <ytup-tabs> selection before first paint on portable docs/ pages (shares Starlight's storage key). */}
 <script is:inline>
 	(() => {

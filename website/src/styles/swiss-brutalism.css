@@ -8,8 +8,10 @@
  *   Neubrutalism (2px solid #0A0A0A border, 4-5px hard offset shadow, press-down button states).
  *
  * Webfonts are loaded conditionally per locale by src/components/Head.astro:
- * - EN / base: Space Grotesk + IBM Plex Sans + JetBrains Mono
- * - KO (lang="ko"): adds 42dot Sans + IBM Plex Sans KR + Nanum Gothic Coding
+ * - EN / ES / PT (base): Space Grotesk + IBM Plex Sans + JetBrains Mono (latin + latin-ext)
+ * - KO (lang="ko-KR"): adds 42dot Sans + IBM Plex Sans KR + Nanum Gothic Coding
+ * - JA (lang="ja-JP"): adds LINE Seed JP + IBM Plex Sans JP + M PLUS 1 Code
+ * - ZH (lang="zh-CN"): adds Noto Sans SC (dynamic unicode-range)
  */
 
 :root,
@@ -68,16 +70,40 @@
   --ec-codeFontFml: var(--sl-font-mono);
 }
 
-/* Korean locale typography override (activated automatically on lang="ko" pages in #24) */
-:root[lang='ko'],
-:root[lang='ko'][data-theme='light'] {
+/* Korean locale typography override (matches lang="ko" and lang="ko-KR") */
+:root[lang^='ko'],
+:root[lang^='ko'][data-theme='light'] {
   --font-display: 'Space Grotesk', '42dot Sans', sans-serif;
   --sl-font: 'IBM Plex Sans', 'IBM Plex Sans KR', system-ui, sans-serif;
   --sl-font-mono: 'JetBrains Mono', 'Nanum Gothic Coding', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-:root[lang='ko'] body {
+:root[lang^='ko'] body {
   word-break: keep-all;
+}
+
+/* Japanese locale typography override (matches lang="ja" and lang="ja-JP") */
+:root[lang^='ja'],
+:root[lang^='ja'][data-theme='light'] {
+  --font-display: 'Space Grotesk', 'LINE Seed JP', sans-serif;
+  --sl-font: 'IBM Plex Sans', 'IBM Plex Sans JP', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', 'M PLUS 1 Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[lang^='ja'] body {
+  line-break: strict;
+}
+
+/* Simplified Chinese locale typography override (matches lang="zh" and lang="zh-CN") */
+:root[lang^='zh'],
+:root[lang^='zh'][data-theme='light'] {
+  --font-display: 'Space Grotesk', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --sl-font: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', 'Sarasa Mono SC', 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[lang^='zh'] body {
+  line-break: strict;
 }
 
 /* ==================== GLOBAL SWISS TYPOGRAPHY & FOCUS ==================== */
@@ -98,10 +124,22 @@ h1 {
   font-weight: 700;
 }
 
-:root[lang='ko'] h1,
-:root[lang='ko'] h2,
-:root[lang='ko'] h3 {
+:root[lang^='ko'] h1,
+:root[lang^='ko'] h2,
+:root[lang^='ko'] h3,
+:root[lang^='ja'] h1,
+:root[lang^='ja'] h2,
+:root[lang^='ja'] h3,
+:root[lang^='zh'] h1,
+:root[lang^='zh'] h2,
+:root[lang^='zh'] h3 {
   font-weight: 800;
+}
+
+:root[lang^='ja'] h1,
+:root[lang^='ja'] h2,
+:root[lang^='ja'] h3 {
+  font-feature-settings: 'palt';
 }
 
 :is(a, button, input, select, summary, [tabindex]):focus-visible {
@@ -114,6 +152,22 @@ h1 {
 header.header {
   border-bottom: 1px solid var(--ytup-hairline);
   background: var(--ytup-surface);
+}
+
+/* Keep the desktop search bar identically centered across splash landing and doc pages */
+@media (min-width: 50rem) {
+  header.header > .header {
+    grid-template-columns: minmax(auto, 1fr) minmax(12rem, 22rem) minmax(auto, 1fr);
+  }
+
+  header.header > .header > :nth-child(2) {
+    justify-content: center;
+    width: 100%;
+  }
+
+  header.header > .header > .right-group {
+    justify-self: end;
+  }
 }
 
 .site-title {
@@ -138,6 +192,13 @@ site-search button[data-open-modal]:hover {
 /* Hide trailing divider after social icons when ThemeSelect is omitted and no language switcher is active */
 header.header .right-group:not(:has(starlight-lang-select)) .social-icons::after {
   display: none;
+}
+
+/* Swiss-Brutalist framing for Starlight language selector */
+starlight-lang-select select {
+  border-radius: 0;
+  font-family: var(--sl-font);
+  font-weight: 500;
 }
 
 /* Match header GitHub icon color with footer icons (neutral at rest, crimson on hover) and scale up */

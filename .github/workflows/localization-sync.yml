@@ -1,0 +1,272 @@
+name: Localization Sync
+
+on:
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'docs/README.md'
+      - 'docs/getting-started/**'
+      - 'docs/guides/**'
+      - 'docs/reference/**'
+      - 'docs/architecture/**'
+      - 'skills/README.md'
+      - 'skills/*/README.md'
+      - 'website/src/content/docs/index.mdx'
+      - 'website/src/data/home/root.js'
+      - '.github/localization-state/**'
+      - '.github/scripts/check-localization-sync.mjs'
+      - '.github/skills/localizations/**'
+      - '.github/workflows/localization-sync.yml'
+      - 'tests/localization/**'
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'docs/README.md'
+      - 'docs/getting-started/**'
+      - 'docs/guides/**'
+      - 'docs/reference/**'
+      - 'docs/architecture/**'
+      - 'skills/README.md'
+      - 'skills/*/README.md'
+      - 'website/src/content/docs/index.mdx'
+      - 'website/src/data/home/root.js'
+  workflow_dispatch:
+    inputs:
+      locales:
+        description: 'Optional comma-separated locales to sync (empty = all supported locales)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Report localization drift only without running Copilot or opening a PR'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'localization-sync-main' || format('localization-sync-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check localization drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      has_drift: ${{ steps.audit.outputs.has_drift }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Run localization sync unit tests
+        run: node --test "tests/localization/*.test.mjs"
+
+      - name: Audit localization baselines
+        id: audit
+        env:
+          INPUT_LOCALES: ${{ inputs.locales }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${INPUT_LOCALES}" ]; then
+            args+=(--locale "${INPUT_LOCALES}")
+          fi
+
+          node .github/scripts/check-localization-sync.mjs "${args[@]}" --markdown >> "$GITHUB_STEP_SUMMARY"
+
+          has_drift=$(node .github/scripts/check-localization-sync.mjs "${args[@]}" --json | node -e '
+            let raw = "";
+            process.stdin.on("data", (chunk) => { raw += chunk; });
+            process.stdin.on("end", () => {
+              const report = JSON.parse(raw);
+              process.stdout.write(report.hasIssues ? "true" : "false");
+            });
+          ')
+          echo "has_drift=${has_drift}" >> "$GITHUB_OUTPUT"
+          echo "Localization drift detected: ${has_drift}"
+
+  sync:
+    name: Sync translations via Rolling PR
+    needs: check
+    if: >-
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main')
+        || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+      && needs.check.outputs.has_drift == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      copilot-requests: write
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install GitHub Copilot CLI
+        run: npm install --global @github/copilot
+
+      - name: Run incremental localization with Copilot CLI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_LOCALES: ${{ inputs.locales }}
+        run: |
+          set -euo pipefail
+          args=()
+          scope_note="all supported locales"
+          if [ -n "${INPUT_LOCALES}" ]; then
+            args+=(--locale "${INPUT_LOCALES}")
+            scope_note="locales: ${INPUT_LOCALES}"
+          fi
+
+          drift_json=$(node .github/scripts/check-localization-sync.mjs "${args[@]}" --json)
+
+          prompt=$(cat <<EOF
+          Follow .github/skills/localizations/SKILL.md and each locale's rules/<locale>.md strictly to synchronize ytup documentation for ${scope_note}.
+
+          Use the JSON drift report below to update ONLY stale, missing, human-edited, or orphaned localized files:
+          - For stale files with a non-null source_commit, inspect the incremental diff with \`git --no-pager diff <source_commit> -- <source-path>\` and update only affected sections.
+          - Translate explanatory human-language code comments and Mermaid descriptive labels (wrapped in double quotes) while preserving commands, flags, identifiers, URLs, tab markers, and README language switcher bars.
+          - Apply the 2-pass translator -> evaluator rubric (Tier A = 5, Tier B >= 4) before saving.
+          - NEVER modify English source files, C# source code, scripts, or workflows.
+          - After finishing, run \`node .github/scripts/check-localization-sync.mjs --write-state --prune\` (with --locale if scoped).
+
+          Drift report:
+          ${drift_json}
+          EOF
+          )
+
+          copilot \
+            --autopilot \
+            --no-ask-user \
+            --no-auto-update \
+            --add-dir . \
+            --allow-tool 'write' \
+            --allow-tool 'shell(git --no-pager:*)' \
+            --allow-tool 'shell(node .github/scripts/check-localization-sync.mjs:*)' \
+            --deny-tool 'shell(git push:*)' \
+            --deny-tool 'shell(git commit:*)' \
+            -p "$prompt"
+
+      - name: Enforce localized-only change boundary
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            import { discoverSupportedLocales } from "./.github/scripts/check-localization-sync.mjs";
+
+            const locales = await discoverSupportedLocales(process.cwd());
+            const status = execFileSync("git", ["status", "--porcelain", "-z"], { encoding: "utf8" });
+            const entries = status.split("\0").filter(Boolean);
+            const allowedPatterns = locales.flatMap((loc) => {
+              const esc = loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              return [
+                new RegExp(`^README\\.${esc}\\.md$`),
+                new RegExp(`^docs/${esc}/.+\\.md$`),
+                new RegExp(`^skills/README\\.${esc}\\.md$`),
+                new RegExp(`^skills/[^/]+/README\\.${esc}\\.md$`),
+                new RegExp(`^website/src/content/docs/${esc}/index\\.mdx$`),
+                new RegExp(`^website/src/data/home/${esc}\\.js$`),
+                new RegExp(`^\\.github/localization-state/${esc}\\.json$`),
+              ];
+            });
+
+            for (const entry of entries) {
+              const file = entry.slice(3);
+              if (!allowedPatterns.some((re) => re.test(file))) {
+                console.error(`::error::Localization sync attempted to modify non-localized path: ${file}`);
+                process.exit(1);
+              }
+            }
+          '
+
+      - name: Validate localized links, skills, sync state, and website build
+        env:
+          INPUT_LOCALES: ${{ inputs.locales }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${INPUT_LOCALES}" ]; then
+            args+=(--locale "${INPUT_LOCALES}")
+          fi
+
+          node .github/scripts/check-localization-sync.mjs "${args[@]}" --strict
+          dotnet restore --locked-mode
+          dotnet test --no-restore
+          node --test "tests/skills/*.test.mjs"
+          node --test "tests/localization/*.test.mjs"
+          npm ci --prefix website
+          npm --prefix website test
+          npm --prefix website run check
+          npm --prefix website run build
+          npm --prefix website run verify
+
+      - name: Push rolling branch and open or update PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: chore/sync-localizations
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Working tree clean; nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "${BRANCH_NAME}"
+          git add -A
+          git commit -m "docs(i18n): sync localized documentation with latest English changes"
+
+          auth_header=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
+            push --force-with-lease origin "HEAD:refs/heads/${BRANCH_NAME}"
+
+          pr_body=$(cat <<'EOF'
+          Automated incremental localization update generated from `.github/skills/localizations` based on `.github/localization-state/<locale>.json` SHA-256 baselines.
+
+          ### Checks passed before opening/updating this PR
+          - `node .github/scripts/check-localization-sync.mjs --strict`
+          - `dotnet test` (including `PackageReadmeTests` link & Unicode heading anchor checks)
+          - `node --test "tests/skills/*.test.mjs"`
+          - `npm --prefix website test && check && build && verify`
+          EOF
+          )
+
+          existing_pr=$(gh pr list --head "${BRANCH_NAME}" --state open --json number --jq '.[0].number // empty')
+          if [ -n "${existing_pr}" ]; then
+            gh pr edit "${existing_pr}" --body "${pr_body}"
+            echo "Updated existing rolling localization PR #${existing_pr}."
+          else
+            gh pr create \
+              --base main \
+              --head "${BRANCH_NAME}" \
+              --title "docs(i18n): sync localized documentation" \
+              --body "${pr_body}"
+          fi

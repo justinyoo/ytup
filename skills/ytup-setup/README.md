@@ -1,5 +1,7 @@
 # ytup Setup
 
+English | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## What this skill is for
 
 Detect or install `ytup`, walk through Google Cloud Desktop OAuth setup, manage multi-account/channel profiles and per-profile upload defaults (`ytup defaults`), and troubleshoot authentication or file permission issues without exposing credentials in `~/.ytup`.

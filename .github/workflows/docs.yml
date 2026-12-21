@@ -6,6 +6,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/**'
+      - '.github/localization-state/**'
       - 'schemas/ytup.schema.json'
       - 'assets/icon.svg'
       - '.github/workflows/docs.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/**'
+      - '.github/localization-state/**'
       - 'schemas/ytup.schema.json'
       - 'assets/icon.svg'
       - '.github/workflows/docs.yml'
@@ -57,10 +59,16 @@ jobs:
 
       - name: Build static site
         working-directory: website
+        env:
+          PUBLIC_GA_MEASUREMENT_ID: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && vars.GA_MEASUREMENT_ID || '' }}
+          PUBLIC_CLARITY_PROJECT_ID: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && vars.CLARITY_PROJECT_ID || '' }}
         run: npm run build
 
       - name: Verify built output
         working-directory: website
+        env:
+          PUBLIC_GA_MEASUREMENT_ID: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && vars.GA_MEASUREMENT_ID || '' }}
+          PUBLIC_CLARITY_PROJECT_ID: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && vars.CLARITY_PROJECT_ID || '' }}
         run: npm run verify
 
       - name: Configure GitHub Pages

@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "c53ef8c96c23168b30bc279533a5c1fe8764a352b8ca1ecc71a3b932d89b4306",
+      "localized_sha256": "35b6836e7fed7134326297924534f773e109a0305625acd9450bad8636791ad3"
+    },
+    "docs/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "b88f6fd0dc442ab1504f4e44c209a2ac75b5d25d8680cf2fa7fe2342d2723ea8",
+      "localized_sha256": "f12f839fab3da972ea0e8373cab77f192f2bb88dce93f411195422114d687738"
+    },
+    "docs/architecture/distribution-and-release.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "e8b06b5c68600f5847404b946d603a94a48bf0c402d7b66ba6de3eff152a9e18",
+      "localized_sha256": "82dbe51dfb1294e1ffbb046b0e29dfcb400eede09bc5fda648aad49944a88ad0"
+    },
+    "docs/architecture/overview.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "01ca5900182cbffe02c2f7d17d79af97ae38df6cc9c140860effba7f19dbaa0f",
+      "localized_sha256": "b9e6f1180f527d2915cecffeae95710f0f42dfb639699a5012f6f84add86877d"
+    },
+    "docs/architecture/security.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "9b163caa532f28ceef2d377abf908548abc7acb1684ac3e3d884f5963cbf4d37",
+      "localized_sha256": "98df27776c6bf65aee02658cc4644caab8b320196197f4b0004346ae9af88a20"
+    },
+    "docs/getting-started/google-cloud-setup.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "1689af1c9c140d2e060ce70f6b19b2a3268c26e42cb7d6074b394d4bfa6c6a2f",
+      "localized_sha256": "b7d51ee1b7266025d94976112c25b7ba4e56d82d60c79d8325b83ae168a919ea"
+    },
+    "docs/getting-started/installation.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "294829d3ec659bd5bb8e1ce82b00eba0b70d99d1af68967131a41a47f1aa5089",
+      "localized_sha256": "2bbbb5573cc5c48e24b371e0e89beec3a71324e942366203773c1074f7dce0a6"
+    },
+    "docs/getting-started/quickstart.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "30d8567df5324b5dce9c1cb38e8c23dcce196287a4e35497e1a81fa956303c44",
+      "localized_sha256": "42a7bfecb147fff2eab53a448ef4550cb409ab8c638b45f89aa239107c77dd8a"
+    },
+    "docs/guides/ai-agent-skills.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "dcd0d568001246ab9050318be52554ce37aba1e1d4030a96a2147191d3a89294",
+      "localized_sha256": "f36aacbed9825b2bd46086862504e66924e22b2dd623e8d971c9f65d6f0f6f60"
+    },
+    "docs/guides/automation.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "11aa43a11e0282e626cfbeac6b82a133068c294d587ee7b7862cddfcbe7cd814",
+      "localized_sha256": "3453fb741ef49dfcf66c92116332241636321614da368cc01a212ffe98c10948"
+    },
+    "docs/guides/localizations.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "a35457a9e15f02360b5383ffd84f4618e6f704f33061703d1aacc71416a2a387",
+      "localized_sha256": "f8cb40ef96800482946e7fca30d83334f5d6f82a4ec1871514ce9fac6863512f"
+    },
+    "docs/guides/profiles-and-defaults.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "0fbe7aa622eccff38fdd1d39ae652865206d6501c75eb6e568bda24042992c2d",
+      "localized_sha256": "c09543d9f5b0f33be411b604c9ab18cd048d2df346a027125d1e538df3b78a39"
+    },
+    "docs/guides/updating.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "62ca7e952b27f3eb70229cca37fd2f0d7e0192654b6b5d3a16e747a3572fc304",
+      "localized_sha256": "e51b0597d0ae7665c18ec1177ccba3da8c94cee4b2553a8cc13f87bff7796fba"
+    },
+    "docs/guides/uploading.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "d28440180a5af0bb97de04a242533271519fa786e6a5488e9766441057414c52",
+      "localized_sha256": "48fb02a2f6ed4f12484b970ec14675e8005cd7b0cc0682c80ab91cd937baf7f7"
+    },
+    "docs/reference/commands.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "cf82770ca44fbdc7fbba94360fd0973efc8dfb08953eb9d81776746d6c54822b",
+      "localized_sha256": "8dd594803f73124fa29de17f389e453486d11bf5dc7e4d671b30b36b9e7fe654"
+    },
+    "docs/reference/limits-and-quota.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "116c48b11a5eed63ef2c53ff4e538c801bf8189cca9a036bb86a880f71485211",
+      "localized_sha256": "9c362575199b98b4345d1632d459c0a6d00e132a0d0e6cd9b0613f1d5c0f46ec"
+    },
+    "docs/reference/metadata-schema.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "a66364056a29fcb3aafef2cd32b3fdf8957aeeb9842bca1911cffc17dee75a8f",
+      "localized_sha256": "7087c4cd6b5167aaede5752ed2ae558ac2304ce35dbf306832c73145c214b0be"
+    },
+    "skills/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "1d95b6e0b532b25fb0ffbe154392d86272d117f60fbfb5957205b14b9c2fb6dc",
+      "localized_sha256": "166e8bca5415cf9df8133c3a9e09af6cba139f5b41c93ec28d35a046f7e213df"
+    },
+    "skills/ytup-prepare/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "645ba22e27f88aaea62ff6ae070016bae8ac2237a11ace947b9f20521b1f3e6f",
+      "localized_sha256": "3019808058946f9c4378cd9640d0a4993b4721a74bd0ea356210553b569aa1cb"
+    },
+    "skills/ytup-setup/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "b667398ed7bae6d4c59a6072eef2e7d7cfad383347f5361879c9a31a14cf19ab",
+      "localized_sha256": "f540c4e13f223ae0561c8afd0def5206e1c8f8dc6a1348328578bd5445e64b5a"
+    },
+    "skills/ytup-update/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "b45ea4d92fdb5136553c7c8a9f9e43e762731a49084f6061bfab619b564325e1",
+      "localized_sha256": "4485a03736ced5d866764e5db787d8e327b5fecd2c82fcba0af4086634ada04c"
+    },
+    "skills/ytup-upload/README.md": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "b637c0990792309b82e72421c9670c9c01e916f58f3325e0bfb03d451d369fdb",
+      "localized_sha256": "875d88e3d8bab2fc668aa7712a5cb84353861f9b273e689e87e42c6629629983"
+    },
+    "website/src/content/docs/index.mdx": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "710c575b23bf2f42371f72bff03636783d3b07ebc4019ae11f993988950d306d",
+      "localized_sha256": "2604a7b308dd5cbdf39f9f25cdb8138d1feae1b0953d0064f9a85c67f91fa093"
+    },
+    "website/src/data/home/root.js": {
+      "source_commit": "5300ad0d76ad4dd61b47bb24d24a38684b73629e",
+      "source_sha256": "2c748bc37b9ffb228ddb05f9998cc3f1dbe33f341392780b54f79405eb46805d",
+      "localized_sha256": "b5d0619521e656111df905f93c1538c4c491d294256e0c91a813dd219a371884"
+    }
+  }
+}

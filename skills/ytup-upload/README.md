@@ -1,5 +1,7 @@
 # ytup Upload
 
+English | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体中文](README.zh-cn.md) | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
+
 ## What this skill is for
 
 Safely upload, schedule, resume, or restart a YouTube video using `ytup upload`. The workflow verifies the active profile and channel, presents the structured `--dry-run --no-input --json` plan (steps, OAuth scopes, quota, visibility), requires explicit user approval before running with `--yes`, and guides resume recovery if a step fails.
