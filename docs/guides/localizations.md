@@ -16,7 +16,7 @@ Add a `localizations` map to your metadata file. Every language entry requires `
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup.schema.json",
   "title": "Building AI apps with .NET",
   "descriptionFile": "description.md",
   "language": "en",

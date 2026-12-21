@@ -6,7 +6,7 @@ Reference for the `ytup` JSON metadata format, VS Code schema completion, path r
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json",
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup.schema.json",
   "video": "demo.mp4",
   "title": "Building AI apps with .NET",
   "descriptionFile": "description.md",
