@@ -35,7 +35,7 @@ Read [CLI conventions](references/cli-conventions.md) and
      `dnx ytup -- --version` (.NET 10 SDK+), or `dotnet run --project src/YouTubeUpload.Cli -- --version`
      in a source clone.
    - If none is available, offer installation options:
-     - Node.js 22+: `npm install --global @ytup/cli` (or run on demand with `npx @ytup/cli`)
+     - Node.js 22+: `npm install --global @ytup/cli` (or run on demand with `npx -y @ytup/cli`)
      - .NET 10 SDK+: `dotnet tool install --global ytup` (or run on demand with `dnx ytup --`)
 
 2. **Inspect current state with `--json`** (read-only):
@@ -48,7 +48,7 @@ Read [CLI conventions](references/cli-conventions.md) and
 3. **Install or fix the OAuth client (`auth init`)**:
    - If `clientSecret.found` is `false`, walk the user through the **Desktop app** OAuth checklist
      in [Google Cloud OAuth checklist](references/google-cloud-oauth-checklist.md).
-   - Once the user provides a downloaded `client_secret_*.json` path (or wants to tighten permissions
+   - Once the user provides a downloaded `client_secret*.json` path (or wants to tighten permissions
      on an existing installed file), preview first without modifying anything:
      ```sh
      <runner> auth init <file> --no-input --dry-run --json

@@ -1,0 +1,273 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import { REPO_GITHUB_URL, SITE_BASE } from '../config/locales.js';
+
+const base = SITE_BASE.replace(/\/+$/, '');
+const NPM_PACKAGE_URL = 'https://www.npmjs.com/package/@ytup/cli';
+const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
+---
+
+<DefaultFooter />
+
+<div class="ytup-site-footer not-content" role="contentinfo" aria-label="Site resources and legal notice">
+	<div class="ytup-site-footer__top">
+		<div class="ytup-site-footer__brand">
+			<span><strong class="ytup-site-footer__name">ytup</strong> © 2026 Justin Yoo</span>
+			<span aria-hidden="true">·</span>
+			<span class="ytup-site-footer__icons">
+				<a
+					class="ytup-icon-link"
+					href={REPO_GITHUB_URL}
+					aria-label="GitHub repository"
+					title="GitHub"
+				>
+					<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+						<path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+					</svg>
+				</a>
+				<a
+					class="ytup-icon-link"
+					href={NPM_PACKAGE_URL}
+					aria-label="npm package @ytup/cli"
+					title="npm (@ytup/cli)"
+				>
+					<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+						<path d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z" />
+					</svg>
+				</a>
+				<a
+					class="ytup-icon-link"
+					href={NUGET_PACKAGE_URL}
+					aria-label="NuGet package ytup"
+					title="NuGet (ytup)"
+				>
+					<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+						<path d="M1.998.342a1.997 1.997 0 1 0 0 3.995 1.997 1.997 0 0 0 0-3.995zm9.18 4.34a6.156 6.156 0 0 0-6.153 6.155v6.667c0 3.4 2.756 6.154 6.154 6.154h6.667c3.4 0 6.154-2.755 6.154-6.154v-6.667a6.154 6.154 0 0 0-6.154-6.155zm-1.477 2.8a2.496 2.496 0 1 1 0 4.993 2.496 2.496 0 0 1 0-4.993zm7.968 6.16a3.996 3.996 0 1 1-.002 7.992 3.996 3.996 0 0 1 .002-7.992z" />
+					</svg>
+				</a>
+			</span>
+		</div>
+
+		<nav class="ytup-site-footer__links" aria-label="Machine-readable endpoints">
+			<a class="ytup-endpoint-chip" href={`${base}/llms.txt`}>llms.txt</a>
+			<a class="ytup-endpoint-chip" href={`${base}/llms-full.txt`}>llms-full.txt</a>
+			<a class="ytup-endpoint-chip" href={`${base}/llms-small.txt`}>llms-small.txt</a>
+			<a class="ytup-endpoint-chip" href={`${base}/schemas/ytup.schema.json`}>ytup.schema.json</a>
+		</nav>
+	</div>
+
+	<div class="ytup-site-footer__legal">
+		<span>
+			ytup is an independent open-source project and is not affiliated with Google LLC or YouTube.
+			YouTube is a trademark of Google LLC.
+		</span>
+		<span class="ytup-site-footer__credits">
+			Built with <a href="https://astro.build/">Astro</a> &amp; <a href="https://starlight.astro.build/">Starlight</a>
+		</span>
+	</div>
+</div>
+
+{/* Synced <ytup-tabs> controller for portable docs/ pages (shares Starlight's storage key for cross-page sync). */}
+<script>
+	if (!customElements.get('ytup-tabs')) {
+		class YtupSyncedTabs extends HTMLElement {
+			static syncedTabs = new Map<string, YtupSyncedTabs[]>();
+			tabs: HTMLAnchorElement[];
+			panels: HTMLElement[];
+			syncKey: string | undefined;
+			storageKeyPrefix = 'starlight-synced-tabs__';
+
+			constructor() {
+				super();
+				const tablist = this.querySelector<HTMLUListElement>('[role="tablist"]');
+				if (!tablist) {
+					this.tabs = [];
+					this.panels = [];
+					return;
+				}
+				this.tabs = [...tablist.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+				this.panels = [...this.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]')];
+				this.syncKey = this.dataset.syncKey;
+
+				if (this.syncKey) {
+					const group = YtupSyncedTabs.syncedTabs.get(this.syncKey) ?? [];
+					group.push(this);
+					YtupSyncedTabs.syncedTabs.set(this.syncKey, group);
+				}
+
+				this.tabs.forEach((tab, i) => {
+					tab.addEventListener('click', (e) => {
+						e.preventDefault();
+						const current = tablist.querySelector('[aria-selected="true"]');
+						if (e.currentTarget !== current) {
+							this.switchTab(e.currentTarget as HTMLAnchorElement, i);
+						}
+					});
+
+					tab.addEventListener('keydown', (e) => {
+						const index = this.tabs.indexOf(e.currentTarget as HTMLAnchorElement);
+						const nextIndex =
+							e.key === 'ArrowLeft'
+								? index - 1
+								: e.key === 'ArrowRight'
+									? index + 1
+									: e.key === 'Home'
+										? 0
+										: e.key === 'End'
+											? this.tabs.length - 1
+											: null;
+						if (nextIndex !== null && this.tabs[nextIndex]) {
+							e.preventDefault();
+							this.switchTab(this.tabs[nextIndex], nextIndex);
+						}
+					});
+				});
+			}
+
+			switchTab(newTab: HTMLAnchorElement | null | undefined, index: number, shouldSync = true) {
+				if (!newTab) return;
+				const previousTop = shouldSync ? this.getBoundingClientRect().top : 0;
+
+				this.tabs.forEach((tab) => {
+					tab.setAttribute('aria-selected', 'false');
+					tab.setAttribute('tabindex', '-1');
+				});
+				this.panels.forEach((panel) => {
+					panel.hidden = true;
+				});
+
+				const nextPanel = this.panels[index];
+				if (nextPanel) nextPanel.hidden = false;
+				newTab.removeAttribute('tabindex');
+				newTab.setAttribute('aria-selected', 'true');
+
+				if (shouldSync) {
+					newTab.focus();
+					YtupSyncedTabs.syncAll(this, newTab);
+					window.scrollTo({
+						top: window.scrollY + (this.getBoundingClientRect().top - previousTop),
+						behavior: 'instant',
+					});
+				}
+			}
+
+			static syncAll(emitter: YtupSyncedTabs, newTab: HTMLAnchorElement) {
+				const syncKey = emitter.syncKey;
+				const label = newTab.textContent?.trim();
+				if (!syncKey || !label) return;
+				const receivers = YtupSyncedTabs.syncedTabs.get(syncKey) ?? [];
+				for (const receiver of receivers) {
+					if (receiver === emitter) continue;
+					const idx = receiver.tabs.findIndex((t) => t.textContent?.trim() === label);
+					if (idx !== -1) {
+						receiver.switchTab(receiver.tabs[idx], idx, false);
+					}
+				}
+				if (typeof localStorage !== 'undefined') {
+					localStorage.setItem(emitter.storageKeyPrefix + syncKey, label);
+				}
+			}
+		}
+
+		customElements.define('ytup-tabs', YtupSyncedTabs);
+	}
+
+	// Enhance any consecutive group of 2+ <details> accordions with an Expand all / Collapse all toggle.
+	const markdownRoots = document.querySelectorAll<HTMLElement>('.sl-markdown-content');
+	const isKorean = document.documentElement.lang.toLowerCase().startsWith('ko');
+	const expandLabel = isKorean ? '모두 펼치기' : 'Expand all';
+	const collapseLabel = isKorean ? '모두 접기' : 'Collapse all';
+
+	for (const root of markdownRoots) {
+		const children = [...root.children];
+		let i = 0;
+		while (i < children.length) {
+			if (children[i].tagName !== 'DETAILS') {
+				i++;
+				continue;
+			}
+			const group: HTMLDetailsElement[] = [];
+			while (i < children.length && children[i].tagName === 'DETAILS') {
+				group.push(children[i] as HTMLDetailsElement);
+				i++;
+			}
+			if (group.length < 2) continue;
+
+			const controls = document.createElement('div');
+			controls.className = 'ytup-accordion-controls not-content';
+
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'ytup-accordion-toggle';
+
+			const syncButton = () => {
+				const allOpen = group.every((el) => el.open);
+				button.textContent = allOpen ? collapseLabel : expandLabel;
+				button.setAttribute('aria-expanded', String(allOpen));
+			};
+
+			button.addEventListener('click', () => {
+				const shouldOpen = !group.every((el) => el.open);
+				for (const el of group) {
+					el.open = shouldOpen;
+				}
+				syncButton();
+			});
+
+			for (const el of group) {
+				el.addEventListener('toggle', syncButton);
+			}
+
+			syncButton();
+			controls.appendChild(button);
+			group[0].before(controls);
+		}
+	}
+
+	const mermaidHosts = document.querySelectorAll<HTMLElement>('.ytup-mermaid');
+	if (mermaidHosts.length > 0) {
+		import('mermaid').then(async ({ default: mermaid }) => {
+			mermaid.initialize({
+				startOnLoad: false,
+				securityLevel: 'strict',
+				theme: 'base',
+				themeVariables: {
+					fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+					fontSize: '14px',
+					background: '#ffffff',
+					primaryColor: '#ffffff',
+					primaryTextColor: '#0a0a0a',
+					primaryBorderColor: '#0a0a0a',
+					secondaryColor: '#f7f7f5',
+					secondaryTextColor: '#0a0a0a',
+					secondaryBorderColor: '#0a0a0a',
+					tertiaryColor: '#fef2f2',
+					tertiaryTextColor: '#0a0a0a',
+					tertiaryBorderColor: '#dc2626',
+					lineColor: '#0a0a0a',
+					clusterBkg: '#f7f7f5',
+					clusterBorder: '#0a0a0a',
+					edgeLabelBackground: '#ffffff',
+				},
+				flowchart: {
+					curve: 'linear',
+				},
+			});
+
+			for (const host of mermaidHosts) {
+				const sourceEl = host.querySelector<HTMLElement>('.ytup-mermaid__source');
+				const code = sourceEl?.textContent?.trim();
+				const id = host.dataset.mermaidId;
+				if (!code || !id) continue;
+				try {
+					const { svg, bindFunctions } = await mermaid.render(id, code);
+					host.innerHTML = svg;
+					host.dataset.rendered = 'true';
+					bindFunctions?.(host);
+				} catch (err) {
+					console.error(`Failed to render Mermaid diagram ${id}:`, err);
+				}
+			}
+		});
+	}
+</script>

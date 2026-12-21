@@ -34,7 +34,7 @@ Detect and reuse the first available command in this exact order:
 | `1` | Update or API step failed | Earlier steps may have already succeeded on YouTube. Report `step`, `videoId`, `error`, and `hint`. |
 | `2` | Invalid video ID or URL, bad options or metadata, no changes specified, or missing `--yes` | Fix `issues[]` or obtain user approval before running with `--yes`. |
 | `3` | Sign-in required, expired (7-day Testing token), or missing scope | Hand off `ytup auth login` to the user. |
-| `130` | Cancelled with Ctrl+C | Report cancellation; earlier steps may already be applied. |
+| `130` | Canceled with Ctrl+C | Report cancellation; earlier steps may already be applied. |
 
 ## Security invariants
 

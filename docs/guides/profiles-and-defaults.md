@@ -31,29 +31,45 @@ Interactive `ytup auth login` behavior:
 - **Active profile already signed in** (without `--profile` or `--force`): offers to cancel, add a new profile (suggesting `default`, `default-1`, …), or re-sign in. With `--profile`, asks `[y/N] (N)` before re-signing in.
 - **Signing into a non-active profile**: pass `--switch` to activate it immediately; otherwise, an interactive terminal asks `Switch active profile to '<name>'? [y/N] (N)`.
 
+Sign in, switch, and inspect profiles:
+
 ```bash
-# First sign-in: asks for a profile name (default: 'default') and makes it active
+# First sign-in: asks for a profile name (default: 'default')
+# and makes it active
 ytup auth login
 
-# Sign in a second account or Brand Account channel (add --switch to activate immediately)
+# Sign in a second account or Brand Account channel
+# (add --switch to activate immediately)
 ytup auth login --profile work --switch
 
 # Switch the active profile later (must already exist)
 ytup auth switch --profile work
 
-# Inspect all profiles or a specific profile
+# Inspect all profiles, the active profile, or one profile
 ytup auth list
-ytup auth status                  # shows the active profile only, with hints for others
+ytup auth status
 ytup auth status --profile work
+```
 
-# One-off upload or update to another profile without switching
-ytup upload --profile work --video demo.mp4 --title "Work demo"
+Run a one-off upload or update to another profile without switching:
 
-# Sign out one profile, or every signed-in profile at once (keeps defaults and client files)
+```bash
+ytup upload \
+  --profile work \
+  --video demo.mp4 \
+  --title "Work demo"
+```
+
+Sign out or permanently remove a profile:
+
+```bash
+# Sign out one profile or all signed-in profiles
+# (keeps upload defaults and OAuth client files)
 ytup auth logout --profile work
 ytup auth logout --all
 
-# Permanently remove any profile (token, defaults, saved progress, and any per-profile client)
+# Permanently remove a profile (token, defaults, saved progress,
+# and any per-profile OAuth client)
 ytup auth remove --profile work
 ```
 
@@ -61,10 +77,11 @@ Upload progress is isolated per profile, so you can upload the same video file t
 
 ## Profile upload defaults
 
-Each profile can store reusable channel-level defaults so switching profiles automatically carries over your channel's standard settings:
+Each profile can store reusable channel-level defaults so switching profiles automatically carries over your channel's standard settings.
+
+Configure defaults for the `work` profile:
 
 ```bash
-# Configure defaults for the 'work' profile
 ytup defaults set --profile work \
   --category "Science & Technology" \
   --language ko \
@@ -73,11 +90,16 @@ ytup defaults set --profile work \
   --privacy unlisted \
   --made-for-kids false \
   --description-file ./channel-footer.md
+```
 
+Preview, inspect, or clear defaults:
+
+```bash
 # Preview changes before saving
 ytup defaults set --profile work --privacy public --dry-run
 
-# View defaults for the active or named profile ('show' is optional)
+# View defaults for the active or named profile
+# ('show' is optional)
 ytup defaults
 ytup defaults show --profile work
 

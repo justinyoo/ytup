@@ -1,0 +1,48 @@
+---
+import DefaultHead from '@astrojs/starlight/components/Head.astro';
+import { SITE_BASE, getFontStylesheetsForLang } from '../config/locales.js';
+
+const { lang } = Astro.locals.starlightRoute;
+const fontStylesheets = getFontStylesheetsForLang(lang);
+const base = SITE_BASE.replace(/\/+$/, '');
+---
+
+<DefaultHead />
+<link rel="alternate" type="text/plain" title="LLM Documentation Index" href={`${base}/llms.txt`} />
+<link rel="alternate" type="text/plain" title="Complete LLM Documentation" href={`${base}/llms-full.txt`} />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+{fontStylesheets.map((href) => (
+  <link rel="stylesheet" href={href} />
+))}
+{/* Restore synced <ytup-tabs> selection before first paint on portable docs/ pages (shares Starlight's storage key). */}
+<script is:inline>
+	(() => {
+		if (customElements.get('ytup-tabs-restore')) return;
+		class YtupTabsRestore extends HTMLElement {
+			connectedCallback() {
+				const host = this.closest('ytup-tabs');
+				if (!(host instanceof HTMLElement) || typeof localStorage === 'undefined') return;
+				const syncKey = host.dataset.syncKey;
+				if (!syncKey) return;
+				const label = localStorage.getItem(`starlight-synced-tabs__${syncKey}`);
+				if (!label) return;
+				const tabs = [...host.querySelectorAll('[role="tab"]')];
+				const tabIndexToRestore = tabs.findIndex(
+					(tab) => tab instanceof HTMLAnchorElement && tab.textContent?.trim() === label,
+				);
+				const panels = host.querySelectorAll(':scope > [role="tabpanel"]');
+				const newTab = tabs[tabIndexToRestore];
+				const newPanel = panels[tabIndexToRestore];
+				if (tabIndexToRestore < 1 || !newTab || !newPanel) return;
+				tabs[0]?.setAttribute('aria-selected', 'false');
+				tabs[0]?.setAttribute('tabindex', '-1');
+				panels?.[0]?.setAttribute('hidden', 'true');
+				newTab.removeAttribute('tabindex');
+				newTab.setAttribute('aria-selected', 'true');
+				newPanel.removeAttribute('hidden');
+			}
+		}
+		customElements.define('ytup-tabs-restore', YtupTabsRestore);
+	})();
+</script>

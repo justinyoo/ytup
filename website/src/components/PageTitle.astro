@@ -1,0 +1,8 @@
+---
+import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const hideDefaultTitle = entry.data.template === 'splash' && !entry.data.hero;
+---
+
+{!hideDefaultTitle && <DefaultPageTitle />}

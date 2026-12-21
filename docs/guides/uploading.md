@@ -37,20 +37,21 @@ ytup upload --video demo.mp4 \
   --publish-at 2028-01-15T09:00:00+09:00
 ```
 
-- In PowerShell, end each line with a backtick (`` ` ``) instead of `\`, or put the command on one line.
+- When reading on GitHub, replace trailing `\` continuations with backticks (`` ` ``) in PowerShell, or put the command on one line (on the documentation website, switch to the **PowerShell** tab).
 - `-v` is short for `--video`, `-m` for `--meta`, `-t` for `--title`, `-d` for `--description`, and `-y` for `--yes`.
 - `--tags`, `--caption`, `--localized-title`, `--localized-description`, and `--localized-description-file` accept multiple space-separated values or repeated flags. Tags can also be comma-separated; quote any value containing a space.
 - `--publish-at` must be in the future (local time if no UTC offset is given). YouTube schedules only public releases.
 - When you pass any metadata flag besides `--video`, `ytup` prompts only for required values that are still missing: the video file, the title, and `language` when `localizations` is set (unless profile defaults supply it).
 
-See [Commands and options](../reference/commands.md#upload-options) for every `upload` option.
+See [Commands and options](../reference/commands.md#upload-command) for every `upload` option.
 
 ## JSON metadata
 
 Store reusable upload metadata in a JSON file with schema-backed validation and completion in VS Code:
 
 ```bash
-ytup validate video.json                               # optional: validate locally with 0 quota
+# Optional: validate locally with 0 quota
+ytup validate video.json
 ytup upload --video demo.mp4 --meta video.json --dry-run
 ytup upload --video demo.mp4 --meta video.json
 ```

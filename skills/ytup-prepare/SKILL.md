@@ -50,7 +50,7 @@ iteration. Read [CLI conventions](references/cli-conventions.md) and
      - Keep each description to at most 5,000 characters and watch for the **5,000 UTF-8 byte**
        warning (~1,666 Korean/CJK characters).
    - Write `video.json` with:
-     - `"$schema": "https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json"`
+     - `"$schema": "https://justinyoo.github.io/ytup/schemas/ytup.schema.json"`
        (or generate a local copy via `<runner> schema --output ytup.schema.json` when working offline).
      - A title of 1 to 100 characters without `<` or `>`.
      - Relative paths for `video`, `descriptionFile`, `thumbnail`, `captions[].file`, and

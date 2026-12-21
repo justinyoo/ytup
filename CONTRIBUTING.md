@@ -5,7 +5,7 @@ See [Architecture overview](docs/architecture/overview.md), [Security design](do
 ## Requirements
 
 - The [.NET 11 SDK](https://dotnet.microsoft.com/download) (pinned in [`global.json`](global.json)).
-- [Node.js 22 LTS](https://nodejs.org/) or later to run the npm launcher tests, local npm packaging, and smoke-test scripts (Node.js 24 or later with npm 11.15.0 or later is required for `npm/scripts/bootstrap.mjs`).
+- [Node.js 22 LTS](https://nodejs.org/) or later to run the npm launcher tests, local npm packaging, and smoke-test scripts (Node.js 22.23.4+ or 24 LTS is required for the Astro documentation site in `website/`, and Node.js 24+ with npm 11.15.0+ for `npm/scripts/bootstrap.mjs`).
 
 ## Build, test, and pack
 
@@ -71,6 +71,21 @@ The JSON Schema is generated from the C# metadata model (`VideoMetadata`). After
 ```bash
 dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/ytup.schema.json
 ```
+
+## Documentation website (`website/`)
+
+The Astro + Starlight documentation site lives in `website/` and loads the portable Markdown files in `docs/` directly as its single source of truth via a custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`). Keep user documentation edits under `docs/` (and landing-page edits in `website/src/content/docs/index.mdx`).
+
+```bash
+npm ci --prefix website
+npm --prefix website run dev
+npm --prefix website test
+npm --prefix website run check
+npm --prefix website run build
+npm --prefix website run verify
+```
+
+`predev` and `prebuild` automatically copy `schemas/ytup.schema.json` and `assets/icon.svg` into `website/public/` and `website/src/assets/`. Keep `typescript` below `7.0.0` in `website/package.json` (also enforced in [`.github/dependabot.yml`](.github/dependabot.yml)) until Astro's language tooling supports TypeScript 7.
 
 ## Renaming the tool (`AppName`)
 

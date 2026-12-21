@@ -1,0 +1,9 @@
+{/* Light-only theme lock: runs synchronously in <head> before paint to prevent any dark flash. */}
+<script is:inline>
+	(() => {
+		document.documentElement.dataset.theme = 'light';
+		if (typeof localStorage !== 'undefined') {
+			localStorage.removeItem('starlight-theme');
+		}
+	})();
+</script>
