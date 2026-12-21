@@ -43,11 +43,11 @@ ytup --help
 Run `ytup` directly from npm on Windows, macOS, or glibc-based Linux (`x64`/`arm64`) with no .NET runtime required:
 
 ```bash
-npx @ytup/cli auth status
-npx @ytup/cli --help
+npx -y @ytup/cli auth status
+npx -y @ytup/cli --help
 ```
 
-Always use the scoped package `@ytup/cli` (not unscoped `ytup`). In scripts and AI agent workflows, pass `-y` (`npx -y @ytup/cli ...`) to avoid the interactive install confirmation prompt.
+Always use the scoped package `@ytup/cli` (not unscoped `ytup`); `-y` skips npm's interactive install confirmation prompt.
 
 ### Using `dnx` (.NET 10 SDK+)
 

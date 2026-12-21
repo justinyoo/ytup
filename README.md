@@ -39,7 +39,7 @@ ytup --help
 ```
 
 - To update, run `npm update --global @ytup/cli`. To remove, run `npm uninstall --global @ytup/cli`.
-- To run without installing, use `npx @ytup/cli --help` (see [Running without installing](docs/getting-started/installation.md#running-without-installing)).
+- To run without installing, use `npx -y @ytup/cli --help` (see [Running without installing](docs/getting-started/installation.md#running-without-installing)).
 - npm installs only the self-contained native binary for your OS and CPU through `optionalDependencies` (`@ytup/*`), without running a `postinstall` script.
 
 ### Using .NET (.NET 10 SDK+)
