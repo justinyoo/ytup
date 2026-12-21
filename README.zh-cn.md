@@ -2,6 +2,11 @@
 
 [English](README.md) | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | 简体中文 | [Español](README.es-es.md) | [Português (Brasil)](README.pt-br.md)
 
+[![npm 版本](https://img.shields.io/npm/v/%40ytup%2Fcli?logo=npm&label=npm)](https://www.npmjs.com/package/@ytup/cli)
+[![npm 下载量](https://img.shields.io/npm/d18m/%40ytup%2Fcli?logo=npm&label=npm%20downloads)](https://www.npmjs.com/package/@ytup/cli)
+[![NuGet 版本](https://img.shields.io/nuget/v/ytup?logo=nuget&label=NuGet)](https://www.nuget.org/packages/ytup)
+[![NuGet 下载量](https://img.shields.io/nuget/dt/ytup?logo=nuget&label=NuGet%20downloads)](https://www.nuget.org/packages/ytup)
+
 `ytup` 是一个基于 .NET 11 的命令行工具，可直接从终端上传、更新和发布 YouTube 视频，无需在 YouTube Studio 中逐项点击操作。支持三种使用方式：
 
 - **交互模式**：运行 `ytup upload` 或 `ytup update`，按提示输入信息；视频简介会自动在默认编辑器中打开。
