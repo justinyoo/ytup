@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   checkLocalizationSync,
   formatMarkdownSummary,
@@ -10,6 +11,8 @@ import {
   sha256Normalized,
   writeLocaleStates,
 } from "../../.github/scripts/check-localization-sync.mjs";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 async function createFixtureRepo() {
   const root = await mkdtemp(path.join(os.tmpdir(), "ytup-loc-sync-"));
@@ -139,5 +142,37 @@ test("writeLocaleStates refuses to overwrite malformed state metadata", async ()
     await assert.rejects(() => writeLocaleStates(root), /Refusing to overwrite malformed state file/);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("localization-sync workflow enforces repository security baseline", async () => {
+  const source = await readFile(
+    path.join(repoRoot, ".github", "workflows", "localization-sync.yml"),
+    "utf8",
+  );
+  assert.doesNotMatch(source, /pull_request_target\s*:/);
+  assert.match(source, /^permissions:\s*$/m);
+  assert.match(source, /environment:\s*localization/);
+  assert.match(source, /persist-credentials:\s*false/);
+  for (const match of source.matchAll(/uses:\s*[^@\s]+@([^\s#]+)/g)) {
+    assert.match(match[1], /^[a-f0-9]{40}$/, `Action must be pinned to 40-char SHA: ${match[0]}`);
+  }
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = lines[i].match(/^(\s*)(?:-\s+)?run:\s*(.*)$/);
+    if (!match) continue;
+    let script = match[2];
+    if (/^[>|][-+]?$/.test(script)) {
+      const indent = match[1].length;
+      for (i += 1; i < lines.length; i += 1) {
+        const lineIndent = lines[i].match(/^\s*/)[0].length;
+        if (lines[i].trim() && lineIndent <= indent) {
+          i -= 1;
+          break;
+        }
+        script += `\n${lines[i]}`;
+      }
+    }
+    assert.doesNotMatch(script, /\$\{\{/, "run blocks must read expressions via env: instead of inline interpolation");
   }
 });
