@@ -131,3 +131,13 @@ Restart Gemini CLI after installation, then use `/extensions list` in the intera
 ### Trying native plugins from a local checkout
 
 For Copilot CLI, Claude Code, and Codex, replace `justinyoo/ytup` with `.` in their **marketplace add** command while working at this repository's root, then install through the same marketplace flow. For Gemini, use `gemini extensions install .`. Cursor's local-plugin directory flow is described above.
+
+## Machine-readable documentation (`/llms.txt`)
+
+When working with an AI agent or LLM that does not have the `ytup` skills installed, you can point it directly to the hosted [`llmstxt.org`](https://llmstxt.org/) endpoints published with the documentation website:
+
+- **`https://justinyoo.github.io/ytup/llms.txt`** — structured index of documentation sets and the hosted JSON Schema URL
+- **`https://justinyoo.github.io/ytup/llms-full.txt`** — complete `ytup` documentation combined into a single Markdown context file
+- **`https://justinyoo.github.io/ytup/llms-small.txt`** — abridged documentation for smaller context windows
+- **`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`** — hosted JSON Schema for `video.json` authoring and validation
+
