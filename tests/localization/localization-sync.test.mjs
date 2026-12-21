@@ -30,6 +30,7 @@ async function createFixtureRepo() {
   await writeFile(path.join(root, "skills/ytup-setup/SKILL.md"), "---\nname: ytup-setup\n---\n");
   await writeFile(path.join(root, "skills/ytup-setup/README.md"), "# ytup Setup\n");
   await writeFile(path.join(root, "website/src/content/docs/index.mdx"), "---\ntitle: ytup\n---\n");
+  await writeFile(path.join(root, "website/src/content/docs/privacy.mdx"), "---\ntitle: Privacy Notice\n---\n");
   await writeFile(path.join(root, "website/src/data/home/root.js"), "export const homeCopy = {};\n");
 
   return root;
@@ -52,6 +53,10 @@ test("mapSourceToLocalizedPath maps all ytup canonical source categories", () =>
     "website/src/content/docs/ko-kr/index.mdx",
   );
   assert.equal(
+    mapSourceToLocalizedPath("website/src/content/docs/privacy.mdx", "ko-kr"),
+    "website/src/content/docs/ko-kr/privacy.mdx",
+  );
+  assert.equal(
     mapSourceToLocalizedPath("website/src/data/home/root.js", "ko-kr"),
     "website/src/data/home/ko-kr.js",
   );
@@ -68,13 +73,13 @@ test("sha256Normalized treats CRLF, CR, and LF identically", () => {
 test("checkLocalizationSync detects missing, in-sync, stale, human-edited, and orphaned states", async () => {
   const root = await createFixtureRepo();
   try {
-    // 1. Initially all 7 canonical sources are missing for ko-kr
+    // 1. Initially all 8 canonical sources are missing for ko-kr
     const initial = await checkLocalizationSync(root);
     assert.equal(initial.hasIssues, true);
-    assert.equal(initial.sourceCount, 7);
-    assert.equal(initial.locales[0].missing.length, 7);
+    assert.equal(initial.sourceCount, 8);
+    assert.equal(initial.locales[0].missing.length, 8);
 
-    // 2. Write localized counterparts for all 7 sources
+    // 2. Write localized counterparts for all 8 sources
     await mkdir(path.join(root, "docs", "ko-kr", "getting-started"), { recursive: true });
     await mkdir(path.join(root, "website", "src", "content", "docs", "ko-kr"), { recursive: true });
     await writeFile(path.join(root, "README.ko-kr.md"), "# ytup\n\n한국어 README.\n");
@@ -83,19 +88,20 @@ test("checkLocalizationSync detects missing, in-sync, stale, human-edited, and o
     await writeFile(path.join(root, "skills/README.ko-kr.md"), "# 스킬\n");
     await writeFile(path.join(root, "skills/ytup-setup/README.ko-kr.md"), "# ytup 설정\n");
     await writeFile(path.join(root, "website/src/content/docs/ko-kr/index.mdx"), "---\ntitle: ytup\n---\n");
+    await writeFile(path.join(root, "website/src/content/docs/ko-kr/privacy.mdx"), "---\ntitle: 개인정보 처리방침\n---\n");
     await writeFile(path.join(root, "website/src/data/home/ko-kr.js"), "export const homeCopy = {};\n");
 
-    // Without state file -> all 7 are unindexed (missingState)
+    // Without state file -> all 8 are unindexed (missingState)
     const unindexed = await checkLocalizationSync(root);
     assert.equal(unindexed.hasIssues, true);
-    assert.equal(unindexed.locales[0].missingState.length, 7);
+    assert.equal(unindexed.locales[0].missingState.length, 8);
 
-    // 3. Write state baselines -> all 7 in sync
+    // 3. Write state baselines -> all 8 in sync
     const written = await writeLocaleStates(root);
-    assert.equal(written[0].recorded, 7);
+    assert.equal(written[0].recorded, 8);
     const synced = await checkLocalizationSync(root);
     assert.equal(synced.hasIssues, false);
-    assert.equal(synced.locales[0].inSync.length, 7);
+    assert.equal(synced.locales[0].inSync.length, 8);
 
     // 4. Mutate English source (stale), mutate localized file (humanEdited), add orphan localized doc
     await writeFile(path.join(root, "docs/getting-started/quickstart.md"), "# Quickstart\n\nStep 1 & 2.\n");

@@ -74,7 +74,7 @@ dotnet run --project src/YouTubeUpload.Cli -- schema --output schemas/ytup.schem
 
 ## Documentation website (`website/`)
 
-The Astro + Starlight documentation site lives in `website/` and loads the portable Markdown files in `docs/` directly as its single source of truth via a custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`). Keep user documentation edits under `docs/` (and landing-page edits in `website/src/content/docs/index.mdx`).
+The Astro + Starlight documentation site lives in `website/` and loads the portable Markdown files in `docs/` directly as its single source of truth via a custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`). Keep user documentation edits under `docs/` (and website-specific pages in `website/src/content/docs/index.mdx` and `website/src/content/docs/privacy.mdx`).
 
 ```bash
 npm ci --prefix website
@@ -87,14 +87,14 @@ npm --prefix website run verify
 
 `predev` and `prebuild` automatically copy `schemas/ytup.schema.json` and `assets/icon.svg` into `website/public/` and `website/src/assets/`. Keep `typescript` below `7.0.0` in `website/package.json` (also enforced in [`.github/dependabot.yml`](.github/dependabot.yml)) until Astro's language tooling supports TypeScript 7.
 
-Production analytics (Google Analytics 4 and Microsoft Clarity) are injected only on deployment builds via GitHub Actions repository variables (`GA_MEASUREMENT_ID`, `CLARITY_PROJECT_ID`), mapped to `PUBLIC_GA_MEASUREMENT_ID` and `PUBLIC_CLARITY_PROJECT_ID` in [`.github/workflows/docs.yml`](.github/workflows/docs.yml). Local builds and PR previews omit both scripts unless those environment variables are explicitly set.
+Production analytics (Google Analytics 4 with Consent Mode v2 default-denied and Microsoft Clarity with deferred opt-in loading and Consent API v2) plus the localized consent banner and Cookie Settings controls are injected only on deployment builds via GitHub Actions repository variables (`GA_MEASUREMENT_ID`, `CLARITY_PROJECT_ID`), mapped to `PUBLIC_GA_MEASUREMENT_ID` and `PUBLIC_CLARITY_PROJECT_ID` in [`.github/workflows/docs.yml`](.github/workflows/docs.yml). Local builds and PR previews omit analytics scripts and the consent banner unless those environment variables are explicitly set.
 
 ## Multilingual documentation and translation sync
 
 `ytup` ships documentation in English (canonical source of truth) plus five localized locales (`es-es`, `ja-jp`, `ko-kr`, `pt-br`, `zh-cn`):
 
 - Root and skill READMEs sit beside their English counterparts (`README.<locale>.md`, `skills/README.<locale>.md`, `skills/<skill>/README.<locale>.md`).
-- Portable documentation lives under `docs/<locale>/` and is served automatically by Starlight alongside `website/src/content/docs/<locale>/index.mdx` and `website/src/data/home/<locale>.js`.
+- Portable documentation lives under `docs/<locale>/` and is served automatically by Starlight alongside `website/src/content/docs/<locale>/index.mdx`, `website/src/content/docs/<locale>/privacy.mdx`, and `website/src/data/home/<locale>.js`.
 - Repository-internal localization instructions and per-locale style rubrics live in `.github/skills/localizations/`, and per-file SHA-256 source baselines live in `.github/localization-state/<locale>.json`.
 
 Check translation drift or refresh baselines locally after updating localized files:

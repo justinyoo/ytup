@@ -1,0 +1,62 @@
+---
+title: Aviso de privacidad
+description: Cómo utiliza el sitio web de documentación de ytup Google Analytics 4 y Microsoft Clarity, qué datos no se recopilan y cómo gestionar tus preferencias de consentimiento.
+prev: false
+next: false
+editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/es-es/privacy.mdx
+---
+
+import CookieSettingsButton from '../../../components/CookieSettingsButton.astro';
+
+Este Aviso de privacidad explica cómo trata el sitio web de documentación de `ytup` (`https://justinyoo.github.io/ytup/`) las métricas agregadas de uso y cómo puedes controlar tus preferencias de consentimiento.
+
+:::note[Alcance]
+Este aviso se aplica únicamente al sitio web de documentación. La herramienta CLI `ytup` no incluye analítica ni telemetría: solo se comunica con las API de Google OAuth y YouTube Data mediante tu propio cliente OAuth de aplicación de escritorio de Google Cloud.
+:::
+
+## Herramientas de analítica utilizadas en producción
+
+Las compilaciones de producción de este sitio web de documentación emplean dos servicios opcionales de analítica para identificar qué guías resultan más útiles y dónde conviene mejorar la documentación:
+
+### Google Analytics 4 (GA4)
+
+- **Finalidad:** medir el tráfico general y el flujo de navegación de la documentación.
+- **Datos agregados recopilados:** páginas vistas, idioma seleccionado en el sitio, URL de referencia, categoría de dispositivo y navegador, y patrones generales de navegación.
+- **Comportamiento del consentimiento:** se inicializa con los valores predeterminados de Google Consent Mode v2 en `denied` (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`). Solo `analytics_storage` cambia a `granted` al hacer clic en **Aceptar**; todas las señales publicitarias permanecen siempre en `denied`.
+
+### Microsoft Clarity
+
+- **Finalidad:** evaluar la legibilidad de las páginas y posibles fricciones de diseño.
+- **Datos agregados recopilados:** profundidad de desplazamiento agregada, métricas de interacción por clic y diagnósticos anónimos de sesión.
+- **Comportamiento del consentimiento:** no se carga el script ni se establecen cookies de Clarity antes de hacer clic en **Aceptar**. Tras el consentimiento explícito, Clarity recibe la señal Consent API v2 (`ad_Storage: "denied"`, `analytics_Storage: "granted"`).
+
+Las compilaciones locales de desarrollo y las vistas previas de pull requests no incluyen scripts de analítica ni el banner de consentimiento, salvo que se definan explícitamente los identificadores en el momento de la compilación.
+
+## Qué datos no recopilamos
+
+- **Sin información de identificación personal (PII):** no recopilamos nombres, direcciones de correo electrónico, identificadores de cuenta, tokens OAuth, credenciales de canales de YouTube ni metadatos de archivos multimedia subidos.
+- **Sin publicidad ni personalización de anuncios:** este sitio no muestra anuncios ni habilita Google Ads ni remarketing entre sitios. `ad_storage`, `ad_user_data` y `ad_personalization` permanecen siempre en `denied`.
+- **Sin reventa de datos:** las métricas agregadas de uso nunca se venden ni se comparten con intermediarios de datos.
+
+## Cómo desactivar o cambiar tu preferencia
+
+Tu elección se guarda localmente en el navegador bajo la clave `ytup-analytics-consent` de `localStorage` (`granted` o `denied`) y puede modificarse o revocarse en cualquier momento:
+
+- **Configuración de cookies del sitio:** selecciona **Configuración de cookies** en el pie de página de cualquier documento —o usa el botón siguiente cuando la analítica esté activa— para aceptar, rechazar o revocar el consentimiento. Al rechazar, `analytics_storage` de GA4 permanece en `denied` y Microsoft Clarity no se carga (o borra de inmediato sus cookies mediante Consent API v2 si se había activado previamente durante la misma sesión).
+- **Complemento de inhabilitación para navegadores de Google Analytics:** instala el [complemento oficial de inhabilitación para navegadores de Google Analytics](https://tools.google.com/dlpage/gaoptout) para desactivar la medición JavaScript de GA4 en cualquier sitio web.
+- **Controles de cookies y almacenamiento del navegador:** usa los ajustes de privacidad del navegador para bloquear cookies del sitio o de terceros, o borra `localStorage` para este origen si deseas restablecer la elección guardada.
+
+<CookieSettingsButton />
+
+## Políticas de privacidad de terceros
+
+Para consultar en detalle cómo procesan Google y Microsoft los datos de analítica, revisa su documentación oficial:
+
+- [Política de privacidad de Google](https://policies.google.com/privacy)
+- [Cómo utiliza Google la información de sitios web o aplicaciones que usan nuestros servicios](https://policies.google.com/technologies/partner-sites)
+- [Declaración de privacidad de Microsoft](https://privacy.microsoft.com/privacystatement)
+- [Recopilación de datos de Microsoft Clarity](https://learn.microsoft.com/clarity/setup-and-installation/clarity-data)
+
+## Consultas
+
+Si tienes dudas o inquietudes sobre la privacidad en este sitio de documentación, abre una incidencia en el [repositorio de GitHub `justinyoo/ytup`](https://github.com/justinyoo/ytup/issues).

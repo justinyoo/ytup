@@ -36,7 +36,7 @@ Cada subida se valida primero frente a los límites de YouTube, se sube como **p
 
 ## Instalación
 
-### Mediante npm (Node.js 22+, sin necesidad de .NET)
+### Mediante npm (Node.js 22+)
 
 Instala `@ytup/cli` de forma global desde [npmjs.com](https://www.npmjs.com/package/@ytup/cli) para disponer del comando `ytup`:
 

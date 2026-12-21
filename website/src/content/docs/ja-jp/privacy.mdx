@@ -1,0 +1,62 @@
+---
+title: プライバシーポリシー
+description: ytup ドキュメントサイトにおける Google Analytics 4 と Microsoft Clarity の利用方針、収集しない情報、および同意設定の管理方法について説明します。
+prev: false
+next: false
+editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/ja-jp/privacy.mdx
+---
+
+import CookieSettingsButton from '../../../components/CookieSettingsButton.astro';
+
+このプライバシーポリシーでは、`ytup` ドキュメントサイト（`https://justinyoo.github.io/ytup/`）が集計された利用分析データをどのように取り扱うか、および同意設定をどのように管理できるかを説明します。
+
+:::note[適用範囲]
+このポリシーはドキュメントサイトにのみ適用されます。`ytup` CLI ツール自体には分析機能やテレメトリは含まれておらず、ご自身の Google Cloud デスクトップ OAuth クライアントを使用して Google OAuth および YouTube Data API とのみ通信します。
+:::
+
+## 本番環境で使用する分析ツール
+
+本ドキュメントサイトの本番ビルドでは、どのガイドが役立っているか、どの部分を改善できるかを把握するため、以下の 2 つの任意分析サービスを使用しています。
+
+### Google Analytics 4 (GA4)
+
+- **目的：** ドキュメント全体のトラフィックと閲覧導線を把握します。
+- **収集する集計データ：** ページビュー、選択されたサイト言語、参照元 URL、デバイス・ブラウザー区分、一般的な遷移パターンを集計します。
+- **同意時の動作：** Google Consent Mode v2 の既定値を `denied`（`analytics_storage`、`ad_storage`、`ad_user_data`、`ad_personalization`）として初期化します。**同意する**をクリックした場合にのみ `analytics_storage` が `granted` に切り替わり、広告関連シグナルは常に `denied` のまま維持されます。
+
+### Microsoft Clarity
+
+- **目的：** ページの読みやすさとレイアウト上の課題を把握します。
+- **収集する集計データ：** 集計されたスクロール深度、クリック操作指標、匿名のセッション診断情報を収集します。
+- **同意時の動作：** **同意する**をクリックするまでスクリプトは読み込まれず、Clarity の Cookie も設定されません。同意後に Consent API v2（`ad_Storage: "denied"`、`analytics_Storage: "granted"`）を送信して有効化します。
+
+ローカル開発ビルドおよびプルリクエストのプレビューでは、ビルド時に分析 ID を明示的に指定しない限り、分析スクリプトおよび同意バナーは含まれません。
+
+## 収集しない情報
+
+- **個人を特定できる情報（PII）の不収集：** 氏名、メールアドレス、アカウント識別子、OAuth トークン、YouTube チャンネルの資格情報、アップロードしたメディアのメタデータは収集しません。
+- **広告および広告パーソナライズの不使用：** 本サイトでは広告を表示せず、Google Ads やクロスサイトのリマーケティングも一切有効化しません。`ad_storage`、`ad_user_data`、`ad_personalization` は恒久的に `denied` のままです。
+- **データの再販売禁止：** 集計されたサイト利用指標を販売したり、データブローカーと共有したりすることはありません。
+
+## オプトアウトおよび同意設定の変更方法
+
+同意設定はブラウザーの `localStorage` キー `ytup-analytics-consent`（`granted` または `denied`）にローカル保存され、いつでも変更・撤回できます。
+
+- **サイトの Cookie 設定：** どのページのフッターからも **Cookie 設定** を選択（または分析が有効な場合は下のボタンを使用）して、同意・拒否・撤回を行えます。拒否すると GA4 の `analytics_storage` は `denied` のまま維持され、Microsoft Clarity は読み込まれません（同一セッション中にすでに有効化していた場合は、Consent API v2 により Clarity の Cookie を直ちに削除します）。
+- **Google アナリティクス オプトアウト アドオン：** Google 公式の[Google アナリティクス オプトアウト アドオン](https://tools.google.com/dlpage/gaoptout)をインストールすると、各ウェブサイトで GA4 の JavaScript 計測を無効化できます。
+- **ブラウザーの Cookie・ストレージ制御：** ブラウザーのプライバシー設定でサードパーティ Cookie やサイト Cookie をブロックするか、このオリジンの `localStorage` を消去して保存済みの選択をリセットできます。
+
+<CookieSettingsButton />
+
+## サードパーティのプライバシーポリシー
+
+Google および Microsoft による分析データの処理方法の詳細は、各公式ドキュメントをご確認ください。
+
+- [Google プライバシーポリシー](https://policies.google.com/privacy)
+- [Google のサービスを使用するサイトやアプリから収集した情報の Google による使用](https://policies.google.com/technologies/partner-sites)
+- [Microsoft プライバシー ステートメント](https://privacy.microsoft.com/privacystatement)
+- [Microsoft Clarity のデータ収集](https://learn.microsoft.com/clarity/setup-and-installation/clarity-data)
+
+## お問い合わせ
+
+本ドキュメントサイトのプライバシーに関するご質問やご懸念がある場合は、[`justinyoo/ytup` GitHub リポジトリ](https://github.com/justinyoo/ytup/issues)で Issue を作成してください。

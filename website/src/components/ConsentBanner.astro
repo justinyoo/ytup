@@ -1,0 +1,165 @@
+---
+import { SITE_BASE, getLocalePrefixForLang, getUiStringsForLang } from '../config/locales.js';
+
+const { lang } = Astro.locals.starlightRoute;
+const ui = getUiStringsForLang(lang);
+const base = SITE_BASE.replace(/\/+$/, '');
+const localePrefix = getLocalePrefixForLang(lang);
+const privacyHref = `${base}${localePrefix}/privacy/`;
+---
+
+<aside
+	class="ytup-consent-banner not-content"
+	role="region"
+	aria-labelledby="ytup-consent-title"
+	aria-describedby="ytup-consent-desc"
+	tabindex="-1"
+	hidden
+	data-ytup-consent-banner
+	data-status-accepted={ui.consentStatusAccepted}
+	data-status-declined={ui.consentStatusDeclined}
+>
+	<div class="ytup-consent-banner__header">
+		<p id="ytup-consent-title" class="ytup-consent-banner__title">{ui.consentTitle}</p>
+		<button
+			type="button"
+			class="ytup-consent-banner__close"
+			aria-label={ui.consentClose}
+			title={ui.consentClose}
+			hidden
+			data-ytup-consent-close
+		>
+			<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+				<path d="M3 3l10 10M13 3L3 13" />
+			</svg>
+		</button>
+	</div>
+
+	<p class="ytup-consent-banner__status" hidden data-ytup-consent-status></p>
+
+	<p id="ytup-consent-desc" class="ytup-consent-banner__body">
+		{ui.consentDescription}{' '}
+		<a class="ytup-consent-banner__link" href={privacyHref}>{ui.privacyNotice}</a>
+	</p>
+
+	<div class="ytup-consent-banner__actions">
+		<button
+			type="button"
+			class="ytup-btn ytup-btn--secondary ytup-consent-banner__btn"
+			data-ytup-consent-action="denied"
+		>
+			{ui.consentDecline}
+		</button>
+		<button
+			type="button"
+			class="ytup-btn ytup-btn--primary ytup-consent-banner__btn"
+			data-ytup-consent-action="granted"
+		>
+			{ui.consentAccept}
+		</button>
+	</div>
+</aside>
+
+<script>
+	type ConsentChoice = 'granted' | 'denied';
+	interface YtupConsentApi {
+		storageKey: string;
+		get: () => ConsentChoice | null;
+		set: (choice: ConsentChoice) => ConsentChoice | null;
+	}
+
+	const win = window as Window & { __ytupConsent?: YtupConsentApi };
+	const banner = document.querySelector<HTMLElement>('[data-ytup-consent-banner]');
+	const api = win.__ytupConsent;
+
+	if (banner && api) {
+		// Escape Starlight's `.main-pane` (`isolation: isolate`) stacking context so the
+		// fixed banner always renders above the right-hand TOC sidebar hairline and nav.
+		if (banner.parentElement !== document.body) {
+			document.body.appendChild(banner);
+		}
+
+		const statusEl = banner.querySelector<HTMLElement>('[data-ytup-consent-status]');
+		const closeBtn = banner.querySelector<HTMLButtonElement>('[data-ytup-consent-close]');
+		const acceptBtn = banner.querySelector<HTMLButtonElement>('[data-ytup-consent-action="granted"]');
+		const declineBtn = banner.querySelector<HTMLButtonElement>('[data-ytup-consent-action="denied"]');
+		const acceptedLabel = banner.dataset.statusAccepted || 'Current preference: Accepted';
+		const declinedLabel = banner.dataset.statusDeclined || 'Current preference: Declined';
+
+		let lastTrigger: HTMLElement | null = null;
+
+		const syncStateUi = (state: ConsentChoice | null, allowClose: boolean) => {
+			if (statusEl) {
+				if (state === 'granted') {
+					statusEl.textContent = acceptedLabel;
+					statusEl.dataset.state = 'granted';
+					statusEl.hidden = false;
+				} else if (state === 'denied') {
+					statusEl.textContent = declinedLabel;
+					statusEl.dataset.state = 'denied';
+					statusEl.hidden = false;
+				} else {
+					statusEl.textContent = '';
+					delete statusEl.dataset.state;
+					statusEl.hidden = true;
+				}
+			}
+
+			if (acceptBtn) acceptBtn.setAttribute('aria-pressed', String(state === 'granted'));
+			if (declineBtn) declineBtn.setAttribute('aria-pressed', String(state === 'denied'));
+			if (closeBtn) closeBtn.hidden = !allowClose;
+		};
+
+		const openBanner = (trigger: HTMLElement | null, explicitOpen: boolean) => {
+			lastTrigger = trigger;
+			const current = api.get();
+			syncStateUi(current, explicitOpen || current !== null);
+			banner.hidden = false;
+			if (explicitOpen) {
+				banner.focus();
+			}
+		};
+
+		const closeBanner = () => {
+			banner.hidden = true;
+			if (lastTrigger) {
+				lastTrigger.focus();
+				lastTrigger = null;
+			}
+		};
+
+		const initial = api.get();
+		if (initial === null) {
+			openBanner(null, false);
+		} else {
+			syncStateUi(initial, true);
+		}
+
+		for (const actionBtn of [acceptBtn, declineBtn]) {
+			actionBtn?.addEventListener('click', () => {
+				const choice = actionBtn.dataset.ytupConsentAction;
+				if (choice === 'granted' || choice === 'denied') {
+					const applied = api.set(choice);
+					syncStateUi(applied, true);
+					closeBanner();
+				}
+			});
+		}
+
+		closeBtn?.addEventListener('click', () => {
+			closeBanner();
+		});
+
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && !banner.hidden && closeBtn && !closeBtn.hidden) {
+				closeBanner();
+			}
+		});
+
+		for (const trigger of document.querySelectorAll<HTMLElement>('[data-ytup-open-consent]')) {
+			trigger.addEventListener('click', () => {
+				openBanner(trigger, true);
+			});
+		}
+	}
+</script>

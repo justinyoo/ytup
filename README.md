@@ -36,7 +36,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Install
 
-### Using npm (Node.js 22+, no .NET required)
+### Using npm (Node.js 22+)
 
 Install `@ytup/cli` globally from [npmjs.com](https://www.npmjs.com/package/@ytup/cli) to make the `ytup` command available:
 

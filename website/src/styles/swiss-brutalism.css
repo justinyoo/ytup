@@ -696,7 +696,15 @@ starlight-toc a[aria-current='true'] {
   box-shadow: 0 0 0 var(--ytup-ink);
 }
 
-/* Neubrutalist install tabs panel */
+/* Neubrutalist install tabs panel + package registry badges */
+.ytup-hero-install {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ytup-install-panel {
   border: 2px solid var(--ytup-ink);
   box-shadow: 5px 5px 0 var(--ytup-ink);
@@ -704,6 +712,94 @@ starlight-toc a[aria-current='true'] {
   padding: 0;
   min-width: 0;
   max-width: 100%;
+}
+
+.ytup-package-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem 0.6rem;
+}
+
+@media (max-width: 60rem) {
+  .ytup-package-badges {
+    justify-content: flex-start;
+  }
+}
+
+.ytup-badge-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ytup-badge-link {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  text-decoration: none;
+  border: 1.5px solid var(--ytup-ink);
+  box-shadow: 2px 2px 0 var(--ytup-ink);
+  background: var(--ytup-ink);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ytup-badge-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  height: 22px;
+  padding: 0 0.5rem;
+  background: var(--ytup-ink);
+  color: var(--ytup-surface);
+  font-family: var(--sl-font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ytup-badge-link--version .ytup-badge-label {
+  width: 4.5rem;
+}
+
+.ytup-badge-link--downloads .ytup-badge-label {
+  width: 8.5rem;
+}
+
+.ytup-badge-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  height: 22px;
+  min-width: 2.5rem;
+  padding: 0 0.125rem;
+}
+
+.ytup-badge-link--version .ytup-badge-value {
+  background: var(--ytup-crimson);
+}
+
+.ytup-badge-link--downloads .ytup-badge-value {
+  background: var(--sl-color-gray-2);
+}
+
+.ytup-badge-link:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ytup-crimson);
+}
+
+.ytup-badge-link:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--ytup-ink);
+}
+
+.ytup-badge-link img {
+  display: block;
+  height: 20px;
+  width: auto;
 }
 
 .ytup-install-panel starlight-tabs {
@@ -943,7 +1039,170 @@ starlight-toc a[aria-current='true'] {
 }
 
 .ytup-site-footer__credits {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
   flex-shrink: 0;
+}
+
+.ytup-footer-link-btn {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ytup-muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ytup-footer-link-btn:hover {
+  color: var(--ytup-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ytup-cookie-settings-action {
+  margin: 1rem 0 1.25rem;
+}
+
+.ytup-cookie-settings-action .ytup-btn {
+  cursor: pointer;
+}
+
+/* Swiss-Brutalist analytics consent banner (non-intrusive bottom-right card, full-width on mobile) */
+.ytup-consent-banner {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 40;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.25rem;
+  border: 2px solid var(--ytup-ink);
+  border-radius: 0;
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  box-shadow: 5px 5px 0 var(--ytup-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ytup-consent-banner[hidden] {
+  display: none !important;
+}
+
+.ytup-consent-banner:focus,
+.ytup-consent-banner[tabindex]:focus-visible {
+  outline: none;
+}
+
+.ytup-consent-banner__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ytup-consent-banner__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ytup-ink);
+}
+
+.ytup-consent-banner__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1.5px solid var(--ytup-ink);
+  border-radius: 0;
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ytup-consent-banner__close:hover {
+  background: var(--ytup-ink);
+  color: var(--ytup-surface);
+}
+
+.ytup-consent-banner__close[hidden] {
+  display: none;
+}
+
+.ytup-consent-banner__status {
+  margin: 0;
+  align-self: flex-start;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--ytup-ink);
+  background: var(--ytup-surface-alt);
+  color: var(--ytup-ink);
+  font-family: var(--sl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ytup-consent-banner__status[data-state='granted'] {
+  background: var(--ytup-aside-tip);
+}
+
+.ytup-consent-banner__status[hidden] {
+  display: none;
+}
+
+.ytup-consent-banner__body {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.58;
+  color: var(--ytup-muted);
+}
+
+.ytup-consent-banner__link {
+  color: var(--ytup-crimson-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ytup-consent-banner__link:hover {
+  color: var(--ytup-ink);
+}
+
+.ytup-consent-banner__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.125rem;
+}
+
+.ytup-consent-banner__btn {
+  justify-content: center;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+@media (max-width: 40rem) {
+  .ytup-consent-banner {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+    padding: 1rem;
+    box-shadow: 4px 4px 0 var(--ytup-ink);
+  }
 }
 
 .ytup-endpoint-chip {
@@ -973,7 +1232,9 @@ starlight-toc a[aria-current='true'] {
   .social-icons a,
   .sl-markdown-content details,
   .sl-markdown-content summary,
-  .ytup-accordion-toggle {
+  .ytup-accordion-toggle,
+  .ytup-consent-banner__close,
+  .ytup-badge-link {
     transition: none;
   }
 
@@ -982,7 +1243,9 @@ starlight-toc a[aria-current='true'] {
   .ytup-route-card:hover,
   .pagination-links a:hover,
   .ytup-accordion-toggle:hover,
-  .ytup-accordion-toggle:active {
+  .ytup-accordion-toggle:active,
+  .ytup-badge-link:hover,
+  .ytup-badge-link:active {
     transform: none;
   }
 }

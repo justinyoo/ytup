@@ -2,15 +2,24 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ENABLED_LOCALES, KNOWN_LOCALES, SITE_BASE, getPrimaryLang } from '../src/config/locales.js';
+import {
+  ENABLED_LOCALES,
+  KNOWN_LOCALES,
+  SITE_BASE,
+  getLocalePrefixForLang,
+  getPrimaryLang,
+  getUiStringsForLang,
+} from '../src/config/locales.js';
 import { sidebar } from '../src/config/sidebar.js';
-import { resolveAnalyticsConfig } from '../src/lib/analytics.js';
+import { hasActiveAnalytics, resolveAnalyticsConfig } from '../src/lib/analytics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const websiteRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(websiteRoot, '..');
 const distDir = path.resolve(websiteRoot, 'dist');
-const { gaMeasurementId, clarityProjectId } = resolveAnalyticsConfig(process.env);
+const analyticsConfig = resolveAnalyticsConfig(process.env);
+const { gaMeasurementId, clarityProjectId } = analyticsConfig;
+const analyticsEnabled = hasActiveAnalytics(analyticsConfig);
 
 const LOCALE_FONT_TOKENS = {
   ko: ['42dot+Sans', 'IBM+Plex+Sans+KR', 'Nanum+Gothic+Coding'],
@@ -52,7 +61,7 @@ function extractIds(html) {
 const errors = [];
 const cleanBase = SITE_BASE.replace(/\/+$/, '');
 
-// 1. Verify expected routes across all enabled locales (home + 15 Diátaxis docs + 4 section redirects each)
+// 1. Verify expected routes across all enabled locales (home + privacy notice + 15 Diátaxis docs + 4 section redirects each)
 const expectedSlugs = sidebar.flatMap((group) => group.items.map((item) => item.slug));
 const expectedHtmlRelPaths = [];
 const expectedSectionRedirects = [];
@@ -61,7 +70,11 @@ for (const locale of ENABLED_LOCALES) {
   const prefix = locale === 'root' ? '' : `${locale}/`;
   const urlPrefix = locale === 'root' ? '' : `/${locale}`;
 
-  expectedHtmlRelPaths.push(`${prefix}index.html`, ...expectedSlugs.map((slug) => `${prefix}${slug}/index.html`));
+  expectedHtmlRelPaths.push(
+    `${prefix}index.html`,
+    `${prefix}privacy/index.html`,
+    ...expectedSlugs.map((slug) => `${prefix}${slug}/index.html`),
+  );
 
   for (const group of sidebar) {
     const firstSlug = group.items[0].slug;
@@ -122,6 +135,9 @@ for (const rel of expectedLlmsFiles) {
     if (content.trim().length < 50) {
       errors.push(`Unexpectedly empty llms-txt output: dist/${rel}`);
     }
+    if (rel === 'llms-small.txt' && content.includes('ytup-analytics-consent')) {
+      errors.push('dist/llms-small.txt should exclude the website Privacy Notice page');
+    }
   }
 }
 
@@ -156,31 +172,82 @@ for (const file of htmlFiles) {
   }
 
   // Global llms.txt discovery in <head> and site footer
+  const langMatch = html.match(/<html\b[^>]*\blang="([^"]+)"/);
+  const pageLang = langMatch?.[1] ?? 'en';
+  const primaryLang = getPrimaryLang(pageLang);
+  const pageUi = getUiStringsForLang(pageLang);
+  const expectedPrivacyHref = `${cleanBase}${getLocalePrefixForLang(pageLang)}/privacy/`;
+
   if (!html.includes(`rel="alternate" type="text/plain"`) || !html.includes(`href="${basePrefix}llms.txt"`)) {
     errors.push(`${rel}: missing <link rel="alternate"> or footer reference to ${basePrefix}llms.txt`);
   }
   if (!html.includes('class="ytup-site-footer')) {
     errors.push(`${rel}: missing global .ytup-site-footer`);
   }
+  if (!html.includes(`href="${expectedPrivacyHref}"`)) {
+    errors.push(`${rel}: missing footer Privacy Notice link '${expectedPrivacyHref}'`);
+  }
 
-  // Analytics script parity with build-time environment variables (prevents accidental leak into local/PR builds)
+  // Analytics & consent parity with build-time environment variables (prevents accidental leak into local/PR builds)
   if (gaMeasurementId) {
-    if (
-      !html.includes(`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`) ||
-      !html.includes(`gtag('config', "${gaMeasurementId}")`)
-    ) {
-      errors.push(`${rel}: missing expected GA4 snippet for '${gaMeasurementId}'`);
+    const consentDefaultToken =
+      "gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })";
+    const configToken = `gtag('config', "${gaMeasurementId}")`;
+    const gtagSrcToken = `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`;
+    const consentDefaultIdx = html.indexOf(consentDefaultToken);
+    const configIdx = html.indexOf(configToken);
+    const gtagSrcIdx = html.indexOf(gtagSrcToken);
+
+    if (consentDefaultIdx < 0 || configIdx < 0 || gtagSrcIdx < 0) {
+      errors.push(`${rel}: missing expected GA4 Consent Mode v2 snippet for '${gaMeasurementId}'`);
+    } else {
+      if (consentDefaultIdx > configIdx) {
+        errors.push(`${rel}: GA4 Consent Mode v2 default-denied must appear before gtag('config', ...)`);
+      }
+      if (consentDefaultIdx > gtagSrcIdx) {
+        errors.push(`${rel}: GA4 Consent Mode v2 default-denied must appear before gtag/js script tag`);
+      }
     }
   } else if (html.includes('googletagmanager.com/gtag/js')) {
     errors.push(`${rel}: unexpectedly emitted GA4 script without PUBLIC_GA_MEASUREMENT_ID`);
   }
 
   if (clarityProjectId) {
-    if (!html.includes('https://www.clarity.ms/tag/') || !html.includes(`"${clarityProjectId}"`)) {
-      errors.push(`${rel}: missing expected Microsoft Clarity snippet for '${clarityProjectId}'`);
+    if (
+      !html.includes('https://www.clarity.ms/tag/') ||
+      !html.includes(`"${clarityProjectId}"`) ||
+      !html.includes("window.clarity('consentv2'")
+    ) {
+      errors.push(`${rel}: missing expected deferred Microsoft Clarity Consent API v2 snippet for '${clarityProjectId}'`);
+    }
+    if (html.includes('rel="preconnect" href="https://www.clarity.ms"')) {
+      errors.push(`${rel}: must not emit unconditional preconnect to clarity.ms before opt-in consent`);
     }
   } else if (html.includes('clarity.ms/tag/')) {
     errors.push(`${rel}: unexpectedly emitted Microsoft Clarity script without PUBLIC_CLARITY_PROJECT_ID`);
+  }
+
+  if (analyticsEnabled) {
+    if (
+      !html.includes('data-ytup-consent-banner') ||
+      !html.includes('data-ytup-consent-action="granted"') ||
+      !html.includes('data-ytup-consent-action="denied"') ||
+      !html.includes('data-ytup-open-consent') ||
+      !html.includes('window.__ytupConsent')
+    ) {
+      errors.push(`${rel}: missing expected consent banner or Cookie Settings controls when analytics are active`);
+    }
+    if (!html.includes(pageUi.cookieSettings) || !html.includes(pageUi.consentAccept) || !html.includes(pageUi.consentDecline)) {
+      errors.push(`${rel}: missing localized consent UI strings for lang '${pageLang}'`);
+    }
+  } else {
+    if (
+      html.includes('data-ytup-consent-banner') ||
+      html.includes('window.__ytupConsent') ||
+      html.includes('data-ytup-open-consent')
+    ) {
+      errors.push(`${rel}: unexpectedly emitted consent banner or Cookie Settings controls without analytics env vars`);
+    }
   }
 
   // Single <h1> inside <main>
@@ -193,8 +260,6 @@ for (const file of htmlFiles) {
   }
 
   // Locale-scoped webfont isolation check across all languages
-  const langMatch = html.match(/<html\b[^>]*\blang="([^"]+)"/);
-  const primaryLang = getPrimaryLang(langMatch?.[1]);
   if (!html.includes('Space+Grotesk') || !html.includes('IBM+Plex+Sans') || !html.includes('JetBrains+Mono')) {
     errors.push(`${rel}: missing base Latin Google Fonts stylesheet link`);
   }
@@ -316,11 +381,17 @@ for (const locale of ENABLED_LOCALES) {
     errors.push(`${archRel}: Mermaid block was rendered as raw Expressive Code instead of diagram container`);
   }
 
-  // Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) on home page
+  // Guard against SmartyPants mangling CLI flags (e.g. `--dry-run` -> `–dry-run`) and verify package badges on home page
   const homeRel = `${prefix}index.html`;
   const homeHtml = htmlCache.get(path.join(distDir, homeRel)) ?? '';
   if (homeHtml.includes('<code>–')) {
     errors.push(`${homeRel}: detected SmartyPants en-dash inside <code> CLI flag`);
+  }
+  if (
+    !homeHtml.includes('https://img.shields.io/npm/v/%40ytup%2Fcli') ||
+    !homeHtml.includes('https://img.shields.io/nuget/v/ytup')
+  ) {
+    errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
   }
 }
 

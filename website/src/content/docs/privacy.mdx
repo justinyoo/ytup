@@ -1,0 +1,62 @@
+---
+title: Privacy Notice
+description: How the ytup documentation website uses Google Analytics 4 and Microsoft Clarity, what data is not collected, and how to manage your consent preferences.
+prev: false
+next: false
+editUrl: https://github.com/justinyoo/ytup/edit/main/website/src/content/docs/privacy.mdx
+---
+
+import CookieSettingsButton from '../../components/CookieSettingsButton.astro';
+
+This Privacy Notice explains how the `ytup` documentation website (`https://justinyoo.github.io/ytup/`) handles aggregated usage analytics and how you can control your consent preferences.
+
+:::note[Scope]
+This notice applies only to the documentation website. The `ytup` CLI tool itself does not include analytics or telemetry—it communicates only with Google's OAuth and YouTube Data APIs using your own Google Cloud Desktop OAuth client.
+:::
+
+## Analytics tools used in production
+
+Production builds of this documentation website use two optional analytics services to understand which guides are helpful and where documentation can be improved:
+
+### Google Analytics 4 (GA4)
+
+- **Purpose:** Measure overall documentation traffic and navigation flow.
+- **Aggregated data collected:** Page views, selected site locale, referrer URLs, device and browser category, and general navigation patterns.
+- **Consent behavior:** Initialized with Google Consent Mode v2 defaults set to `denied` (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`). Only `analytics_storage` changes to `granted` when you click **Accept**; all advertising signals remain permanently `denied`.
+
+### Microsoft Clarity
+
+- **Purpose:** Understand page readability and layout friction.
+- **Aggregated data collected:** Aggregated scroll depth, click interaction metrics, and anonymous session diagnostics.
+- **Consent behavior:** The script is not loaded and no Clarity cookies are set before you click **Accept**. Upon opt-in, Clarity receives Consent API v2 (`ad_Storage: "denied"`, `analytics_Storage: "granted"`).
+
+Local development builds and pull-request previews do not include analytics scripts or the consent banner unless analytics IDs are explicitly supplied at build time.
+
+## What we do not collect
+
+- **No personally identifiable information (PII):** We do not collect names, email addresses, account identifiers, OAuth tokens, YouTube channel credentials, or uploaded media metadata.
+- **No advertising or ad personalization:** This site displays no ads and never enables Google Ads or cross-site ad remarketing. `ad_storage`, `ad_user_data`, and `ad_personalization` remain permanently `denied`.
+- **No data resale:** Aggregated site usage metrics are never sold or shared with data brokers.
+
+## How to opt out or change your preference
+
+Your consent choice is stored locally in your browser under `localStorage` key `ytup-analytics-consent` (`granted` or `denied`) and can be changed or revoked at any time:
+
+- **Site Cookie Settings:** Select **Cookie Settings** in the footer of any page—or use the button below when analytics are active—to accept, decline, or revoke consent. Declining keeps GA4 `analytics_storage` denied and prevents Microsoft Clarity from loading (or immediately clears Clarity cookies via Consent API v2 if previously enabled during the same session).
+- **Google Analytics Opt-out Browser Add-on:** Install Google's official [Google Analytics Opt-out Browser Add-on](https://tools.google.com/dlpage/gaoptout) to disable GA4 JavaScript measurement across websites.
+- **Browser cookie and storage controls:** Use your browser's privacy settings to block third-party or site cookies, or clear `localStorage` for this origin to reset your stored choice.
+
+<CookieSettingsButton />
+
+## Third-party privacy policies
+
+For details on how Google and Microsoft process analytics data, see their official documentation:
+
+- [Google Privacy Policy](https://policies.google.com/privacy)
+- [How Google uses information from sites or apps that use our services](https://policies.google.com/technologies/partner-sites)
+- [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement)
+- [Microsoft Clarity Data Collection](https://learn.microsoft.com/clarity/setup-and-installation/clarity-data)
+
+## Questions
+
+If you have questions or concerns about privacy on this documentation site, please open an issue in the [`justinyoo/ytup` GitHub repository](https://github.com/justinyoo/ytup/issues).
