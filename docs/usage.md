@@ -14,11 +14,11 @@ npx @ytup/cli --help
 With the .NET 10 SDK or later, run `ytup` directly from nuget.org with `dnx` (self-contained packages are picked automatically on Windows, macOS, and Linux `x64`/`arm64`; other platforms use the framework-dependent fallback and need the .NET 11 runtime or later):
 
 ```bash
-dnx ytup auth status
+dnx ytup -- auth status
 dnx ytup -- --help
 ```
 
-Put `--` before flags such as `--help` so they go to `ytup` rather than `dnx`.
+Put `--` before `ytup` commands and flags so `dnx` does not intercept options such as `--help`, `--version`, or `-v`.
 
 From a local clone of the repository, you can also run `ytup` through the SDK. Everything after `--` goes to `ytup`:
 

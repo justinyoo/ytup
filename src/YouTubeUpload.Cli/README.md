@@ -28,7 +28,7 @@ ytup --help
 
 ```bash
 dnx ytup -- --help
-dnx ytup upload --video my-video.mp4
+dnx ytup -- upload --video my-video.mp4
 ```
 
 - If your shell can't find `ytup`, open a new terminal and check that `~/.dotnet/tools` is on your `PATH`.

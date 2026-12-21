@@ -12,7 +12,7 @@ Detect and reuse the first available command in this exact order:
    ```sh
    npx -y @ytup/cli --version
    ```
-3. .NET 10 SDK+ zero-install (put `--` before flags such as `--help` or `--version`):
+3. .NET 10 SDK+ zero-install (put `--` before `ytup` commands and flags so `dnx` does not intercept options such as `--help`, `--version`, or `-v`):
    ```sh
    dnx ytup -- --version
    ```
