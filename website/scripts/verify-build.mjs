@@ -43,7 +43,7 @@ function extractIds(html) {
 
 const errors = [];
 
-// 1. Verify expected routes (home + all 15 Diataxis docs pages)
+// 1. Verify expected routes (home + all 15 Diataxis docs pages + 4 section redirects)
 const expectedSlugs = sidebar.flatMap((group) => group.items.map((item) => item.slug));
 const expectedHtmlRelPaths = ['index.html', ...expectedSlugs.map((slug) => `${slug}/index.html`)];
 
@@ -51,6 +51,27 @@ for (const rel of expectedHtmlRelPaths) {
   const full = path.join(distDir, rel);
   if (!(await exists(full))) {
     errors.push(`Missing expected page: dist/${rel}`);
+  }
+}
+
+const expectedSectionRedirects = sidebar.map((group) => {
+  const firstSlug = group.items[0].slug;
+  const section = firstSlug.split('/')[0];
+  return {
+    rel: `${section}/index.html`,
+    target: `${SITE_BASE.replace(/\/+$/, '')}/${firstSlug}/`,
+  };
+});
+
+for (const { rel, target } of expectedSectionRedirects) {
+  const full = path.join(distDir, rel);
+  if (!(await exists(full))) {
+    errors.push(`Missing section redirect page: dist/${rel}`);
+  } else {
+    const html = await readFile(full, 'utf8');
+    if (!html.includes(`url=${target}`)) {
+      errors.push(`Section redirect dist/${rel} does not target '${target}'`);
+    }
   }
 }
 
@@ -103,6 +124,11 @@ const basePrefix = `${SITE_BASE.replace(/\/+$/, '')}/`;
 for (const file of htmlFiles) {
   const rel = path.relative(distDir, file);
   const html = htmlCache.get(file);
+
+  // Skip Starlight page chrome checks for static redirect stub HTML files
+  if (html.includes('http-equiv="refresh"')) {
+    continue;
+  }
 
   // Light-only checks
   if (!html.includes("document.documentElement.dataset.theme = 'light'")) {

@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import {
+  ENABLED_LOCALES,
   REPO_GITHUB_URL,
   SITE_BASE,
   SITE_URL,
@@ -11,10 +12,29 @@ import { sidebar } from './src/config/sidebar.js';
 
 const locales = buildStarlightLocales();
 
+/**
+ * Redirect each Diátaxis section root (e.g. /getting-started) to its first sidebar page
+ * across all enabled locales so section URLs never return 404.
+ */
+const sectionRedirects = Object.fromEntries(
+  ENABLED_LOCALES.flatMap((locale) => {
+    const localePrefix = locale === 'root' ? '' : `/${locale}`;
+    return sidebar
+      .map((group) => {
+        const firstSlug = group.items[0]?.slug;
+        if (!firstSlug || !firstSlug.includes('/')) return null;
+        const section = firstSlug.split('/')[0];
+        return [`${localePrefix}/${section}`, `${SITE_BASE}${localePrefix}/${firstSlug}/`];
+      })
+      .filter((entry) => entry !== null);
+  }),
+);
+
 export default defineConfig({
   site: SITE_URL,
   base: SITE_BASE,
   trailingSlash: 'ignore',
+  redirects: sectionRedirects,
   integrations: [
     starlight({
       title: 'ytup',
