@@ -192,13 +192,29 @@ starlight-toc a[aria-current='true'] {
   font-family: var(--sl-font-mono);
   font-size: 0.875em;
   padding: 0.12em 0.35em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sl-markdown-content table {
   border-collapse: collapse;
   border: 1px solid var(--ytup-hairline);
   max-width: 100%;
+  width: 100%;
+}
+
+.sl-markdown-content th,
+.sl-markdown-content td {
+  padding: 0.6rem 0.85rem;
+}
+
+.sl-markdown-content th:first-child,
+.sl-markdown-content td:first-child {
+  padding-inline-start: 0.85rem;
+}
+
+.sl-markdown-content th:last-child,
+.sl-markdown-content td:last-child {
+  padding-inline-end: 0.85rem;
 }
 
 .sl-markdown-content th {
@@ -207,11 +223,19 @@ starlight-toc a[aria-current='true'] {
   font-family: var(--font-display);
   font-weight: 700;
   border-bottom: 2px solid var(--ytup-ink);
+  white-space: nowrap;
 }
 
 .sl-markdown-content td {
   border-bottom: 1px solid var(--ytup-hairline);
 }
+
+/* Keep identifier/type code tokens intact inside tables so Field/Type columns never split mid-word */
+.sl-markdown-content table code:not(pre code) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 
 /* ==================== NEUBRUTALIST FOCAL POINT: STARLIGHT ASIDES ==================== */
 
