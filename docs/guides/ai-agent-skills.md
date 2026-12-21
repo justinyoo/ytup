@@ -1,9 +1,21 @@
-# Skills installation guide
+# Using with AI agents
 
-Install the [AI agent skills in this repository](../README.md#ai-agent-skills) (`ytup-setup`, `ytup-prepare`, `ytup-upload`, and `ytup-update`) with the standard skills CLI or your agent's native marketplace, plugin, or extension workflow. Choose one method per agent to avoid duplicate skill installations.
+Install and use the four [`ytup` AI agent skills](../../skills/README.md) (`ytup-setup`, `ytup-prepare`, `ytup-upload`, and `ytup-update`) with the standard skills CLI or your agent's native marketplace, plugin, or extension workflow. Choose one installation method per agent to avoid duplicate skill installations.
 
-> [!NOTE]
-> The skills invoke the `ytup` CLI (`ytup`, `npx -y @ytup/cli`, or `dnx ytup --`). You can install `ytup` globally with `npm install --global @ytup/cli` (Node.js 22+) or `dotnet tool install --global ytup` (.NET 10 SDK+), or let the skills run it on demand.
+> **Note:** The skills invoke the `ytup` CLI (`ytup`, `npx -y @ytup/cli`, or `dnx ytup --`). You can install `ytup` globally with `npm install --global @ytup/cli` (Node.js 22+) or `dotnet tool install --global ytup` (.NET 10 SDK+), or let the skills run it on demand.
+
+## Available skills and workflow
+
+The four skills split the YouTube publishing lifecycle into focused, safety-gated stages (`ytup-setup` → `ytup-prepare` → `ytup-upload` → `ytup-update`):
+
+| Skill | Workflow | Safety boundary |
+| --- | --- | --- |
+| [`ytup-setup`](../../skills/ytup-setup/README.md) | Detect or install `ytup`, guide Google Cloud Desktop OAuth setup, manage profiles and `ytup defaults`, and troubleshoot auth or permission warnings. | Hands off browser sign-in to the user; never reads or prints `~/.ytup`; previews mutations with `--dry-run --json`. |
+| [`ytup-prepare`](../../skills/ytup-prepare/README.md) | Draft and validate `video.json`, `description*.md`, chapters, tags, captions, and multilingual `localizations` from scripts, notes, or `.srt`/`.vtt` captions. | Local-only, zero YouTube API quota. |
+| [`ytup-upload`](../../skills/ytup-upload/README.md) | Verify target profile and channel, preview steps/scopes/quota, and upload, schedule, resume, or restart a video. | Requires explicit user approval on `upload --dry-run --no-input --json` before running with `--yes`. |
+| [`ytup-update`](../../skills/ytup-update/README.md) | Inspect an uploaded video, preview the before/after diff and quota cost, and update metadata, localizations, thumbnail, captions, playlists, or visibility. | Requires explicit user approval on `update --dry-run --no-input --json` before running with `--yes`. |
+
+See [`skills/README.md`](../../skills/README.md) and the [repository overview](../../README.md#ai-agent-skills) for directory layout and local skill validation commands.
 
 ## Install with the skills CLI
 
@@ -77,7 +89,7 @@ Open `/plugin` to review the installed plugin and its scope. Follow any reload i
 /ytup:ytup-prepare Draft video.json and description.md from en.srt for talk.mp4.
 ```
 
-The marketplace is defined in [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json). See [Claude Code's marketplace installation guide](https://code.claude.com/docs/en/discover-plugins).
+The marketplace is defined in [`.claude-plugin/marketplace.json`](../../.claude-plugin/marketplace.json). See [Claude Code's marketplace installation guide](https://code.claude.com/docs/en/discover-plugins).
 
 ### Codex CLI and ChatGPT desktop
 
@@ -90,13 +102,13 @@ codex plugin marketplace list
 
 In an interactive Codex CLI session, run `/plugins`, select the **ytup YouTube Skills** marketplace, and install **ytup**. Start a new session to use its bundled skills.
 
-For a local checkout opened in Codex in the ChatGPT desktop app, [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) supplies the repo-scoped marketplace. Restart the app after adding or changing the local marketplace, then select it in **Plugins** and install the collection. Repo/personal marketplace availability depends on the surface and workspace policy; this is separate from the public plugin directory.
+For a local checkout opened in Codex in the ChatGPT desktop app, [`.agents/plugins/marketplace.json`](../../.agents/plugins/marketplace.json) supplies the repo-scoped marketplace. Restart the app after adding or changing the local marketplace, then select it in **Plugins** and install the collection. Repo/personal marketplace availability depends on the surface and workspace policy; this is separate from the public plugin directory.
 
 See OpenAI's [marketplace setup reference](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) and [plugin installation guide](https://learn.chatgpt.com/docs/plugins). Native plugins are not available in the Codex IDE extension; use the skills installer for that workflow.
 
 ### Cursor
 
-Cursor supports this repository's root [Agent Plugin manifest](../plugin.json) and [`.cursor-plugin/marketplace.json`](../.cursor-plugin/marketplace.json). Its documented native marketplace flow uses the UI:
+Cursor supports this repository's root [Agent Plugin manifest](../../plugin.json) and [`.cursor-plugin/marketplace.json`](../../.cursor-plugin/marketplace.json). Its documented native marketplace flow uses the UI:
 
 1. On a Teams or Enterprise plan, open **Dashboard > Plugins > Team Marketplaces > Add Marketplace** and choose **Import from Repo**.
 2. Enter `https://github.com/justinyoo/ytup`, review **ytup**, and configure marketplace access. Enterprise may require an administrator.
@@ -108,7 +120,7 @@ See [Cursor's plugin and marketplace guide](https://cursor.com/docs/plugins).
 
 ### Gemini CLI
 
-Gemini packages the collection as an extension using [`gemini-extension.json`](../gemini-extension.json). From a terminal, with Git available:
+Gemini packages the collection as an extension using [`gemini-extension.json`](../../gemini-extension.json). From a terminal, with Git available:
 
 ```sh
 gemini extensions install https://github.com/justinyoo/ytup

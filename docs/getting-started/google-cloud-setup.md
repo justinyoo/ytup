@@ -1,6 +1,6 @@
 # Google Cloud setup
 
-`ytup` uploads to your YouTube channel through your own Google OAuth client. It takes a few minutes, once.
+`ytup` uploads and updates videos on your YouTube channel through your own Google OAuth client. It takes a few minutes, once.
 
 *Google Cloud console steps last checked: December 14, 2026.*
 
@@ -30,7 +30,7 @@
 
    `ytup` finds the newest `client_secret_*.json` in your Downloads folder and asks you to confirm. It checks that the file belongs to a Desktop app client, saves it as `client_secret.json` in `.ytup` in your home directory, and deletes the download. The path is `~/.ytup/client_secret.json` on every platform (`%USERPROFILE%/.ytup/client_secret.json` on Windows). On macOS and Linux, only you can read the file and folder (`0600` and `0700`).
 
-   - To install a specific file, pass it: `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download.
+   - To install a specific file, pass it: `ytup auth init path/to/client_secret.json`. Add `--keep` to keep the download, or `--dry-run` to preview what would change.
    - If you saved the file yourself, run `ytup auth init` without a file to make it readable only by you. `ytup auth status` warns when other users can read it.
    - To keep the file somewhere else, pass `--client-secret <path>` or set `YTUP_CLIENT_SECRET`. To move the whole settings folder, set `YTUP_HOME` to an absolute path.
    - Replacing an installed client with a different client ID asks for confirmation (or pass `--force`) and deletes affected local sign-ins, which the new client can't refresh. Updating the secret for the same client ID keeps existing sign-ins.
@@ -43,7 +43,7 @@
    - On your first sign-in without `--profile`, `ytup` prompts for a profile name (default: `default`) and makes it your active profile.
    - Your browser opens Google's sign-in (if no browser opens, `ytup` prints the URL so you can open it yourself). Google warns that it hasn't verified the app. That's expected for your own app in Testing, so select **Continue**.
    - If your Google account manages multiple channels (such as a Brand Account), Google asks which channel to authorize; pick the channel for this profile.
-   - By default, `ytup` requests **See, edit, and permanently delete your YouTube videos, ratings, comments and captions** (`youtube.force-ssl`) together with Google account identification (`openid`, `email`). That covers uploading videos, setting thumbnails, reading your channel name and handle, adding captions and playlists, and publishing or scheduling. To limit permissions to private uploads and thumbnails, run `ytup auth login --upload-only`, which requests `youtube.upload` plus read-only account and channel identification (`youtube.readonly`, `openid`, `email`). If the consent screen shows checkboxes, leave them selected.
+   - By default, `ytup` requests **See, edit, and permanently delete your YouTube videos, ratings, comments and captions** (`youtube.force-ssl`) together with Google account identification (`openid`, `email`). That covers uploading videos, editing uploaded videos with `ytup update`, setting thumbnails, reading your channel name and handle, adding or replacing captions, managing playlists, and publishing or scheduling. To limit permissions to private uploads and thumbnails (plus read-only `update --dry-run` without captions), run `ytup auth login --upload-only`, which requests `youtube.upload` plus read-only account and channel identification (`youtube.readonly`, `openid`, `email`). If the consent screen shows checkboxes, leave them selected.
    - Check the result with `ytup auth status`: **OAuth client** shows `Desktop app client`, **Signed in** shows `yes`, and **Account** and **Channel** show the signed-in Google account and YouTube channel.
 
 ## Multiple accounts and channels
@@ -57,6 +57,8 @@ A single Google Cloud project and the shared `~/.ytup/client_secret.json` work f
    ytup auth login --profile work --switch
    ytup auth list
    ```
+
+See [Profiles and upload defaults](../guides/profiles-and-defaults.md) for naming rules, switching profiles, and per-profile upload defaults.
 
 ### Optional per-profile OAuth client
 
@@ -82,11 +84,13 @@ Copy only `client_secret.json` (and any per-profile `profiles/<name>/client_secr
 - **Web application client rejected**: `ytup` requires a **Desktop app** client and rejects **Web application** files. On the [Clients](https://console.cloud.google.com/auth/clients) page, create a **Desktop app** client and install its JSON with `ytup auth init <file>`.
 - **Closed the client dialog before clicking Download JSON**: Google shows a client secret only once. Delete the client on the [Clients](https://console.cloud.google.com/auth/clients) page, create a new **Desktop app** client, and select **Download JSON** in the dialog that opens.
 - **Warning that other users can read `client_secret.json` (macOS and Linux)**: Run `ytup auth init` (or `ytup auth init --profile <name>` for a per-profile client) without a file argument to fix the permissions on the installed file and folders, or run `chmod 600 <path>` if you keep the file elsewhere via `--client-secret` or `YTUP_CLIENT_SECRET`.
+- **Wrong profile used despite `ytup auth switch`**: `YTUP_PROFILE` in your shell overrides the active profile saved in `config.json`. Run `ytup auth list` or `ytup auth status` to check for an active environment override, then unset or update `YTUP_PROFILE`.
+- **Installed `client_secret.json` ignored**: `YTUP_CLIENT_SECRET` in your shell overrides both per-profile and shared installed client files. Run `ytup auth status` to verify the resolved source, and unset `YTUP_CLIENT_SECRET` if you want to use the installed file.
 
 ## Revoking access
 
-- `ytup auth logout` revokes the grant at Google and deletes the local token for the active profile (`--profile <name>` targets one profile; `--no-revoke` only deletes the local token).
-- `ytup auth logout --all` revokes and deletes the local tokens for every signed-in profile at once (can be combined with `--no-revoke`; keeps upload defaults and OAuth client files).
+- `ytup auth logout` revokes the grant at Google and deletes the local token for the active profile (`--profile <name>` targets one profile; `--no-revoke` only deletes the local token; `--dry-run` previews without changing anything).
+- `ytup auth logout --all` revokes and deletes the local tokens for every signed-in profile at once (can be combined with `--no-revoke` or `--dry-run`; keeps upload defaults and OAuth client files).
 - `ytup auth remove --profile <name>` revokes and deletes a profile's token together with its local folder (upload defaults, saved progress, and any per-profile OAuth client).
 - You can also remove the app at [myaccount.google.com/connections](https://myaccount.google.com/connections).
 - To remove everything, delete the settings folder, `~/.ytup` (`%USERPROFILE%/.ytup` on Windows).
