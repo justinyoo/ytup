@@ -17,7 +17,7 @@ export const homeCopy = {
   primaryCta: 'Get Started →',
   secondaryCta: 'Commands & Options',
   installNotes: {
-    npm: 'Node.js 22+ · Installs only the self-contained native binary for your OS/CPU via `@ytup/*`. No .NET runtime required.',
+    npm: 'Node.js 22+ · Installs only the self-contained native binary for your OS/CPU via `@ytup/*`.',
     dotnet:
       '.NET 10 SDK+ · Self-contained RID packages for Windows, macOS, and Linux (`x64`/`arm64`).',
     npx: "Run on demand without installing globally. Always use scoped `@ytup/cli` (`-y` skips npm's install prompt).",

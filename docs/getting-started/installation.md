@@ -6,7 +6,7 @@ Install `ytup` through npm or NuGet, run it on demand without installing, or bui
 
 Choose one runtime:
 
-- **[Node.js 22 LTS](https://nodejs.org/) or later (npm)**: supported on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64` and `arm64`), with no .NET runtime required.
+- **[Node.js 22 LTS](https://nodejs.org/) or later (npm)**: supported on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64` and `arm64`).
 - **[.NET 10 SDK](https://dotnet.microsoft.com/download) or later (NuGet)**: platform-specific packages (`x64` and `arm64` on Windows, macOS, and glibc-based Linux) are self-contained, so no separate .NET 11 runtime is required. Other platforms, including Alpine Linux (musl), fall back to the framework-dependent package and require the .NET 11 runtime or later.
 - **Building from source**: requires the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
@@ -40,7 +40,7 @@ ytup --help
 
 ### Using `npx` (Node.js 22+)
 
-Run `ytup` directly from npm on Windows, macOS, or glibc-based Linux (`x64`/`arm64`) with no .NET runtime required:
+Run `ytup` directly from npm on Windows, macOS, or glibc-based Linux (`x64`/`arm64`):
 
 ```bash
 npx -y @ytup/cli auth status

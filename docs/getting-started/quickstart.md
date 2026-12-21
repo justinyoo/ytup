@@ -4,7 +4,7 @@ Preview an upload plan locally without signing in, connect your own Google OAuth
 
 ## 1. Install `ytup`
 
-Choose either npm (Node.js 22+, no .NET runtime required) or the .NET global tool (.NET 10 SDK+):
+Choose either npm (Node.js 22+) or the .NET global tool (.NET 10 SDK+):
 
 <!-- tabs:install -->
 <!-- tab:npm -->

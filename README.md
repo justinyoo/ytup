@@ -29,7 +29,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 ## Requirements
 
 - **Runtime (choose one)**:
-  - [Node.js 22 LTS](https://nodejs.org/) or later (for npm): works on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`), with no .NET runtime required.
+  - [Node.js 22 LTS](https://nodejs.org/) or later (for npm): works on Windows, macOS, and glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`).
   - [.NET 10 SDK](https://dotnet.microsoft.com/download) or later (for NuGet): the platform-specific packages (`x64`/`arm64` on Windows, macOS, and glibc-based Linux) are self-contained, so no separate .NET 11 runtime is needed. Other platforms, including Alpine Linux (musl), use the framework-dependent fallback and require the .NET 11 runtime or later.
 - Building from source requires the .NET 11 SDK.
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](docs/getting-started/google-cloud-setup.md)).
