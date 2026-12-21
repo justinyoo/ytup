@@ -12,6 +12,12 @@ metadata:
   version: "1.0.0"
 ---
 
+> [!CAUTION]
+> Never read, list, search, print, or edit files inside `~/.ytup`, `%USERPROFILE%\.ytup`, or
+> `YTUP_HOME`, or echo `client_secret*.json` contents. Always preview mutating `auth` and
+> `defaults` commands with `--dry-run --no-input --json` and obtain explicit user approval before
+> running live. Always hand off browser OAuth sign-in (`ytup auth login`) to the user.
+
 # Set Up ytup Authentication, Profiles, and Defaults
 
 Guide installation detection, Google Cloud OAuth client setup, multi-channel profiles, per-profile

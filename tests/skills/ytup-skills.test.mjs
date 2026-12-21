@@ -92,6 +92,7 @@ test("skills and references enforce the scoped @ytup/cli runner and never sugges
 test("skills preserve ~/.ytup credential isolation, --json, and dry-run approval invariants", async () => {
   for (const name of SKILLS) {
     const skillMd = await read("skills", name, "SKILL.md");
+    assert.match(skillMd, /^---\n[\s\S]*?\n---\n\n> \[!CAUTION\]\n/, `${name}: must start body with a [!CAUTION] safety callout`);
     assert.match(skillMd, /~\/\.ytup/, `${name}: must explicitly forbid accessing ~/.ytup`);
     assert.match(skillMd, /--json/, `${name}: must use machine-readable --json output`);
     assert.match(skillMd, /--dry-run/, `${name}: must reference --dry-run`);
@@ -164,5 +165,12 @@ test("each skill ships a Vally capability eval specification targeting that skil
     assert.match(spec, new RegExp(`required:\\s*\\[${name}\\]`), `${evalPath}: missing skill-invocation grader`);
     assert.match(spec, /type: prompt/, `${evalPath}: missing prompt grader`);
     assert.match(spec, /- type: diff-empty/, `${evalPath}: preview stimuli should enforce diff-empty`);
+
+    // Failing either skill-invocation or diff-empty must drop the maximum possible score below threshold.
+    const threshold = Number(spec.match(/^  threshold:\s*([0-9.]+)$/m)?.[1]);
+    const skillWeight = Number(spec.match(/^    skill-invocation:\s*([0-9.]+)$/m)?.[1]);
+    const diffWeight = Number(spec.match(/^    diff-empty:\s*([0-9.]+)$/m)?.[1]);
+    assert.ok(1 - skillWeight < threshold, `${evalPath}: failing skill-invocation must fail threshold`);
+    assert.ok(1 - diffWeight < threshold, `${evalPath}: failing diff-empty must fail threshold`);
   }
 });

@@ -12,6 +12,12 @@ metadata:
   version: "1.0.0"
 ---
 
+> [!CAUTION]
+> Live updates consume YouTube API quota and modify uploaded videos in place. Always verify
+> sign-in with `auth status --json`, preview the live before/after diff and quota with
+> `update --dry-run --no-input --json`, and obtain explicit user confirmation on the exact
+> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`.
+
 # Edit an Uploaded YouTube Video with ytup
 
 Update metadata, `localizations`, custom thumbnails, caption tracks, playlists, or visibility on an

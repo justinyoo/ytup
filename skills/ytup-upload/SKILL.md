@@ -11,6 +11,12 @@ metadata:
   version: "1.0.0"
 ---
 
+> [!CAUTION]
+> Live uploads consume YouTube API quota (100 `videos.insert` calls/day, 10,000 units/day) and
+> can publish or schedule videos. Always verify the channel with `auth status --json`, preview
+> with `upload --dry-run --no-input --json`, and obtain explicit user confirmation on the exact
+> previewed arguments before running `--no-input --yes`. Never access files inside `~/.ytup`.
+
 # Upload, Schedule, or Resume a YouTube Video with ytup
 
 Execute quota-consuming YouTube uploads safely by verifying the target profile and channel first,

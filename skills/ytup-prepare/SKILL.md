@@ -12,6 +12,11 @@ metadata:
   version: "1.0.0"
 ---
 
+> [!CAUTION]
+> This skill is strictly local-only and zero YouTube API quota. Never execute a live
+> `ytup upload` (without `--dry-run`) or `ytup update`, and never read or access files inside
+> `~/.ytup`, `%USERPROFILE%\.ytup`, or `YTUP_HOME`.
+
 # Prepare and Validate ytup Video Metadata
 
 Author schema-backed `video.json`, `description.md`, and localized `description-<lang>.md` files
