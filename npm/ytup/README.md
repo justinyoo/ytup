@@ -10,7 +10,7 @@ Every upload is validated against YouTube's limits first, uploaded as **private*
 
 ## Requirements
 
-- [Node.js 22 LTS](https://nodejs.org/) or later on Windows, macOS, or glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`). No .NET runtime is required—npm automatically installs only the self-contained native binary for your platform through `optionalDependencies`, without running a `postinstall` script.
+- [Node.js 22 LTS](https://nodejs.org/) or later on Windows, macOS, or glibc-based Linux such as Debian or Ubuntu (`x64`/`arm64`). npm automatically installs only the self-contained native binary for your platform through `optionalDependencies`, without running a `postinstall` script.
 - For Alpine Linux (musl) or other platforms, install the [.NET tool package](https://www.nuget.org/packages/ytup) instead (`dotnet tool install --global ytup`), which falls back to the framework-dependent package (requires the .NET 11 runtime or later).
 - A Google account with a YouTube channel, and a Google Cloud project you control (see [Google Cloud setup](https://github.com/justinyoo/ytup/blob/main/docs/getting-started/google-cloud-setup.md)).
 

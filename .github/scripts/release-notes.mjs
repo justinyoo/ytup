@@ -83,7 +83,7 @@ export function renderReleaseNotes({
   const installLines = ["## Install", ""];
   if (includeNpm) {
     installLines.push(
-      `- **npm (Node.js 22+, no .NET required)**: [\`@ytup/cli\` ${version} on npmjs.com](https://www.npmjs.com/package/@ytup/cli/v/${version})`,
+      `- **npm (Node.js 22+)**: [\`@ytup/cli\` ${version} on npmjs.com](https://www.npmjs.com/package/@ytup/cli/v/${version})`,
       `- **.NET tool**: [\`ytup\` ${version} on nuget.org](https://www.nuget.org/packages/ytup/${version})`,
       "",
       "```bash",

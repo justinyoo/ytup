@@ -40,6 +40,8 @@ test("renderReleaseNotes includes Install (npm + NuGet), What's Changed, Commits
   });
 
   assert.match(body, /## Install/);
+  assert.match(body, /- \*\*npm \(Node\.js 22\+\)\*\*:/);
+  assert.doesNotMatch(body, /no \.NET required/i);
   assert.match(body, /https:\/\/www\.npmjs\.com\/package\/@ytup\/cli\/v\/0\.6\.0/);
   assert.match(body, /https:\/\/www\.nuget\.org\/packages\/ytup\/0\.6\.0/);
   assert.match(body, /npm install --global @ytup\/cli@0\.6\.0/);
