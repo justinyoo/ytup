@@ -95,4 +95,4 @@ ytup update --video-id dQw4w9WgXcQ --privacy private
   - Thumbnail-only updates require `youtube.readonly` and `youtube.upload`.
   - Metadata, localization, caption, and playlist writes require `youtube.force-ssl`.
 
-See [Commands and options](../reference/commands.md#update-options) for the full `update` option table, and [YouTube API limits and quota](../reference/limits-and-quota.md) for quota costs and YouTube constraints (such as Title Test & Compare locks).
+See [Commands and options](../reference/commands.md#update-command) for the full `update` option table, and [YouTube API limits and quota](../reference/limits-and-quota.md) for quota costs and YouTube constraints (such as Title Test & Compare locks).

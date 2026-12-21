@@ -43,7 +43,7 @@ ytup upload --video demo.mp4 \
 - `--publish-at` must be in the future (local time if no UTC offset is given). YouTube schedules only public releases.
 - When you pass any metadata flag besides `--video`, `ytup` prompts only for required values that are still missing: the video file, the title, and `language` when `localizations` is set (unless profile defaults supply it).
 
-See [Commands and options](../reference/commands.md#upload-options) for every `upload` option.
+See [Commands and options](../reference/commands.md#upload-command) for every `upload` option.
 
 ## JSON metadata
 

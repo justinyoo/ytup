@@ -18,23 +18,23 @@ Click any command for its dedicated options and behavior. Shared flags (`--json`
 | [`ytup defaults [show]`](#ytup-defaults-show) | Show configured upload defaults for a profile. |
 | [`ytup defaults set`](#ytup-defaults-set) | Set or merge validated per-profile upload defaults. |
 | [`ytup defaults clear`](#ytup-defaults-clear) | Clear all or selected upload defaults for a profile. |
-| [`ytup upload`](#upload-options) | Validate, upload as private with auto-resume, attach assets, and publish or schedule. |
-| [`ytup update`](#update-options) | Read current YouTube values, preview a before/after diff, and edit an uploaded video. |
-| [`ytup validate`](#ytup-validate) | Validate a JSON metadata file locally against the schema and YouTube limits. |
-| [`ytup schema`](#ytup-schema) | Print or write the JSON Schema for metadata files. |
+| [`ytup upload`](#upload-command) | Validate, upload as private with auto-resume, attach assets, and publish or schedule. |
+| [`ytup update`](#update-command) | Read current YouTube values, preview a before/after diff, and edit an uploaded video. |
+| [`ytup validate`](#validate-command) | Validate a JSON metadata file locally against the schema and YouTube limits. |
+| [`ytup schema`](#schema-command) | Print or write the JSON Schema for metadata files. |
 
 ## Common options
 
 | Option | Applies to | Notes |
 | --- | --- | --- |
-| `--help, -h, -?` | Every command | Print command usage and exit. |
-| `--verbose` | Every command | Print detailed diagnostic logs (tokens and secrets are still redacted). |
-| `--version` | Root (`ytup --version`) | Print the installed CLI version. |
-| `--json` | Every command except `schema` | Write machine-readable JSON output to stdout. See [Scripts and automation](../guides/automation.md#machine-readable---json). |
-| `--dry-run` | `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, `update` | Preview file, state, or API changes without writing. Not accepted by read-only commands, `auth login`, or `auth switch`. |
+| `--help`, `-h`, `-?` | All commands | Print command usage and exit. |
+| `--verbose` | All commands | Print detailed diagnostic logs (tokens and secrets are still redacted). |
+| `--version` | Root (`ytup`) | Print the installed CLI version (`ytup --version`). |
+| `--json` | All except `schema` | Write machine-readable JSON output to stdout. See [Scripts and automation](../guides/automation.md#machine-readable---json). |
+| `--dry-run` | Mutating commands | Preview changes without writing on `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, and `update`. |
 | `--no-input` | `auth init`, `auth remove`, `upload`, `update` | Never prompt or open a browser; missing required values or confirmation flags exit with code `2` or `3`. |
-| `--profile <name>` | All `auth` (except `auth list`), `defaults`, `upload`, `update` | Target profile name (kebab-case); required on `auth switch` and `auth remove`. Overrides [`YTUP_PROFILE`](#environment-variables) and the active profile. |
-| `--client-secret <path>` | `auth login`, `auth status`, `auth logout`, `auth remove`, `upload`, `update`, `validate` | Path to the Desktop app OAuth `client_secret.json` (used by OAuth and `InputFileGuard`). Overrides [`YTUP_CLIENT_SECRET`](#environment-variables) and installed files (`auth init` takes the file as its positional argument instead). |
+| `--profile <name>` | Profile-aware commands | Target profile (kebab-case) for `auth` (except `list`), `defaults`, `upload`, and `update`; required on `auth switch` and `auth remove`. Overrides [`YTUP_PROFILE`](#environment-variables). |
+| `--client-secret <path>` | OAuth & `validate` | Path to Desktop app `client_secret.json` for `auth login`/`status`/`logout`/`remove`, `upload`, `update`, and `validate`. Overrides [`YTUP_CLIENT_SECRET`](#environment-variables) (`auth init` uses a positional argument). |
 
 ## `auth` commands
 
@@ -139,7 +139,7 @@ Usage: `ytup defaults set [default options]`
 
 Sets or merges upload defaults for a profile (validated before saving). Omitted fields keep their existing values; setting `--description` replaces a saved `--description-file` and vice versa.
 
-- **Accepted field options**: `--description` (`-d`), `--description-file`, `--tags`, `--category`, `--language`, `--playlist`, `--privacy`, `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license` (same value rules as [`upload` options](#upload-options)).
+- **Accepted field options**: `--description` (`-d`), `--description-file`, `--tags`, `--category`, `--language`, `--playlist`, `--privacy`, `--made-for-kids`, `--synthetic-media`, `--embeddable`, `--public-stats-viewable`, and `--license` (same value rules as [`upload` command](#upload-command)).
 - **Common options**: `--profile`, `--dry-run`, `--json` (see [Common options](#common-options)).
 
 ### `ytup defaults clear`
@@ -155,7 +155,7 @@ Clears all or selected upload defaults for a profile.
 
 **Common options**: `--profile`, `--dry-run`, `--json` (see [Common options](#common-options)).
 
-## `upload` options
+## `upload` command
 
 Usage: `ytup upload [options]`
 
@@ -165,33 +165,33 @@ Validates inputs, shows a summary (with profile, account, channel, steps, and qu
 
 | Option | JSON field | Notes |
 | --- | --- | --- |
-| `--video, -v <file>` | `video` | Optional on the command line; can come from JSON or a prompt. |
-| `--meta, -m <file>` | | JSON metadata file. Relative paths inside it resolve against its folder. |
-| `--title, -t` | `title` | 1 to 100 characters, without `<` or `>`. |
-| `--description, -d` | `description` | At most 5,000 characters, without `<` or `>`. |
-| `--description-file <file>` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description (at most 64 KB). |
-| `--tags <tags>` | `tags` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
+| `--video`, `-v` `<file>` | `video` | Optional on the command line; can come from JSON or a prompt. |
+| `--meta`, `-m` `<file>` | | JSON metadata file. Relative paths inside it resolve against its folder. |
+| `--title`, `-t` | `title` | 1 to 100 characters, without `<` or `>`. |
+| `--description`, `-d` | `description` | At most 5,000 characters, without `<` or `>`. |
+| `--description-file` `<file>` | `descriptionFile` | Text (`.txt`, `.md`) file holding the description (at most 64 KB). |
+| `--tags` `<tags>` | `tags` | Separated by commas or spaces; repeatable. Replaces the metadata file's tags. |
 | `--category` | `category` | Category ID (`"28"`) or a well-known name (`"Science & Technology"`). |
 | `--language` | `language` | BCP-47 code (such as `ko` or `en-US`). Sets both `snippet.defaultLanguage` and `snippet.defaultAudioLanguage`. Required when `localizations` is set. |
-| `--localized-title <lang>=<title>` | `localizations.<lang>.title` | Several at once or repeated. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
-| `--localized-description <lang>=<text>` | `localizations.<lang>.description` | Several at once or repeated. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
-| `--localized-description-file <lang>=<file>` | `localizations.<lang>.descriptionFile` | Several at once or repeated. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
-| `--thumbnail <file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
-| `--caption <lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
+| `--localized-title` `<lang>=<title>` | `localizations.<lang>.title` | Several at once or repeated. 1 to 100 characters, without `<` or `>`. Merges with `--meta` by language. |
+| `--localized-description` `<lang>=<text>` | `localizations.<lang>.description` | Several at once or repeated. 1 to 5,000 characters, without `<` or `>`. Merges with `--meta` by language; don't combine with `--localized-description-file` for the same language. |
+| `--localized-description-file` `<lang>=<file>` | `localizations.<lang>.descriptionFile` | Several at once or repeated. Text (`.txt`, `.md`) file holding the localized description. Merges with `--meta` by language; don't combine with `--localized-description` for the same language. |
+| `--thumbnail` `<file>` | `thumbnail` | `.jpg`, `.jpeg`, or `.png`, at most 50 MB (2 MB for videos in the Movies category). Requires a verified channel. |
+| `--caption` `<lang>=<file>` | `captions[]` | Several at once (`en=en.srt ko=ko.vtt`) or repeated. Replaces the metadata file's track for the same language. |
 | `--playlist` | `playlist` | Playlist ID or a playlist URL containing `list=`. |
 | `--privacy` | `publish.privacy` | `private` (default), `unlisted`, or `public`. Uploads are always private until the last step. |
-| `--publish-at <datetime>` | `publish.at` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
-| `--made-for-kids <bool>` | `selfDeclaredMadeForKids` | `true` or `false`. Not sent unless set. |
-| `--synthetic-media <bool>` | `containsSyntheticMedia` | AI disclosure (`true` or `false`). Not sent unless set. |
-| `--embeddable <bool>` | `embeddable` | `true` or `false`. Not sent unless set. |
-| `--public-stats-viewable <bool>` | `publicStatsViewable` | `true` or `false`. Not sent unless set. |
+| `--publish-at` `<datetime>` | `publish.at` | ISO 8601 date and time, for example `2028-01-15T09:00:00+09:00` (local time if no offset). Schedules a public release. |
+| `--made-for-kids` `<bool>` | `selfDeclaredMadeForKids` | `true` or `false`. Not sent unless set. |
+| `--synthetic-media` `<bool>` | `containsSyntheticMedia` | AI disclosure (`true` or `false`). Not sent unless set. |
+| `--embeddable` `<bool>` | `embeddable` | `true` or `false`. Not sent unless set. |
+| `--public-stats-viewable` `<bool>` | `publicStatsViewable` | `true` or `false`. Not sent unless set. |
 | `--license` | `license` | `youtube` or `creativeCommon`. Not sent unless set. |
-| `--yes, -y` | | Skip the confirmation prompt. |
+| `--yes`, `-y` | | Skip the confirmation prompt. |
 | `--restart` | | Discard saved progress for this video file (for the selected profile) and start a new upload. |
 
 **Common options**: `--no-input`, `--dry-run` (validates and prints the plan without signing in or uploading), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
-## `update` options
+## `update` command
 
 Usage: `ytup update [options]`
 
@@ -199,40 +199,38 @@ Reads current values from YouTube, shows a before/after diff and quota estimate,
 
 | Option | Notes |
 | --- | --- |
-| `--video-id <id-or-url>` | Bare 11-character YouTube video ID or URL (`youtu.be`, `watch?v=`, `shorts/`, `live/`, `embed/`, or Studio URL). |
-| `--video, -v <file>` | Local video file previously uploaded with `ytup` in the selected profile; resolves the video ID from saved progress. |
-| `--meta, -m <file>` | JSON metadata file. Relative paths resolve against its folder. Options override its values. |
-| `--title, -t` | New title: 1 to 100 characters, without `<` or `>`. |
-| `--description, -d` | New description: at most 5,000 characters, without `<` or `>`. |
-| `--description-file <file>` | Read the new description from a `.txt` or `.md` file. |
+| `--video-id` `<id-or-url>` | Bare 11-character YouTube video ID or URL (`youtu.be`, `watch?v=`, `shorts/`, `live/`, `embed/`, or Studio URL). |
+| `--video`, `-v` `<file>` | Local video file previously uploaded with `ytup` in the selected profile; resolves the video ID from saved progress. |
+| `--meta`, `-m` `<file>` | JSON metadata file. Relative paths resolve against its folder. Options override its values. |
+| `--title`, `-t` | New title: 1 to 100 characters, without `<` or `>`. |
+| `--description`, `-d` | New description: at most 5,000 characters, without `<` or `>`. |
+| `--description-file` `<file>` | Read the new description from a `.txt` or `.md` file. |
 | `--clear-description` | Clear the existing description. |
-| `--tags <tags>` | Replace tags (comma- or space-separated; repeatable). |
+| `--tags` `<tags>` | Replace tags (comma- or space-separated; repeatable). |
 | `--clear-tags` | Clear all existing tags. |
 | `--category` | Category ID or well-known name. |
 | `--language` | Default BCP-47 language code (`snippet.defaultLanguage` and `snippet.defaultAudioLanguage`). |
-| `--localized-title <lang>=<title>` | Merge a localized title by language; repeatable. |
-| `--localized-description <lang>=<text>` | Merge a localized description by language; repeatable. |
-| `--localized-description-file <lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
-| `--remove-localization <lang>` | Remove a localization by BCP-47 language code; repeatable. |
-| `--thumbnail <file>` | Upload a new custom thumbnail (`.jpg`, `.jpeg`, or `.png`; at most 50 MB, or 2 MB for Movies). Requires a verified channel. |
+| `--localized-title` `<lang>=<title>` | Merge a localized title by language; repeatable. |
+| `--localized-description` `<lang>=<text>` | Merge a localized description by language; repeatable. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
+| `--remove-localization` `<lang>` | Remove a localization by BCP-47 language code; repeatable. |
+| `--thumbnail` `<file>` | Upload a new custom thumbnail (`.jpg`, `.jpeg`, or `.png`; at most 50 MB, or 2 MB for Movies). Requires a verified channel. |
 | `--force-thumbnail` | Re-upload `--meta`'s thumbnail even when it matches the saved fingerprint. |
-| `--caption <lang>=<file>` | Add a caption track or replace a matching non-ASR track for that language (at most 20 MiB when replacing); repeatable. |
-| `--playlist <playlist>` | Add the video to one or more playlists (ID or URL; repeatable; skips if already present). |
-| `--remove-playlist <playlist>` | Remove the video from one or more playlists (ID or URL; repeatable). |
+| `--caption` `<lang>=<file>` | Add a caption track or replace a matching non-ASR track for that language (at most 20 MiB when replacing); repeatable. |
+| `--playlist` `<playlist>` | Add the video to one or more playlists (ID or URL; repeatable; skips if already present). |
+| `--remove-playlist` `<playlist>` | Remove the video from one or more playlists (ID or URL; repeatable). |
 | `--privacy` | `private`, `unlisted`, or `public`. Cancels an existing publish schedule unless `--publish-at` is also set. |
-| `--publish-at <datetime>` | Schedule a future public release (ISO 8601; local time if no offset). |
-| `--made-for-kids <bool>` | Declare whether the video is made for kids (`true` or `false`). |
-| `--synthetic-media <bool>` | Disclose realistic altered or synthetic (AI-generated) content (`true` or `false`). |
-| `--embeddable <bool>` | Whether other sites can embed the video (`true` or `false`). |
-| `--public-stats-viewable <bool>` | Whether extended statistics are publicly viewable (`true` or `false`). |
+| `--publish-at` `<datetime>` | Schedule a future public release (ISO 8601; local time if no offset). |
+| `--made-for-kids` `<bool>` | Declare whether the video is made for kids (`true` or `false`). |
+| `--synthetic-media` `<bool>` | Disclose realistic altered or synthetic (AI-generated) content (`true` or `false`). |
+| `--embeddable` `<bool>` | Whether other sites can embed the video (`true` or `false`). |
+| `--public-stats-viewable` `<bool>` | Whether extended statistics are publicly viewable (`true` or `false`). |
 | `--license` | `youtube` or `creativeCommon`. |
-| `--yes, -y` | Skip the confirmation prompt (required with `--no-input` or `--json` to apply live writes). |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` to apply live writes). |
 
 **Common options**: `--no-input`, `--dry-run` (signs in with read permission to print the diff without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
-## `validate` and `schema` commands
-
-### `ytup validate`
+## `validate` command
 
 Usage: `ytup validate <meta.json>`
 
@@ -244,7 +242,7 @@ Checks a metadata file against the schema and YouTube's limits locally without s
 
 **Common options**: `--json`, `--client-secret` (see [Common options](#common-options)).
 
-### `ytup schema`
+## `schema` command
 
 Usage: `ytup schema [--output <file>]`
 
@@ -252,7 +250,7 @@ Prints the JSON Schema for metadata files to stdout, or writes it to a file.
 
 | Option | Notes |
 | --- | --- |
-| `--output, -o <file>` | Write the generated schema to `<file>` instead of printing to stdout. |
+| `--output`, `-o` `<file>` | Write the generated schema to `<file>` instead of printing to stdout. |
 
 ## Environment variables
 
