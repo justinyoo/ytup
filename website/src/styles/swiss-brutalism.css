@@ -238,6 +238,39 @@ starlight-toc a[aria-current='true'] {
 
 /* ==================== ACCORDION (<details> / <summary>) ==================== */
 
+.ytup-accordion-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin: 1rem 0 0.65rem;
+}
+
+.ytup-accordion-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border: 1.5px solid var(--ytup-ink);
+  border-radius: 0;
+  background: var(--ytup-surface);
+  color: var(--ytup-ink);
+  box-shadow: 2px 2px 0 var(--ytup-ink);
+  font-family: var(--sl-font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.ytup-accordion-toggle:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ytup-crimson);
+  background: var(--ytup-surface-alt);
+}
+
+.ytup-accordion-toggle:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--ytup-ink);
+}
+
 .sl-markdown-content details:not(:where(.not-content *)) {
   border: 1.5px solid var(--ytup-ink);
   border-inline-start-width: 1.5px;
@@ -856,14 +889,17 @@ starlight-toc a[aria-current='true'] {
   .ytup-icon-link,
   .social-icons a,
   .sl-markdown-content details,
-  .sl-markdown-content summary {
+  .sl-markdown-content summary,
+  .ytup-accordion-toggle {
     transition: none;
   }
 
   .ytup-btn:hover,
   .ytup-btn:active,
   .ytup-route-card:hover,
-  .pagination-links a:hover {
+  .pagination-links a:hover,
+  .ytup-accordion-toggle:hover,
+  .ytup-accordion-toggle:active {
     transform: none;
   }
 }

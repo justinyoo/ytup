@@ -172,6 +172,58 @@ const NUGET_PACKAGE_URL = 'https://www.nuget.org/packages/ytup';
 		customElements.define('ytup-tabs', YtupSyncedTabs);
 	}
 
+	// Enhance any consecutive group of 2+ <details> accordions with an Expand all / Collapse all toggle.
+	const markdownRoots = document.querySelectorAll<HTMLElement>('.sl-markdown-content');
+	const isKorean = document.documentElement.lang.toLowerCase().startsWith('ko');
+	const expandLabel = isKorean ? '모두 펼치기' : 'Expand all';
+	const collapseLabel = isKorean ? '모두 접기' : 'Collapse all';
+
+	for (const root of markdownRoots) {
+		const children = [...root.children];
+		let i = 0;
+		while (i < children.length) {
+			if (children[i].tagName !== 'DETAILS') {
+				i++;
+				continue;
+			}
+			const group: HTMLDetailsElement[] = [];
+			while (i < children.length && children[i].tagName === 'DETAILS') {
+				group.push(children[i] as HTMLDetailsElement);
+				i++;
+			}
+			if (group.length < 2) continue;
+
+			const controls = document.createElement('div');
+			controls.className = 'ytup-accordion-controls not-content';
+
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'ytup-accordion-toggle';
+
+			const syncButton = () => {
+				const allOpen = group.every((el) => el.open);
+				button.textContent = allOpen ? collapseLabel : expandLabel;
+				button.setAttribute('aria-expanded', String(allOpen));
+			};
+
+			button.addEventListener('click', () => {
+				const shouldOpen = !group.every((el) => el.open);
+				for (const el of group) {
+					el.open = shouldOpen;
+				}
+				syncButton();
+			});
+
+			for (const el of group) {
+				el.addEventListener('toggle', syncButton);
+			}
+
+			syncButton();
+			controls.appendChild(button);
+			group[0].before(controls);
+		}
+	}
+
 	const mermaidHosts = document.querySelectorAll<HTMLElement>('.ytup-mermaid');
 	if (mermaidHosts.length > 0) {
 		import('mermaid').then(async ({ default: mermaid }) => {
