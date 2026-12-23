@@ -404,6 +404,13 @@ for (const locale of ENABLED_LOCALES) {
     !homeHtml.includes('id="starlight__sidebar"')
   ) {
     errors.push(`${homeRel}: missing mobile hamburger menu toggle / sidebar drawer on splash home page`);
+  } else {
+    const mobileDrawerMatch = homeHtml.match(
+      /<ytup-mobile-sidebar-pane\b[^>]*id="starlight__sidebar"[^>]*>([\s\S]*?)<\/ytup-mobile-sidebar-pane>/,
+    );
+    if (!mobileDrawerMatch || /<details\b[^>]*\bopen\b/.test(mobileDrawerMatch[1])) {
+      errors.push(`${homeRel}: splash mobile drawer sidebar sections should start collapsed by default`);
+    }
   }
 }
 

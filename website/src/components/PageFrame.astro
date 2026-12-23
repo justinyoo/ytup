@@ -6,6 +6,15 @@ import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
 
 const { hasSidebar, sidebar } = Astro.locals.starlightRoute;
 const showMobileDrawer = !hasSidebar && sidebar.length > 0;
+
+const collapseSidebarGroups = (entries: typeof sidebar): typeof sidebar =>
+  entries.map((entry) =>
+    entry.type === 'group'
+      ? { ...entry, collapsed: true, entries: collapseSidebarGroups(entry.entries) }
+      : entry,
+  );
+
+const mobileDrawerSidebar = showMobileDrawer ? collapseSidebarGroups(sidebar) : [];
 ---
 
 {hasSidebar ? (
@@ -65,7 +74,7 @@ const showMobileDrawer = !hasSidebar && sidebar.length > 0;
         </script>
         <ytup-mobile-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
           <div class="sidebar-content sl-flex">
-            <SidebarSublist sublist={sidebar} />
+            <SidebarSublist sublist={mobileDrawerSidebar} />
             <div class="md:sl-hidden"><MobileMenuFooter /></div>
           </div>
         </ytup-mobile-sidebar-pane>
