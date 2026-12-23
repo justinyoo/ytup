@@ -393,6 +393,12 @@ for (const locale of ENABLED_LOCALES) {
   ) {
     errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
   }
+  if (
+    !homeHtml.includes('https://img.shields.io/github/stars/justinyoo/ytup') ||
+    !homeHtml.includes('https://github.com/sponsors/justinyoo')
+  ) {
+    errors.push(`${homeRel}: missing expected GitHub stars / Sponsors badges`);
+  }
 }
 
 assert.equal(
