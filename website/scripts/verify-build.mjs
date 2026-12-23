@@ -58,6 +58,37 @@ function extractIds(html) {
   return ids;
 }
 
+function hasHtmlAttributeUrl(html, attrName, { protocol = 'https:', host, pathname }) {
+  let pattern;
+  if (attrName === 'src') {
+    pattern = /\bsrc="([^"]+)"/g;
+  } else if (attrName === 'href') {
+    pattern = /\bhref="([^"]+)"/g;
+  } else {
+    throw new Error(`Unsupported HTML attribute name: ${attrName}`);
+  }
+
+  for (const match of html.matchAll(pattern)) {
+    const rawValue = match[1].replace(/&amp;/g, '&');
+    let parsed;
+    try {
+      parsed = new URL(rawValue);
+    } catch {
+      continue;
+    }
+    if (
+      parsed.protocol === protocol &&
+      parsed.host === host &&
+      parsed.pathname === pathname &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const errors = [];
 const cleanBase = SITE_BASE.replace(/\/+$/, '');
 
@@ -394,8 +425,14 @@ for (const locale of ENABLED_LOCALES) {
     errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
   }
   if (
-    !homeHtml.includes('https://img.shields.io/github/stars/justinyoo/ytup') ||
-    !homeHtml.includes('https://github.com/sponsors/justinyoo')
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/github/stars/justinyoo/ytup',
+    }) ||
+    !hasHtmlAttributeUrl(homeHtml, 'href', {
+      host: 'github.com',
+      pathname: '/sponsors/justinyoo',
+    })
   ) {
     errors.push(`${homeRel}: missing expected GitHub stars / Sponsors badges`);
   }
