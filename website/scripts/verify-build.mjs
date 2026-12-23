@@ -399,6 +399,12 @@ for (const locale of ENABLED_LOCALES) {
   ) {
     errors.push(`${homeRel}: missing expected GitHub stars / Sponsors badges`);
   }
+  if (
+    !homeHtml.includes('popovertarget="starlight__sidebar"') ||
+    !homeHtml.includes('id="starlight__sidebar"')
+  ) {
+    errors.push(`${homeRel}: missing mobile hamburger menu toggle / sidebar drawer on splash home page`);
+  }
 }
 
 assert.equal(
