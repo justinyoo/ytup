@@ -380,6 +380,93 @@ public sealed class PlaylistCliTests : IDisposable
         Assert.Contains("Move video abcDEF123_-", root.GetProperty("step").GetString());
     }
 
+    [Fact]
+    public async Task SchemaAndValidate_SupportPlaylistFlagAndSampleFixture()
+    {
+        var samplePath = Path.Combine(TestData.RepositoryRoot, "samples", "playlist.json");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync("schema", "--playlist"));
+        using (var schemaDoc = JsonDocument.Parse(output.ToString()))
+        {
+            Assert.Equal("ytup playlist metadata", schemaDoc.RootElement.GetProperty("title").GetString());
+            Assert.Equal(150, schemaDoc.RootElement.GetProperty("properties").GetProperty("title").GetProperty("maxLength").GetInt32());
+        }
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync("validate", "--playlist", samplePath, "--json"));
+        using (var valDoc = JsonDocument.Parse(output.ToString()))
+        {
+            Assert.Equal("validate", valDoc.RootElement.GetProperty("command").GetString());
+            Assert.True(valDoc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Empty(valDoc.RootElement.GetProperty("issues").EnumerateArray());
+        }
+
+        var invalidMeta = workspace.WriteText("invalid-playlist.json", """{ "title": "Bad", "tags": ["unsupported"] }""");
+        output.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.InvalidInput, await RunAsync("validate", "--playlist", invalidMeta, "--json"));
+        using (var errDoc = JsonDocument.Parse(output.ToString()))
+        {
+            Assert.False(errDoc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Contains("schema --playlist", errDoc.RootElement.GetProperty("issues")[0].GetProperty("message").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task PlaylistCreateAndUpdate_AcceptMetaJsonWithCliOverridePrecedence()
+    {
+        var samplePath = Path.Combine(TestData.RepositoryRoot, "samples", "playlist.json");
+
+        var createExit = await RunAsync(
+            "playlist", "create",
+            "--meta", samplePath,
+            "--title", "CLI Override Title",
+            "--privacy", "unlisted",
+            "--dry-run",
+            "--no-input",
+            "--json");
+
+        Assert.Equal(ExitCodes.Success, createExit);
+        Assert.Empty(connector.ConnectCalls);
+        using (var doc = JsonDocument.Parse(output.ToString()))
+        {
+            var meta = doc.RootElement.GetProperty("metadata");
+            Assert.Equal("CLI Override Title", meta.GetProperty("title").GetString());
+            Assert.Equal("unlisted", meta.GetProperty("privacy").GetString());
+            Assert.True(meta.GetProperty("descriptionCharacters").GetInt32() > 0);
+            var loc = Assert.Single(meta.GetProperty("localizations").EnumerateArray());
+            Assert.Equal("ko", loc.GetProperty("language").GetString());
+            Assert.Equal("샘플 재생목록", loc.GetProperty("title").GetString());
+        }
+
+        var updateMetaPath = workspace.WriteText("update-playlist.json", """
+            {
+              "title": "From JSON",
+              "description": "",
+              "localizations": {
+                "ko": { "title": "JSON 제목", "description": "JSON 설명" }
+              }
+            }
+            """);
+
+        output.GetStringBuilder().Clear();
+        var updateExit = await RunAsync(
+            "playlist", "update",
+            "--playlist-id", "PL11111111111111",
+            "--meta", updateMetaPath,
+            "--localized-title", "ko=CLI 병합 제목",
+            "--yes",
+            "--no-input",
+            "--json");
+
+        Assert.Equal(ExitCodes.Success, updateExit);
+        var payload = Assert.Single(connector.Client.PlaylistUpdates);
+        Assert.Equal("From JSON", payload.Title);
+        Assert.Null(payload.Description);
+        var koLoc = Assert.Single(payload.Localizations!);
+        Assert.Equal("CLI 병합 제목", koLoc.Title);
+        Assert.Equal("JSON 설명", koLoc.Description);
+    }
+
     private Task<int> RunAsync(params string[] args) => RunAsync(interactive: false, args);
 
     private Task<int> RunAsync(bool interactive, params string[] args)

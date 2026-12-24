@@ -27,14 +27,38 @@ public static class MetadataSchema
         TransformSchemaNode = Annotate,
     };
 
-    public static JsonObject Create()
-    {
-        var exported = MetadataJsonContext.Default.VideoMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject();
+    public static JsonObject Create() =>
+        BuildRootSchema(MetadataJsonContext.Default.VideoMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject(), $"{AppInfo.Name} metadata");
 
+    /// <summary>Returns the video metadata schema as indented JSON with LF line endings and a trailing newline.</summary>
+    public static string CreateJson() => Create().ToJsonString(OutputOptions) + "\n";
+
+    public static JsonObject CreatePlaylist()
+    {
+        var schema = BuildRootSchema(
+            MetadataJsonContext.Default.PlaylistMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject(),
+            $"{AppInfo.Name} playlist metadata");
+
+        var additionalProperties = schema["additionalProperties"];
+        schema.Remove("additionalProperties");
+        schema["not"] = new JsonObject { ["required"] = new JsonArray("description", "descriptionFile") };
+        if (additionalProperties is not null)
+        {
+            schema["additionalProperties"] = additionalProperties;
+        }
+
+        return schema;
+    }
+
+    /// <summary>Returns the playlist metadata schema as indented JSON with LF line endings and a trailing newline.</summary>
+    public static string CreatePlaylistJson() => CreatePlaylist().ToJsonString(OutputOptions) + "\n";
+
+    private static JsonObject BuildRootSchema(JsonObject exported, string title)
+    {
         var schema = new JsonObject
         {
             ["$schema"] = DraftUri,
-            ["title"] = $"{AppInfo.Name} metadata",
+            ["title"] = title,
         };
 
         foreach (var (key, value) in exported.ToList())
@@ -52,9 +76,6 @@ public static class MetadataSchema
         return schema;
     }
 
-    /// <summary>Returns the schema as indented JSON with LF line endings and a trailing newline.</summary>
-    public static string CreateJson() => Create().ToJsonString(OutputOptions) + "\n";
-
     private static JsonNode Annotate(JsonSchemaExporterContext context, JsonNode schema)
     {
         var provider = context.PropertyInfo?.AttributeProvider;
@@ -67,6 +88,11 @@ public static class MetadataSchema
         if (context.PropertyInfo?.PropertyType == typeof(IReadOnlyDictionary<string, LocalizationMetadata>))
         {
             return CreateLocalizationsSchema(description, constraint);
+        }
+
+        if (context.PropertyInfo?.PropertyType == typeof(IReadOnlyDictionary<string, PlaylistLocalizationMetadata>))
+        {
+            return CreatePlaylistLocalizationsSchema(description, constraint);
         }
 
         if (schema is not JsonObject node)
@@ -125,6 +151,45 @@ public static class MetadataSchema
         entry["oneOf"] = new JsonArray(
             new JsonObject { ["required"] = new JsonArray("description") },
             new JsonObject { ["required"] = new JsonArray("descriptionFile") });
+        if (additionalProperties is not null)
+        {
+            entry["additionalProperties"] = additionalProperties;
+        }
+
+        var map = new JsonObject();
+        if (description is not null)
+        {
+            map["description"] = description;
+        }
+
+        map["type"] = new JsonArray("object", "null");
+        if (constraint?.KeyPattern is { } keyPattern)
+        {
+            map["propertyNames"] = new JsonObject { ["pattern"] = keyPattern };
+        }
+
+        map["additionalProperties"] = entry;
+        return map;
+    }
+
+    private static JsonObject CreatePlaylistLocalizationsSchema(string? description, SchemaConstraintAttribute? constraint)
+    {
+        var entry = MetadataJsonContext.Default.PlaylistLocalizationMetadata.GetJsonSchemaAsNode(ExporterOptions).AsObject();
+        if (entry["properties"] is JsonObject properties)
+        {
+            foreach (var (_, value) in properties)
+            {
+                if (value is JsonObject property)
+                {
+                    property["type"] = "string";
+                }
+            }
+        }
+
+        var additionalProperties = entry["additionalProperties"];
+        entry.Remove("additionalProperties");
+        entry["required"] = new JsonArray("title");
+        entry["not"] = new JsonObject { ["required"] = new JsonArray("description", "descriptionFile") };
         if (additionalProperties is not null)
         {
             entry["additionalProperties"] = additionalProperties;

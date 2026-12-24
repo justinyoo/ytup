@@ -282,6 +282,98 @@ public sealed class PlaylistTests : IDisposable
         Assert.Equal(PlaylistStepKind.MoveItem, ex.Step.Kind);
     }
 
+    [Fact]
+    public void MetadataLoader_LoadsPlaylistMetadataResolvesRelativePathsAndRejectsUnknownOrDuplicateKeys()
+    {
+        var guard = new InputFileGuard(workspace.Paths, workspace.Paths.DefaultClientSecretPath);
+        workspace.WriteText("sub/desc.md", "English playlist desc");
+        workspace.WriteText("sub/desc-ko.md", "한국어 재생목록 설명");
+        var metaPath = workspace.WriteText("sub/playlist.json", """
+            {
+              // JSONC comment supported
+              "title": "My Series",
+              "descriptionFile": "desc.md",
+              "privacy": "unlisted",
+              "language": "en",
+              "localizations": {
+                "ko": { "title": "내 시리즈", "descriptionFile": "desc-ko.md", },
+              },
+            }
+            """);
+
+        var loaded = MetadataLoader.LoadPlaylist(metaPath, guard);
+        Assert.True(loaded.Succeeded);
+        Assert.Equal(Path.GetFullPath(workspace.PathOf("sub/desc.md")), loaded.Metadata!.DescriptionFile);
+        Assert.Equal(Path.GetFullPath(workspace.PathOf("sub/desc-ko.md")), loaded.Metadata.Localizations!["ko"].DescriptionFile);
+
+        var fileValidation = validator.ValidateMetadataFile(loaded.Metadata);
+        Assert.False(fileValidation.HasErrors);
+
+        var badUnknown = workspace.WriteText("bad-unknown.json", """{ "title": "X", "tags": ["nope"] }""");
+        var unknownLoaded = MetadataLoader.LoadPlaylist(badUnknown, guard);
+        Assert.False(unknownLoaded.Succeeded);
+        Assert.Contains(unknownLoaded.Issues, issue => issue.Message.Contains("schema --playlist"));
+
+        var badDup = workspace.WriteText("bad-dup.json", """{ "localizations": { "ko": { "title": "A" }, "KO": { "title": "B" } } }""");
+        var dupLoaded = MetadataLoader.LoadPlaylist(badDup, guard);
+        Assert.False(dupLoaded.Succeeded);
+        Assert.Contains(dupLoaded.Issues, issue => issue.Message.Contains("Duplicate localization language"));
+    }
+
+    [Fact]
+    public void ValidateMetadataFile_WarnsOnMissingTitleAndLanguageForLocalizations()
+    {
+        var result = validator.ValidateMetadataFile(new PlaylistMetadata
+        {
+            Localizations = new Dictionary<string, PlaylistLocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "한국어" },
+            },
+        });
+
+        Assert.False(result.HasErrors);
+        Assert.Contains(result.Issues, issue => issue.Severity == IssueSeverity.Warning && issue.Field == "title");
+        Assert.Contains(result.Issues, issue => issue.Severity == IssueSeverity.Warning && issue.Field == "language");
+    }
+
+    [Fact]
+    public void ValidateUpdate_MergesCliOverJsonAndClearsEmptyJsonFields()
+    {
+        var koFile = workspace.WriteText("ko.md", "파일 한국어 설명");
+        var fromFile = new PlaylistMetadata
+        {
+            Title = "File Title",
+            Description = string.Empty,
+            Privacy = PrivacyStatus.Public,
+            Language = "en",
+            Localizations = new Dictionary<string, PlaylistLocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "파일 제목", DescriptionFile = koFile },
+            },
+        };
+
+        var result = validator.ValidateUpdate(new PlaylistUpdateInput
+        {
+            FromFile = fromFile,
+            Title = "CLI Title",
+            Localizations = new Dictionary<string, LocalizationMetadata>
+            {
+                ["ko"] = new() { Title = "CLI 제목" },
+            },
+        });
+
+        Assert.False(result.HasErrors);
+        var patch = result.Patch!;
+        Assert.Equal("CLI Title", patch.Title);
+        Assert.True(patch.ClearDescription);
+        Assert.Equal(PrivacyStatus.Public, patch.Privacy);
+        Assert.Equal("en", patch.Language);
+        var koPatch = Assert.Single(patch.Localizations);
+        Assert.Equal("ko", koPatch.Language);
+        Assert.Equal("CLI 제목", koPatch.Title);
+        Assert.Equal("파일 한국어 설명", koPatch.Description);
+    }
+
     private static PlaylistDetails SamplePlaylist() => new()
     {
         PlaylistId = "PL1234567890abcd",

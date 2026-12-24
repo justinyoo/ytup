@@ -1,0 +1,13 @@
+{
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json",
+  "title": "Sample Playlist",
+  "descriptionFile": "description.md",
+  "privacy": "private",
+  "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "샘플 재생목록",
+      "descriptionFile": "description-ko.md"
+    }
+  }
+}

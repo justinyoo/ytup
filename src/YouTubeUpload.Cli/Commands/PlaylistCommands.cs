@@ -98,6 +98,7 @@ internal static class PlaylistCommands
 
     private static Command CreateCreate(CliEnvironment environment, Option<bool> verbose)
     {
+        var meta = CreateMetaOption();
         var title = new Option<string?>("--title", "-t") { Description = "Playlist title: 1 to 150 characters, without <, >, or U+2028." };
         var description = new Option<string?>("--description", "-d") { Description = "Playlist description: at most 5,000 characters, without < or >." };
         var descriptionFile = new Option<string?>("--description-file") { Description = "Read the playlist description from a .txt or .md file.", HelpName = "file" };
@@ -106,7 +107,7 @@ internal static class PlaylistCommands
         var localizedTitles = CreateLocalizedTitlesOption();
         var localizedDescriptions = CreateLocalizedDescriptionsOption();
         var localizedDescriptionFiles = CreateLocalizedDescriptionFilesOption();
-        var noInput = new Option<bool>("--no-input") { Description = "Never prompt. Requires --title, plus --yes to create without --dry-run." };
+        var noInput = new Option<bool>("--no-input") { Description = "Never prompt. Requires --title (or --meta with title), plus --yes to create without --dry-run." };
         var yes = new Option<bool>("--yes", "-y") { Description = "Skip the confirmation prompt." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Validate inputs and show the planned creation without signing in or modifying YouTube." };
         var json = CliJsonWriter.CreateOption();
@@ -115,13 +116,14 @@ internal static class PlaylistCommands
 
         var command = new Command("create", "Create a new YouTube playlist.")
         {
-            title, description, descriptionFile, privacy, language,
+            meta, title, description, descriptionFile, privacy, language,
             localizedTitles, localizedDescriptions, localizedDescriptionFiles,
             noInput, yes, dryRun, json, profile, clientSecret,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunCreateAsync(
             environment,
+            parseResult.GetValue(meta),
             parseResult.GetValue(title),
             parseResult.GetValue(description),
             parseResult.GetValue(descriptionFile),
@@ -145,6 +147,7 @@ internal static class PlaylistCommands
     private static Command CreateUpdate(CliEnvironment environment, Option<bool> verbose)
     {
         var playlistId = CreatePlaylistIdOption();
+        var meta = CreateMetaOption();
         var title = new Option<string?>("--title", "-t") { Description = "Playlist title: 1 to 150 characters, without <, >, or U+2028." };
         var description = new Option<string?>("--description", "-d") { Description = "Playlist description: at most 5,000 characters, without < or >." };
         var descriptionFile = new Option<string?>("--description-file") { Description = "Read the playlist description from a .txt or .md file.", HelpName = "file" };
@@ -162,7 +165,7 @@ internal static class PlaylistCommands
             AllowMultipleArgumentsPerToken = true,
             HelpName = "lang",
         };
-        var noInput = new Option<bool>("--no-input") { Description = "Never prompt. Requires --playlist-id and at least one change, plus --yes to apply." };
+        var noInput = new Option<bool>("--no-input") { Description = "Never prompt. Requires --playlist-id and at least one change (or --meta), plus --yes to apply." };
         var yes = new Option<bool>("--yes", "-y") { Description = "Skip the confirmation prompt." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Read current values from YouTube and show the planned diff without modifying anything." };
         var json = CliJsonWriter.CreateOption();
@@ -171,7 +174,7 @@ internal static class PlaylistCommands
 
         var command = new Command("update", "Edit title, description, privacy, language, or localizations of an existing playlist.")
         {
-            playlistId, title, description, descriptionFile, clearDescription, privacy, language, clearLanguage,
+            playlistId, meta, title, description, descriptionFile, clearDescription, privacy, language, clearLanguage,
             localizedTitles, localizedDescriptions, localizedDescriptionFiles, removeLocalizations,
             noInput, yes, dryRun, json, profile, clientSecret,
         };
@@ -179,6 +182,7 @@ internal static class PlaylistCommands
         command.SetAction((parseResult, cancellationToken) => RunUpdateAsync(
             environment,
             parseResult.GetValue(playlistId),
+            parseResult.GetValue(meta),
             parseResult.GetValue(title),
             parseResult.GetValue(description),
             parseResult.GetValue(descriptionFile),
@@ -514,6 +518,7 @@ internal static class PlaylistCommands
 
     private static async Task<int> RunCreateAsync(
         CliEnvironment environment,
+        string? metaPath,
         string? title,
         string? description,
         string? descriptionFile,
@@ -543,19 +548,44 @@ internal static class PlaylistCommands
             rawLocalizedDescriptions,
             rawLocalizedDescriptionFiles,
             environment);
+
+        var fromFile = new PlaylistMetadata();
+        if (metaPath is not null)
+        {
+            var loaded = MetadataLoader.LoadPlaylist(environment.ResolvePath(metaPath), guard);
+            if (!loaded.Succeeded)
+            {
+                var combined = new List<ValidationIssue>([.. optionIssues, .. loaded.Issues]);
+                return WriteValidationIssues(environment, "playlist create", isJson, combined);
+            }
+
+            fromFile = loaded.Metadata!;
+        }
+
         if (optionIssues.Count > 0)
         {
             return WriteValidationIssues(environment, "playlist create", isJson, optionIssues);
         }
 
-        var input = new PlaylistCreateInput
+        var fromOptions = new PlaylistMetadata
         {
             Title = title,
             Description = description,
             DescriptionFile = descriptionFile is null ? null : environment.ResolvePath(descriptionFile),
             Privacy = UploadOptionParser.ParsePrivacy(rawPrivacy),
             Language = language,
-            Localizations = localizations,
+            Localizations = PlaylistMetadataMerger.FromLocalizationMetadataMap(localizations),
+        };
+
+        var merged = PlaylistMetadataMerger.Merge(fromOptions, fromFile);
+        var input = new PlaylistCreateInput
+        {
+            Title = merged.Title,
+            Description = merged.Description,
+            DescriptionFile = merged.DescriptionFile,
+            Privacy = merged.Privacy,
+            Language = merged.Language,
+            Localizations = PlaylistMetadataMerger.ToLocalizationMetadataMap(merged.Localizations),
         };
 
         var hasAnyOption = title is not null
@@ -567,14 +597,18 @@ internal static class PlaylistCommands
 
         if (interactive)
         {
-            input = await new PlaylistPrompter(environment).PromptCreateAsync(input, guided: !hasAnyOption, guard, cancellationToken).ConfigureAwait(false);
+            input = await new PlaylistPrompter(environment).PromptCreateAsync(
+                input,
+                guided: metaPath is null && !hasAnyOption,
+                guard,
+                cancellationToken).ConfigureAwait(false);
         }
 
         var validation = new PlaylistValidator(guard).ValidateCreate(input);
         if (validation.HasErrors)
         {
             var hint = !interactive && validation.Issues.Any(issue => issue.Field is "title" or "language" && issue.Message.StartsWith("No ", StringComparison.Ordinal))
-                ? "Prompts are off (--no-input, --json, or no interactive terminal), so required values must come from options."
+                ? "Prompts are off (--no-input, --json, or no interactive terminal), so required values must come from options or --meta."
                 : null;
             return WriteValidationIssues(environment, "playlist create", isJson, validation.Issues, hint: hint);
         }
@@ -705,6 +739,7 @@ internal static class PlaylistCommands
     private static async Task<int> RunUpdateAsync(
         CliEnvironment environment,
         string? rawPlaylistId,
+        string? metaPath,
         string? title,
         string? description,
         string? descriptionFile,
@@ -737,6 +772,20 @@ internal static class PlaylistCommands
             rawLocalizedDescriptions,
             rawLocalizedDescriptionFiles,
             environment);
+
+        var fromFile = new PlaylistMetadata();
+        if (metaPath is not null)
+        {
+            var loaded = MetadataLoader.LoadPlaylist(environment.ResolvePath(metaPath), guard);
+            if (!loaded.Succeeded)
+            {
+                var combined = new List<ValidationIssue>([.. optionIssues, .. loaded.Issues]);
+                return WriteValidationIssues(environment, "playlist update", isJson, combined);
+            }
+
+            fromFile = loaded.Metadata!;
+        }
+
         if (optionIssues.Count > 0)
         {
             return WriteValidationIssues(environment, "playlist update", isJson, optionIssues);
@@ -757,6 +806,7 @@ internal static class PlaylistCommands
 
         var initialInput = new PlaylistUpdateInput
         {
+            FromFile = fromFile,
             Title = title,
             Description = description,
             DescriptionFile = descriptionFile is null ? null : environment.ResolvePath(descriptionFile),
@@ -788,7 +838,7 @@ internal static class PlaylistCommands
                 environment,
                 "playlist update",
                 isJson,
-                "No changes were specified. Pass at least one option (such as --title, --description, or --privacy).",
+                "No changes were specified. Pass at least one option (such as --title, --description, or --privacy) or --meta <file>.",
                 playlistId: playlistId);
         }
 
@@ -1740,6 +1790,12 @@ internal static class PlaylistCommands
             return null;
         }
     }
+
+    private static Option<string?> CreateMetaOption() => new("--meta", "-m")
+    {
+        Description = $"JSON playlist metadata file ({AppInfo.PlaylistSchemaFileName}). Relative paths resolve against its folder. Options override its values.",
+        HelpName = "file",
+    };
 
     private static Option<string?> CreatePlaylistIdOption() => new("--playlist-id")
     {

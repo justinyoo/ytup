@@ -37,6 +37,7 @@ public static class MetadataLimits
     public const long MetadataFileMaxBytes = 1024L * 1024;
 
     public const string NoAngleBracketsPattern = "^[^<>]*$";
+    public const string PlaylistTitlePattern = "^[^<>\\u2028]*$";
     public const string TagPattern = "^[^<>,]+$";
     public const string LanguagePattern = "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$";
 }

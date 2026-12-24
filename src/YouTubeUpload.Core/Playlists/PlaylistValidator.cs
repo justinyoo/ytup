@@ -26,8 +26,15 @@ public sealed record PlaylistCreateValidationResult(IReadOnlyList<ValidationIssu
     public bool HasErrors => Issues.Any(issue => issue.Severity == IssueSeverity.Error);
 }
 
+public sealed record PlaylistMetadataValidationResult(IReadOnlyList<ValidationIssue> Issues)
+{
+    public bool HasErrors => Issues.Any(issue => issue.Severity == IssueSeverity.Error);
+}
+
 public sealed record PlaylistUpdateInput
 {
+    public PlaylistMetadata? FromFile { get; init; }
+
     public string? Title { get; init; }
 
     public string? Description { get; init; }
@@ -253,14 +260,91 @@ public sealed class PlaylistValidator(InputFileGuard guard)
         return new PlaylistCreateValidationResult(issues, request);
     }
 
-    public PlaylistUpdateValidationResult ValidateUpdate(PlaylistUpdateInput input)
+    public PlaylistMetadataValidationResult ValidateMetadataFile(PlaylistMetadata metadata)
     {
         var issues = new List<ValidationIssue>();
 
-        string? title = null;
-        if (input.Title is not null)
+        var title = metadata.Title?.Trim();
+        if (string.IsNullOrEmpty(title))
         {
-            title = input.Title.Trim();
+            issues.Add(ValidationIssue.Warning("title", "No title is set. Provide it with --title or at the prompt."));
+        }
+        else
+        {
+            ValidateTitleText(title, "title", issues);
+        }
+
+        ValidateDescription(metadata.Description, metadata.DescriptionFile, "description", "descriptionFile", issues);
+
+        var language = metadata.Language?.Trim();
+        if (!string.IsNullOrEmpty(language) && !MetadataValidator.IsValidLanguageCode(language))
+        {
+            issues.Add(ValidationIssue.Error("language", $"'{language}' isn't a language code such as ko or en-US."));
+        }
+
+        if (metadata.Localizations is { Count: > 0 })
+        {
+            if (string.IsNullOrEmpty(language))
+            {
+                issues.Add(ValidationIssue.Warning("language", "No language is set. YouTube requires language (snippet.defaultLanguage) when localizations are set. Provide it with --language."));
+            }
+
+            var seenLanguages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (rawLang, entry) in metadata.Localizations)
+            {
+                var lang = rawLang.Trim();
+                var field = string.IsNullOrEmpty(lang) ? "localizations" : $"localizations.{lang}";
+
+                if (!MetadataValidator.IsValidLanguageCode(lang))
+                {
+                    issues.Add(ValidationIssue.Error(field, $"'{lang}' isn't a language code such as ko or en-US."));
+                }
+                else
+                {
+                    if (!seenLanguages.Add(lang))
+                    {
+                        issues.Add(ValidationIssue.Error(field, $"There is more than one '{lang}' localization."));
+                    }
+
+                    if (!string.IsNullOrEmpty(language) && string.Equals(lang, language, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add(ValidationIssue.Error(field, $"The localization language '{lang}' matches the default language '{language}'. Put the default language's text in the top-level title and description."));
+                    }
+                }
+
+                if (entry is null)
+                {
+                    issues.Add(ValidationIssue.Error(field, "The localization entry can't be null."));
+                    continue;
+                }
+
+                var locTitle = entry.Title?.Trim();
+                if (string.IsNullOrEmpty(locTitle))
+                {
+                    issues.Add(ValidationIssue.Error($"{field}.title", "No title is set."));
+                }
+                else
+                {
+                    ValidateTitleText(locTitle, $"{field}.title", issues);
+                }
+
+                ValidateDescription(entry.Description, entry.DescriptionFile, $"{field}.description", $"{field}.descriptionFile", issues);
+            }
+        }
+
+        return new PlaylistMetadataValidationResult(issues);
+    }
+
+    public PlaylistUpdateValidationResult ValidateUpdate(PlaylistUpdateInput input)
+    {
+        var issues = new List<ValidationIssue>();
+        var file = input.FromFile ?? new PlaylistMetadata();
+
+        var rawTitle = input.Title ?? file.Title;
+        string? title = null;
+        if (rawTitle is not null)
+        {
+            title = rawTitle.Trim();
             if (title.Length == 0)
             {
                 issues.Add(ValidationIssue.Error("title", "The title can't be empty."));
@@ -274,8 +358,8 @@ public sealed class PlaylistValidator(InputFileGuard guard)
 
         string? description = null;
         var clearDescription = false;
-        var setsDescription = input.Description is not null || input.DescriptionFile is not null;
-        if (input.ClearDescription && setsDescription)
+        var optionsSetDescription = input.Description is not null || input.DescriptionFile is not null;
+        if (input.ClearDescription && optionsSetDescription)
         {
             issues.Add(ValidationIssue.Error("description", "Don't combine --clear-description with --description or --description-file."));
         }
@@ -283,7 +367,7 @@ public sealed class PlaylistValidator(InputFileGuard guard)
         {
             clearDescription = true;
         }
-        else if (setsDescription)
+        else if (optionsSetDescription)
         {
             if (input.Description is not null && input.DescriptionFile is not null)
             {
@@ -296,6 +380,21 @@ public sealed class PlaylistValidator(InputFileGuard guard)
             else
             {
                 description = ValidateDescription(input.Description, input.DescriptionFile, "description", "descriptionFile", issues);
+            }
+        }
+        else if (file.Description is not null || file.DescriptionFile is not null)
+        {
+            if (file.Description is not null && file.DescriptionFile is not null)
+            {
+                issues.Add(ValidationIssue.Error("description", "Set either description or descriptionFile, not both."));
+            }
+            else if (file.Description is not null && MetadataValidator.NormalizeText(file.Description).Length == 0)
+            {
+                clearDescription = true;
+            }
+            else
+            {
+                description = ValidateDescription(file.Description, file.DescriptionFile, "description", "descriptionFile", issues);
             }
         }
 
@@ -322,12 +421,29 @@ public sealed class PlaylistValidator(InputFileGuard guard)
                 issues.Add(ValidationIssue.Error("language", $"'{language}' isn't a language code such as ko or en-US."));
             }
         }
+        else if (file.Language is not null)
+        {
+            var fileLang = file.Language.Trim();
+            if (fileLang.Length == 0)
+            {
+                clearLanguage = true;
+            }
+            else if (!MetadataValidator.IsValidLanguageCode(fileLang))
+            {
+                issues.Add(ValidationIssue.Error("language", $"'{fileLang}' isn't a language code such as ko or en-US."));
+            }
+            else
+            {
+                language = fileLang;
+            }
+        }
 
+        var mergedLocalizations = PlaylistMetadataMerger.MergeLocalizations(input.Localizations, file.Localizations);
         var localizations = new List<LocalizationPatch>();
         var localizationLanguages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (input.Localizations is { Count: > 0 })
+        if (mergedLocalizations is { Count: > 0 })
         {
-            foreach (var (rawLang, entry) in input.Localizations)
+            foreach (var (rawLang, entry) in mergedLocalizations)
             {
                 var lang = rawLang.Trim();
                 var field = string.IsNullOrEmpty(lang) ? "localizations" : $"localizations.{lang}";
@@ -440,7 +556,7 @@ public sealed class PlaylistValidator(InputFileGuard guard)
             Title = title,
             Description = description,
             ClearDescription = clearDescription,
-            Privacy = input.Privacy,
+            Privacy = input.Privacy ?? file.Privacy,
             Language = language,
             ClearLanguage = clearLanguage,
             Localizations = localizations,
