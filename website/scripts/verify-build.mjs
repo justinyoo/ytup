@@ -58,7 +58,11 @@ function extractIds(html) {
   return ids;
 }
 
-function hasHtmlAttributeUrl(html, attrName, { protocol = 'https:', host, pathname }) {
+function findHtmlAttributeUrlIndex(
+  html,
+  attrName,
+  { protocol = 'https:', host, pathname, search = null },
+) {
   let pattern;
   if (attrName === 'src') {
     pattern = /\bsrc="([^"]+)"/g;
@@ -69,6 +73,33 @@ function hasHtmlAttributeUrl(html, attrName, { protocol = 'https:', host, pathna
   }
 
   for (const match of html.matchAll(pattern)) {
+    const rawValue = match[1].replace(/&amp;/g, '&');
+    let parsed;
+    try {
+      parsed = new URL(rawValue);
+    } catch {
+      continue;
+    }
+    if (
+      parsed.protocol === protocol &&
+      parsed.host === host &&
+      parsed.pathname === pathname &&
+      (search === null || parsed.search === search) &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return match.index ?? -1;
+    }
+  }
+  return -1;
+}
+
+function hasHtmlAttributeUrl(html, attrName, matcher) {
+  return findHtmlAttributeUrlIndex(html, attrName, matcher) >= 0;
+}
+
+function hasQuotedUrl(html, { protocol = 'https:', host, pathname }) {
+  for (const match of html.matchAll(/["'](https?:\/\/[^"'\\\s<>]+)["']/g)) {
     const rawValue = match[1].replace(/&amp;/g, '&');
     let parsed;
     try {
@@ -224,10 +255,13 @@ for (const file of htmlFiles) {
     const consentDefaultToken =
       "gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })";
     const configToken = `gtag('config', "${gaMeasurementId}")`;
-    const gtagSrcToken = `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`;
     const consentDefaultIdx = html.indexOf(consentDefaultToken);
     const configIdx = html.indexOf(configToken);
-    const gtagSrcIdx = html.indexOf(gtagSrcToken);
+    const gtagSrcIdx = findHtmlAttributeUrlIndex(html, 'src', {
+      host: 'www.googletagmanager.com',
+      pathname: '/gtag/js',
+      search: `?id=${encodeURIComponent(gaMeasurementId)}`,
+    });
 
     if (consentDefaultIdx < 0 || configIdx < 0 || gtagSrcIdx < 0) {
       errors.push(`${rel}: missing expected GA4 Consent Mode v2 snippet for '${gaMeasurementId}'`);
@@ -239,22 +273,27 @@ for (const file of htmlFiles) {
         errors.push(`${rel}: GA4 Consent Mode v2 default-denied must appear before gtag/js script tag`);
       }
     }
-  } else if (html.includes('googletagmanager.com/gtag/js')) {
+  } else if (
+    hasHtmlAttributeUrl(html, 'src', {
+      host: 'www.googletagmanager.com',
+      pathname: '/gtag/js',
+    })
+  ) {
     errors.push(`${rel}: unexpectedly emitted GA4 script without PUBLIC_GA_MEASUREMENT_ID`);
   }
 
   if (clarityProjectId) {
     if (
-      !html.includes('https://www.clarity.ms/tag/') ||
+      !hasQuotedUrl(html, { host: 'www.clarity.ms', pathname: '/tag/' }) ||
       !html.includes(`"${clarityProjectId}"`) ||
       !html.includes("window.clarity('consentv2'")
     ) {
       errors.push(`${rel}: missing expected deferred Microsoft Clarity Consent API v2 snippet for '${clarityProjectId}'`);
     }
-    if (html.includes('rel="preconnect" href="https://www.clarity.ms"')) {
+    if (hasHtmlAttributeUrl(html, 'href', { host: 'www.clarity.ms', pathname: '/' })) {
       errors.push(`${rel}: must not emit unconditional preconnect to clarity.ms before opt-in consent`);
     }
-  } else if (html.includes('clarity.ms/tag/')) {
+  } else if (hasQuotedUrl(html, { host: 'www.clarity.ms', pathname: '/tag/' })) {
     errors.push(`${rel}: unexpectedly emitted Microsoft Clarity script without PUBLIC_CLARITY_PROJECT_ID`);
   }
 
@@ -419,8 +458,14 @@ for (const locale of ENABLED_LOCALES) {
     errors.push(`${homeRel}: detected SmartyPants en-dash inside <code> CLI flag`);
   }
   if (
-    !homeHtml.includes('https://img.shields.io/npm/v/%40ytup%2Fcli') ||
-    !homeHtml.includes('https://img.shields.io/nuget/v/ytup')
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/npm/v/%40ytup%2Fcli',
+    }) ||
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/nuget/v/ytup',
+    })
   ) {
     errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
   }
