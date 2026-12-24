@@ -6,6 +6,8 @@ English | [한국어](README.ko-kr.md) | [日本語](README.ja-jp.md) | [简体�
 [![npm downloads](https://img.shields.io/npm/d18m/%40ytup%2Fcli?logo=npm&label=npm%20downloads)](https://www.npmjs.com/package/@ytup/cli)
 [![NuGet version](https://img.shields.io/nuget/v/ytup?logo=nuget&label=NuGet)](https://www.nuget.org/packages/ytup)
 [![NuGet downloads](https://img.shields.io/nuget/dt/ytup?logo=nuget&label=NuGet%20downloads)](https://www.nuget.org/packages/ytup)
+[![GitHub stars](https://img.shields.io/github/stars/justinyoo/ytup?style=flat&logo=github&label=GitHub%20stars)](https://github.com/justinyoo/ytup)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/justinyoo)
 
 `ytup` is a .NET 11 command-line tool that uploads, updates, and publishes YouTube videos from the terminal, without clicking through YouTube Studio. You can drive it three ways:
 
