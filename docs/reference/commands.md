@@ -27,8 +27,8 @@ Select any command for its dedicated options and behavior. Shared flags (`--json
 | [`ytup playlist add`](#ytup-playlist-add) | Add one or more videos to a playlist (with optional 1-based position). |
 | [`ytup playlist remove`](#ytup-playlist-remove) | Remove one or more videos from a playlist by video ID or playlist item ID. |
 | [`ytup playlist move`](#ytup-playlist-move) | Move a video to a new 1-based position in a manually ordered playlist. |
-| [`ytup validate`](#validate-command) | Validate a JSON metadata file locally against the schema and YouTube limits. |
-| [`ytup schema`](#schema-command) | Print or write the JSON Schema for metadata files. |
+| [`ytup validate`](#validate-command) | Validate a video or playlist JSON metadata file locally against its schema and YouTube limits. |
+| [`ytup schema`](#schema-command) | Print or write the JSON Schema for video or playlist metadata files. |
 
 ## Common options
 
@@ -257,13 +257,13 @@ Lists playlists owned by the signed-in channel (`playlists.list`, `youtube.reado
 
 Usage: `ytup playlist show [options]`
 
-Shows metadata, localizations, and optionally video items for a playlist (`youtube.readonly`).
+Shows metadata, localizations, and optionally video items for a playlist (`playlists.list`, 1 unit; `youtube.readonly`).
 
 | Option | Notes |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | Playlist ID, `youtube.com/playlist?list=<id>`, or `studio.youtube.com/playlist/<id>/videos`. Prompted interactively when omitted. |
 | `--items` | Include video items in the playlist (`playlistItems.list`, 1 unit per page of 50) with 1-based positions and item IDs. |
-| `--limit` `<count>` | Maximum number of items to fetch when `--items` is set (`1` or greater). |
+| `--limit` `<count>` | Maximum number of items to fetch (`1` or greater; requires `--items`). |
 
 **Common options**: `--no-input`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
@@ -276,15 +276,15 @@ Creates a new playlist (`playlists.insert`, 50 quota units, `youtube.force-ssl`)
 | Option | Notes |
 | --- | --- |
 | `--meta`, `-m` `<file>` | JSON playlist metadata file (`ytup-playlist.schema.json`). Relative paths inside it resolve against its folder. CLI options override its values. |
-| `--title`, `-t` | Required (or from `--meta`/prompt). 1 to 150 characters, without `<`, `>`, or `U+2028`. |
+| `--title`, `-t` | Required (or from `--meta` / prompt). 1 to 150 characters, without `<`, `>`, or `U+2028`. |
 | `--description`, `-d` | At most 5,000 characters, without `<` or `>`. |
 | `--description-file` `<file>` | Read the description from a `.txt` or `.md` file (at most 64 KB). |
 | `--privacy` | `private` (default), `unlisted`, or `public`. |
 | `--language` | Default BCP-47 language code (`snippet.defaultLanguage`). Required when localizations are set. |
-| `--localized-title` `<lang>=<title>` | Localized title (1 to 150 characters); repeatable. Merges with `--meta` by language. |
-| `--localized-description` `<lang>=<text>` | Optional localized description (at most 5,000 characters); repeatable. Merges with `--meta` by language. |
-| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. Merges with `--meta` by language. |
-| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live creation). |
+| `--localized-title` `<lang>=<title>` | Localized title (1 to 150 characters). Accepts multiple space-separated values or repeated flags; merges with `--meta` by language. |
+| `--localized-description` `<lang>=<text>` | Optional localized description (at most 5,000 characters). Accepts multiple space-separated values or repeated flags; merges with `--meta` by language. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file. Accepts multiple space-separated values or repeated flags; merges with `--meta` by language. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live writes). |
 
 **Common options**: `--no-input`, `--dry-run` (validates locally and prints the plan without signing in or writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
@@ -305,11 +305,11 @@ Reads current values from YouTube (`playlists.list`, 1 unit, `youtube.readonly`)
 | `--privacy` | `private`, `unlisted`, or `public`. |
 | `--language` | Default BCP-47 language code (`snippet.defaultLanguage`). |
 | `--clear-language` | Clear the default language (allowed only when no localizations remain). |
-| `--localized-title` `<lang>=<title>` | Merge a localized title by language; repeatable. |
-| `--localized-description` `<lang>=<text>` | Merge a localized description by language; repeatable. |
-| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
-| `--remove-localization` `<lang>` | Remove a localization by BCP-47 language code; repeatable. |
-| `--yes`, `-y` | Skip the confirmation prompt. |
+| `--localized-title` `<lang>=<title>` | Merge a localized title by language. Accepts multiple space-separated values or repeated flags. |
+| `--localized-description` `<lang>=<text>` | Merge a localized description by language. Accepts multiple space-separated values or repeated flags. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file. Accepts multiple space-separated values or repeated flags. |
+| `--remove-localization` `<lang>` | Remove a localization by BCP-47 language code. Accepts multiple space-separated values or repeated flags. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live writes). |
 
 **Common options**: `--no-input`, `--dry-run` (reads with `youtube.readonly` and prints the diff without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
@@ -317,48 +317,48 @@ Reads current values from YouTube (`playlists.list`, 1 unit, `youtube.readonly`)
 
 Usage: `ytup playlist add [options]`
 
-Adds one or more videos to a playlist (`playlistItems.insert`, 50 units per added video, `youtube.force-ssl`).
+Inspects the playlist (`playlists.list` and `playlistItems.list`, `youtube.readonly`) and adds one or more videos (`playlistItems.insert`, 50 units per added video, `youtube.force-ssl`).
 
 | Option | Notes |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
-| `--video-id` `<id-or-url>` | One or more YouTube video IDs or URLs; repeatable. Skips videos already in the playlist unless `--allow-duplicates` is set. |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. Prompted interactively when omitted. |
+| `--video-id` `<id-or-url>` | One or more YouTube video IDs or URLs. Accepts multiple space-separated values or repeated flags; skips videos already in the playlist unless `--allow-duplicates` is set. |
 | `--position` `<number>` | Optional 1-based target position (`1` = first video). Requires Manual ordering in YouTube Studio. Multiple videos insert sequentially starting at `<number>`. |
 | `--allow-duplicates` | Insert videos even if they are already in the playlist. |
-| `--yes`, `-y` | Skip the confirmation prompt. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live writes). |
 
-**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+**Common options**: `--no-input`, `--dry-run` (reads with `youtube.readonly` and previews additions without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
 ### `ytup playlist remove`
 
 Usage: `ytup playlist remove [options]`
 
-Detaches one or more videos from a playlist (`playlistItems.delete`, 50 units per item, `youtube.force-ssl`). Does not delete the video or the playlist.
+Inspects the playlist (`playlists.list` and `playlistItems.list`, `youtube.readonly`) and detaches one or more videos (`playlistItems.delete`, 50 units per item, `youtube.force-ssl`). Does not delete the video or the playlist.
 
 | Option | Notes |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
-| `--video-id` `<id-or-url>` | One or more video IDs or URLs to remove from the playlist; repeatable. |
-| `--item-id` `<item-id>` | Specific playlist item ID(s) (from `playlist show --items`) to remove; repeatable. |
-| `--yes`, `-y` | Skip the confirmation prompt. |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. Prompted interactively when omitted. |
+| `--video-id` `<id-or-url>` | One or more video IDs or URLs to remove from the playlist. Accepts multiple space-separated values or repeated flags. |
+| `--item-id` `<item-id>` | Specific playlist item ID(s) (from `playlist show --items`) to remove. Accepts multiple space-separated values or repeated flags. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live writes). |
 
-**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+**Common options**: `--no-input`, `--dry-run` (reads with `youtube.readonly` and previews removals without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
 ### `ytup playlist move`
 
 Usage: `ytup playlist move [options]`
 
-Moves a video to a new 1-based position in a manually ordered playlist (`playlistItems.update`, `part=snippet`, 50 units, `youtube.force-ssl`).
+Reads playlist items (`playlists.list` and `playlistItems.list`, `youtube.readonly`) and moves one video to a new 1-based position in a manually ordered playlist (`playlistItems.update`, `part=snippet`, 50 units, `youtube.force-ssl`).
 
 | Option | Notes |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. Prompted interactively when omitted. |
 | `--video-id` `<id-or-url>` | Video ID or URL to move. Don't combine with `--item-id`. |
 | `--item-id` `<item-id>` | Specific playlist item ID (from `playlist show --items`) to move. Required when the same video appears multiple times in the playlist. |
 | `--position` `<number>` | Target 1-based position (`1` = first video). Requires Manual ordering in YouTube Studio. |
-| `--yes`, `-y` | Skip the confirmation prompt. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live writes). |
 
-**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+**Common options**: `--no-input`, `--dry-run` (reads with `youtube.readonly` and previews the position change without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
 ## `validate` command
 

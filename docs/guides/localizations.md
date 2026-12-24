@@ -85,9 +85,9 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 ## Playlist localizations
 
-`ytup playlist create` and `ytup playlist update` support the same `--language`, `--localized-title`, `--localized-description`, `--localized-description-file`, and `--remove-localization` options:
+`ytup playlist create` and `ytup playlist update` support the same `--language`, `--localized-title`, `--localized-description`, and `--localized-description-file` options (as well as the matching JSON fields via `--meta`), and `ytup playlist update` also supports `--remove-localization`:
 
-- Playlist titles (default and localized) allow **1 to 150 characters** (without `<`, `>`, or `U+2028`).
+- Playlist titles (default and localized) allow **1 to 150 characters** without `<`, `>`, or the Unicode line separator (`U+2028`).
 - Localized playlist descriptions are **optional** (omitting one stores an empty description).
 - `ytup playlist update` always reads the live playlist first and preserves untouched localizations so editing another field never clears existing translations. See [Managing playlists](playlists.md).
 

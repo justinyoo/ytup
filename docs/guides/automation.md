@@ -51,7 +51,7 @@ ytup update \
 Dry-run network and write guarantees:
 
 - `upload --dry-run`, `playlist create --dry-run`, and local `auth`/`defaults --dry-run` commands need **no sign-in**, contact no external service, and write nothing to `~/.ytup`.
-- `update --dry-run` and `playlist update`/`add`/`remove`/`move --dry-run` sign in with read permission (`youtube.readonly`, plus `youtube.force-ssl` if video captions are inspected) to fetch current YouTube values and compute the before/after diff without writing anything.
+- `update --dry-run` and `playlist update`/`add`/`remove`/`move --dry-run` use read permission (`youtube.readonly`, plus `youtube.force-ssl` when `update` inspects video captions) to fetch current YouTube values and compute the before/after diff without writing anything.
 
 ## Machine-readable `--json`
 
