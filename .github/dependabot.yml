@@ -39,8 +39,9 @@ updates:
         patterns: ["*"]
     # Astro's language tooling (`@astrojs/check` / `astro check`) does not support TypeScript 7.x yet because TS 7 does
     # not expose the legacy JS programmatic compiler API (withastro/roadmap#1321). Remove once Astro supports TS 7.
-    # Also note: website/package.json temporarily overrides `css-what` to `^8.1.0` (ESM-only, supported on Node >=20.19)
-    # to resolve GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, and GHSA-9j36-46c5-8qff until `svgo` updates past `css-what@^7.0.0`.
+    # Also note: website/package.json temporarily overrides `css-what` to `^8.1.0` and `domutils` to `^4.1.0`
+    # (ESM-only, supported on Node >=20.19) to resolve GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942,
+    # GHSA-9j36-46c5-8qff, and GHSA-qx47-vpjg-465w until `svgo` updates past `css-what@^7.0.0` and `css-select@^6.0.0`.
     ignore:
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
