@@ -85,9 +85,9 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 ## Localizaciones de listas de reproducción
 
-`ytup playlist create` y `ytup playlist update` admiten las mismas opciones `--language`, `--localized-title`, `--localized-description`, `--localized-description-file` y `--remove-localization`:
+`ytup playlist create` y `ytup playlist update` admiten las mismas opciones `--language`, `--localized-title`, `--localized-description` y `--localized-description-file` (así como los campos JSON correspondientes mediante `--meta`), y `ytup playlist update` también admite `--remove-localization`:
 
-- Los títulos de listas de reproducción (predeterminado y localizados) admiten **de 1 a 150 caracteres** (sin `<`, `>` ni `U+2028`).
+- Los títulos de listas de reproducción (predeterminado y localizados) admiten **de 1 a 150 caracteres** sin `<`, `>` ni el separador de línea Unicode (`U+2028`).
 - Las descripciones localizadas de listas de reproducción son **opcionales** (si se omiten, se guarda una descripción vacía).
 - `ytup playlist update` siempre lee primero la lista de reproducción actual en YouTube y conserva las localizaciones no modificadas para que editar otro campo nunca borre las traducciones existentes. Consulta [Gestionar listas de reproducción](playlists.md).
 

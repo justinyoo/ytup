@@ -1,6 +1,6 @@
 # 管理播放列表
 
-从终端列出、查看、创建和更新 YouTube 播放列表，并查看、添加、移除或调整列表中的视频顺序，同时支持先读后写差异预览、配额估算与最小权限 OAuth 范围。
+从终端列出、查看、创建和更新 YouTube 播放列表，或查看、添加、移除和调整列表中的视频顺序。每次写入都会预览变更前后差异与配额估算，并使用最小权限 OAuth 范围。
 
 > [!NOTE]
 > `ytup` 刻意**不**包含播放列表删除功能（`playlists.delete`）。与 `upload` 和 `update` 一样，破坏性删除操作保留在 YouTube Studio 中进行。（`ytup playlist remove` 仅将视频条目从播放列表中移出，绝不会删除该视频或播放列表。）
@@ -15,7 +15,7 @@ ytup playlist list --privacy public --limit 10
 ytup playlist list --json
 ```
 
-通过播放列表 ID、`youtube.com/playlist?list=...` 或 YouTube Studio URL 查看播放列表的元数据、本地化内容和视频项：
+通过播放列表 ID、`youtube.com/playlist?list=...` 或 YouTube Studio URL 查看播放列表的元数据、本地化内容和视频项（`--limit` 必须配合 `--items` 使用）：
 
 ```bash
 ytup playlist show --playlist-id PL1234567890abcd
@@ -30,7 +30,7 @@ ytup playlist show \
 
 ## 创建播放列表
 
-以交互方式创建播放列表（通过引导式提示输入标题、可选简介、隐私状态以及可选的本地化内容）：
+以交互方式创建播放列表，通过引导式提示输入标题、可选简介、隐私状态和可选的本地化内容：
 
 ```bash
 ytup playlist create
@@ -49,9 +49,9 @@ ytup playlist create \
   --dry-run
 ```
 
-将 `--dry-run` 替换为 `--yes`（或在交互提示中确认）即可创建播放列表（`playlists.insert`，50 个配额单位，`youtube.force-ssl`）。省略 `--privacy` 时默认为 `private`。
+省略 `--dry-run` 可通过交互提示确认，或将其替换为 `--yes` 跳过确认（配合 `--no-input` 或 `--json` 时必须指定）。创建播放列表会调用 `playlists.insert`（50 个配额单位，`youtube.force-ssl`）。省略 `--privacy` 时默认为 `private`。
 
-还可以将播放列表元数据保存在经架构校验的 JSON 文件中（参见 [`samples/playlist.json`](../../../samples/playlist.json) 和[JSON 元数据与架构](../reference/metadata-schema.md#播放列表元数据-json--meta)），并通过 `--meta` 传给 `playlist create` 或 `playlist update`（CLI 选项会覆盖 JSON 中的值）：
+还可以将播放列表元数据保存在经架构校验的 JSON 文件中（参见 [`samples/playlist.json`](../../../samples/playlist.json) 和[JSON 元数据与架构](../reference/metadata-schema.md#播放列表元数据-json--meta)），并通过 `--meta` 传给 `playlist create` 或 `playlist update`。CLI 选项会覆盖 JSON 中的值：
 
 ```bash
 ytup validate --playlist playlist.json
@@ -82,7 +82,7 @@ ytup playlist update \
 ytup playlist update --playlist-id PL1234567890abcd
 ```
 
-清空可选字段，或合并/移除本地化内容：
+清空可选字段（`--clear-description`，或在不再剩余任何本地化条目时使用 `--clear-language`），或合并与移除本地化内容：
 
 ```bash
 ytup playlist update \
@@ -96,12 +96,14 @@ ytup playlist update \
 ```
 
 - **自动保留未修改字段**：只要请求中省略了 `description`、`defaultLanguage` 或 `localizations`（即使 `part` 中未包含 `localizations`），YouTube 的 `playlists.update` 就会将其清空。`ytup` 始终先读取线上播放列表并重新发送未修改的字段，因此编辑标题或隐私状态绝不会清空现有的简介或译文。
-- **无变更检测**：如果请求的字段值已与 YouTube 当前值一致，`ytup` 会直接以 `0` 退出，不消耗写入配额。
+- **无变更检测**：如果请求的字段值已与 YouTube 当前值一致，`ytup` 会以退出代码 `0` 退出，不消耗写入配额。
 - **频道不匹配警告**：如果目标播放列表所属频道与当前配置文件不同，`ytup` 会在尝试写入前发出警告（并在 `--json` 输出中设置 `channelMismatch: true`）。
 
 ## 管理播放列表中的视频
 
-添加一个或多个视频（`playlistItems.insert`，每添加一个视频消耗 50 个配额单位）。已在播放列表中的视频默认跳过；传入 `--allow-duplicates` 可再插入一个副本：
+`add` 和 `move` 的自定义 `--position` 值**从 1 开始编号**（`1` 表示第一个视频），且只有在 YouTube Studio 中将播放列表的**排序（Ordering）**设为**手动（Manual）**时才会生效。
+
+添加一个或多个视频（`playlistItems.insert`，每添加一个视频消耗 50 个配额单位）。已在播放列表中的视频默认跳过；传入 `--allow-duplicates` 可再插入一个副本。同时传入 `--position` 与多个视频时，会从该位置开始依次插入：
 
 ```bash
 ytup playlist add \
@@ -125,7 +127,7 @@ ytup playlist remove \
   --yes --no-input
 ```
 
-将视频移动到**从 1 开始编号**的新位置（`playlistItems.update`，50 个配额单位，仅发送 `part=snippet` 以保留现有列表项备注）：
+将视频移动到**从 1 开始编号**的新位置（`playlistItems.update`，50 个配额单位；仅发送 `part=snippet` 以保留现有列表项备注）：
 
 ```bash
 ytup playlist move \
@@ -143,6 +145,6 @@ ytup playlist move \
 - **指定位置需要手动排序**：只有在 YouTube Studio 中将播放列表的**排序（Ordering）**设为**手动（Manual）**时，YouTube 才会使 `add` 和 `move` 的 `--position` 生效。
 - **播放列表标题限制**：1 至 **150 个字符**（视频为 100 个字符），不能包含 `<`、`>` 或 Unicode 行分隔符（`U+2028`）。
 - **播放列表关键词标签**：YouTube Data API v3 已弃用且不再支持，因此 `ytup` 不为 `playlist` 提供 `--tags` 标志。
-- **仅支持标准用户播放列表**：YouTube 仅允许对标准用户播放列表（`PL` 前缀）和旧版收藏夹（`FL` 前缀）调用 `playlists.update`；系统播放列表会以 `playlistOperationUnsupported` 失败。
+- **仅支持标准用户播放列表**：YouTube 仅允许对标准用户播放列表（`PL` 前缀）和旧版收藏夹（`FL` 前缀）调用 `playlists.update`；更新系统播放列表或从中移除视频项会以 `playlistOperationUnsupported` 失败。
 
 所有 `playlist` 子命令和标志详见[命令与选项](../reference/commands.md#playlist-命令)，验证规则与配额消耗详见[YouTube API 限制与配额](../reference/limits-and-quota.md)。

@@ -85,9 +85,9 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 ## 播放列表本地化内容
 
-`ytup playlist create` 和 `ytup playlist update` 同样支持 `--language`、`--localized-title`、`--localized-description`、`--localized-description-file` 和 `--remove-localization` 选项：
+`ytup playlist create` 和 `ytup playlist update` 同样支持 `--language`、`--localized-title`、`--localized-description` 和 `--localized-description-file` 选项（以及通过 `--meta` 传入的对应 JSON 字段）；`ytup playlist update` 还支持 `--remove-localization`：
 
-- 播放列表标题（默认标题及本地化标题）允许 **1 至 150 个字符**（不能包含 `<`、`>` 或 `U+2028`）。
+- 播放列表标题（默认标题及本地化标题）允许 **1 至 150 个字符**，不能包含 `<`、`>` 或 Unicode 行分隔符（`U+2028`）。
 - 播放列表的本地化简介为**可选项**（省略时会保存为空简介）。
 - `ytup playlist update` 始终先读取线上播放列表并保留未修改的本地化内容，因此编辑其他字段绝不会清空现有译文。详见[管理播放列表](playlists.md)。
 

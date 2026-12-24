@@ -27,8 +27,8 @@
 | [`ytup playlist add`](#ytup-playlist-add) | 하나 이상의 동영상을 재생목록에 추가합니다(선택적 1부터 시작하는 위치 지정 가능). |
 | [`ytup playlist remove`](#ytup-playlist-remove) | 동영상 ID 또는 재생목록 항목 ID로 재생목록에서 하나 이상의 동영상을 제거합니다. |
 | [`ytup playlist move`](#ytup-playlist-move) | 수동 정렬된 재생목록에서 동영상을 새로운 1부터 시작하는 위치로 이동합니다. |
-| [`ytup validate`](#validate-명령어) | JSON 메타데이터 파일을 스키마와 YouTube 제한 사항에 맞춰 로컬에서 검사합니다. |
-| [`ytup schema`](#schema-명령어) | 메타데이터 파일용 JSON Schema를 출력하거나 파일로 저장합니다. |
+| [`ytup validate`](#validate-명령어) | 동영상 또는 재생목록 JSON 메타데이터 파일을 해당 스키마와 YouTube 제한 사항에 맞춰 로컬에서 검사합니다. |
+| [`ytup schema`](#schema-명령어) | 동영상 또는 재생목록 메타데이터 파일용 JSON Schema를 출력하거나 파일로 저장합니다. |
 
 ## 공통 옵션
 
@@ -257,13 +257,13 @@ YouTube 재생목록을 조회, 확인, 생성, 수정하고 동영상 항목을
 
 사용법: `ytup playlist show [options]`
 
-재생목록의 메타데이터, 다국어 현지화 및 선택적으로 동영상 항목을 표시합니다(`youtube.readonly`).
+재생목록의 메타데이터, 다국어 현지화 및 선택적으로 동영상 항목을 표시합니다(`playlists.list`, 1단위, `youtube.readonly`).
 
 | 옵션 | 설명 |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | 재생목록 ID, `youtube.com/playlist?list=<id>` 또는 `studio.youtube.com/playlist/<id>/videos`. 생략하면 대화형으로 입력받습니다. |
 | `--items` | 재생목록의 동영상 항목을 포함합니다(`playlistItems.list`, 50개 페이지당 1단위, 1부터 시작하는 위치와 항목 ID 포함). |
-| `--limit` `<count>` | `--items` 지정 시 가져올 최대 항목 수(`1` 이상). |
+| `--limit` `<count>` | 가져올 최대 항목 수(`1` 이상, `--items` 필수). |
 
 **공통 옵션**: `--no-input`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
@@ -281,10 +281,10 @@ YouTube 재생목록을 조회, 확인, 생성, 수정하고 동영상 항목을
 | `--description-file` `<file>` | `.txt` 또는 `.md` 파일에서 설명을 읽어 옵니다(최대 64 KB). |
 | `--privacy` | `private`(기본값), `unlisted` 또는 `public`. |
 | `--language` | 기본 BCP-47 언어 코드(`snippet.defaultLanguage`). 다국어 현지화를 지정하면 필수입니다. |
-| `--localized-title` `<lang>=<title>` | 다국어 제목(1~150자, 반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
-| `--localized-description` `<lang>=<text>` | 선택적 다국어 설명(최대 5,000자, 반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
-| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다(반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
-| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 생성할 때 필수). |
+| `--localized-title` `<lang>=<title>` | 다국어 제목(1~150자). 공백으로 구분된 여러 값 또는 반복 플래그를 허용하며 `--meta`와 언어별로 병합됩니다. |
+| `--localized-description` `<lang>=<text>` | 선택적 다국어 설명(최대 5,000자). 공백으로 구분된 여러 값 또는 반복 플래그를 허용하며 `--meta`와 언어별로 병합됩니다. |
+| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다. 공백으로 구분된 여러 값 또는 반복 플래그를 허용하며 `--meta`와 언어별로 병합됩니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 쓰기를 적용할 때 필수). |
 
 **공통 옵션**: `--no-input`, `--dry-run`(로그인이나 쓰기 없이 로컬에서 유효성을 검사하고 계획을 출력), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
@@ -305,11 +305,11 @@ YouTube에서 현재 값을 읽어(`playlists.list`, 1단위, `youtube.readonly`
 | `--privacy` | `private`, `unlisted` 또는 `public`. |
 | `--language` | 기본 BCP-47 언어 코드(`snippet.defaultLanguage`). |
 | `--clear-language` | 기본 언어를 비웁니다(남은 다국어 현지화가 없을 때만 허용). |
-| `--localized-title` `<lang>=<title>` | 언어별 다국어 제목을 병합합니다(반복 지정 가능). |
-| `--localized-description` `<lang>=<text>` | 언어별 다국어 설명을 병합합니다(반복 지정 가능). |
-| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다(반복 지정 가능). |
-| `--remove-localization` `<lang>` | BCP-47 언어 코드로 다국어 현지화 항목을 제거합니다(반복 지정 가능). |
-| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+| `--localized-title` `<lang>=<title>` | 언어별 다국어 제목을 병합합니다. 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--localized-description` `<lang>=<text>` | 언어별 다국어 설명을 병합합니다. 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다. 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--remove-localization` `<lang>` | BCP-47 언어 코드로 다국어 현지화 항목을 제거합니다. 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 쓰기를 적용할 때 필수). |
 
 **공통 옵션**: `--no-input`, `--dry-run`(`youtube.readonly`로 조회해 쓰기 없이 변경 전후 비교만 출력), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
@@ -317,48 +317,48 @@ YouTube에서 현재 값을 읽어(`playlists.list`, 1단위, `youtube.readonly`
 
 사용법: `ytup playlist add [options]`
 
-재생목록에 하나 이상의 동영상을 추가합니다(`playlistItems.insert`, 추가된 동영상당 50단위, `youtube.force-ssl`).
+재생목록을 조회한 뒤(`playlists.list` 및 `playlistItems.list`, `youtube.readonly`) 하나 이상의 동영상을 추가합니다(`playlistItems.insert`, 추가된 동영상당 50단위, `youtube.force-ssl`).
 
 | 옵션 | 설명 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
-| `--video-id` `<id-or-url>` | 하나 이상의 YouTube 동영상 ID 또는 URL(반복 지정 가능). `--allow-duplicates`를 지정하지 않으면 이미 재생목록에 있는 동영상은 건너뜁니다. |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. 생략하면 대화형으로 입력받습니다. |
+| `--video-id` `<id-or-url>` | 하나 이상의 YouTube 동영상 ID 또는 URL. 공백으로 구분된 여러 값 또는 반복 플래그를 허용하며, `--allow-duplicates`를 지정하지 않으면 이미 재생목록에 있는 동영상은 건너뜁니다. |
 | `--position` `<number>` | 1부터 시작하는 선택적 대상 위치(`1` = 첫 번째 동영상). YouTube Studio에서 수동(Manual) 정렬이 설정되어 있어야 합니다. 여러 동영상은 `<number>`부터 순차적으로 삽입됩니다. |
 | `--allow-duplicates` | 이미 재생목록에 있는 동영상도 중복 삽입합니다. |
-| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 쓰기를 적용할 때 필수). |
 
-**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+**공통 옵션**: `--no-input`, `--dry-run`(`youtube.readonly`로 조회해 쓰기 없이 추가 내용을 미리 표시), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
 ### `ytup playlist remove`
 
 사용법: `ytup playlist remove [options]`
 
-재생목록에서 하나 이상의 동영상을 분리합니다(`playlistItems.delete`, 항목당 50단위, `youtube.force-ssl`). 동영상이나 재생목록 자체는 삭제하지 않습니다.
+재생목록을 조회한 뒤(`playlists.list` 및 `playlistItems.list`, `youtube.readonly`) 하나 이상의 동영상을 분리합니다(`playlistItems.delete`, 항목당 50단위, `youtube.force-ssl`). 동영상이나 재생목록 자체는 삭제하지 않습니다.
 
 | 옵션 | 설명 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
-| `--video-id` `<id-or-url>` | 재생목록에서 제거할 하나 이상의 동영상 ID 또는 URL(반복 지정 가능). |
-| `--item-id` `<item-id>` | 제거할 특정 재생목록 항목 ID(`playlist show --items`에서 확인, 반복 지정 가능). |
-| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. 생략하면 대화형으로 입력받습니다. |
+| `--video-id` `<id-or-url>` | 재생목록에서 제거할 하나 이상의 동영상 ID 또는 URL. 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--item-id` `<item-id>` | 제거할 특정 재생목록 항목 ID(`playlist show --items`에서 확인). 공백으로 구분된 여러 값 또는 반복 플래그를 허용합니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 쓰기를 적용할 때 필수). |
 
-**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+**공통 옵션**: `--no-input`, `--dry-run`(`youtube.readonly`로 조회해 쓰기 없이 제거 내용을 미리 표시), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
 ### `ytup playlist move`
 
 사용법: `ytup playlist move [options]`
 
-수동 정렬된 재생목록에서 동영상을 새로운 1부터 시작하는 위치로 이동합니다(`playlistItems.update`, `part=snippet`, 50단위, `youtube.force-ssl`).
+재생목록 항목을 조회한 뒤(`playlists.list` 및 `playlistItems.list`, `youtube.readonly`) 수동 정렬된 재생목록에서 동영상 하나를 새로운 1부터 시작하는 위치로 이동합니다(`playlistItems.update`, `part=snippet`, 50단위, `youtube.force-ssl`).
 
 | 옵션 | 설명 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. 생략하면 대화형으로 입력받습니다. |
 | `--video-id` `<id-or-url>` | 이동할 동영상 ID 또는 URL. `--item-id`와 함께 지정할 수 없습니다. |
 | `--item-id` `<item-id>` | 이동할 특정 재생목록 항목 ID(`playlist show --items`에서 확인). 같은 동영상이 재생목록에 여러 번 포함되어 있을 때 필수입니다. |
 | `--position` `<number>` | 1부터 시작하는 대상 위치(`1` = 첫 번째 동영상). YouTube Studio에서 수동 정렬이 설정되어 있어야 합니다. |
-| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 쓰기를 적용할 때 필수). |
 
-**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+**공통 옵션**: `--no-input`, `--dry-run`(`youtube.readonly`로 조회해 쓰기 없이 위치 변경 내용을 미리 표시), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
 ## `validate` 명령어
 

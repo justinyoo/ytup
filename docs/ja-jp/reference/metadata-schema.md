@@ -1,6 +1,6 @@
 # JSON メタデータとスキーマ
 
-`ytup` の JSON メタデータ形式、VS Code でのスキーマ補完、パス解決、値のマージ優先順位のリファレンスです。
+`ytup` の動画および再生リスト用 JSON メタデータ形式、VS Code でのスキーマ補完、パス解決、値のマージ優先順位のリファレンスです。
 
 ## メタデータファイルの例
 
@@ -95,7 +95,8 @@ ytup upload --video demo.mp4 --meta video.json --dry-run
 ### `ytup playlist create` および `ytup playlist update` 実行時
 
 - **`playlist create`**: **CLI オプション > JSON メタデータ (`--meta`) > 対話プロンプト > 組み込み既定値 (`privacy: private`)**。
-- **`playlist update`**: **CLI オプション > JSON メタデータ (`--meta`) > YouTube の現在値**。`--meta` で `"description": ""` または `"language": ""` を指定すると、YouTube 上の該当フィールドがクリアされます (`"language": ""` はローカライズが 1 件も残っていない場合のみ指定可能)。
+- **`playlist update`**: **CLI オプション > JSON メタデータ (`--meta`) > YouTube の現在値**。`--meta` で `"description": ""` または `"language": ""` を指定すると、YouTube 上の該当フィールドがクリアされます (`language` のクリアはローカライズが 1 件も残っていない場合のみ許可されます)。
+- `description`/`descriptionFile` および `localizations` は、`upload` や `update` と同じフィールド単位のマージルールに従います。プロファイルのアップロード既定値 (`ytup defaults`) は `ytup playlist` コマンドには一切適用されません。
 
 ## 再生リストメタデータ JSON (`--meta`)
 
@@ -129,7 +130,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 | `$schema` | `string` | エディターの補完・検証に使う JSON Schema の URL または相対パス (任意)。 |
 | `title` | `string` | 再生リストのタイトル (1–150 文字、`<`、`>`、`U+2028` は不可)。`playlist create` では必須です。 |
 | `description` | `string` | インラインの説明文 (最大 5,000 文字、`<` と `>` は不可)。`descriptionFile` と併用不可。`playlist update` で `""` を指定するとクリアされます。 |
-| `descriptionFile` | `string` | `.txt` または `.md` 形式の説明文ファイルのパス (最大 64 KB)。JSON ファイルからの相対パスとして解決されます。`description` と併用不可。 |
+| `descriptionFile` | `string` | `.txt` または `.md` 形式の説明文ファイルのパス (最大 64 KB)。相対パスは JSON ファイルが置かれているフォルダーを基準に解決されます。`description` と併用不可。 |
 | `privacy` | `string` | `"private"` (作成時の既定値)、`"unlisted"`、または `"public"`。 |
 | `language` | `string` | BCP-47 言語コード (`snippet.defaultLanguage`)。`localizations` 指定時は必須です。ローカライズが 1 件も残っていない場合、`playlist update` で `""` を指定するとクリアされます。 |
 | `localizations` | `object` | 一意の BCP-47 言語コードをキーとし、`{ "title": string, "description"?: string, "descriptionFile"?: string }` を値とするマップ。各エントリに `title` が必須で、`description` と `descriptionFile` は任意かつ併用不可です。 |

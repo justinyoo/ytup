@@ -27,8 +27,8 @@
 | [`ytup playlist add`](#ytup-playlist-add) | 1 本以上の動画を再生リストに追加します (任意で 1 始まりの位置を指定可能)。 |
 | [`ytup playlist remove`](#ytup-playlist-remove) | 動画 ID または再生リストのアイテム ID を指定して再生リストから 1 本以上の動画を削除します。 |
 | [`ytup playlist move`](#ytup-playlist-move) | 手動並べ替えの再生リスト内で動画を新しい 1 始まりの位置に移動します。 |
-| [`ytup validate`](#validate-コマンド) | JSON メタデータファイルをスキーマと YouTube の制限に対してローカルで検証します。 |
-| [`ytup schema`](#schema-コマンド) | メタデータファイル用の JSON Schema を標準出力に表示するかファイルに書き出します。 |
+| [`ytup validate`](#validate-コマンド) | 動画または再生リストの JSON メタデータファイルをそれぞれのスキーマと YouTube の制限に対してローカルで検証します。 |
+| [`ytup schema`](#schema-コマンド) | 動画または再生リストのメタデータファイル用の JSON Schema を標準出力に表示するか、ファイルに書き出します。 |
 
 ## 共通オプション
 
@@ -257,13 +257,13 @@ YouTube 再生リストを一覧表示、確認、作成、更新し、動画ア
 
 使用法: `ytup playlist show [options]`
 
-再生リストのメタデータ、ローカライズ、および任意で動画アイテムを表示します (`youtube.readonly`)。
+再生リストのメタデータ、ローカライズ、および任意で動画アイテムを表示します (`playlists.list`、1 ユニット、`youtube.readonly`)。
 
 | オプション | 備考 |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | 再生リスト ID、`youtube.com/playlist?list=<id>`、または `studio.youtube.com/playlist/<id>/videos`。省略した場合は対話プロンプトで入力を求めます。 |
 | `--items` | 再生リスト内の動画アイテム (`playlistItems.list`、50 件ごとの 1 ページあたり 1 ユニット) を 1 始まりの位置とアイテム ID 付きで表示します。 |
-| `--limit` `<count>` | `--items` 指定時に取得するアイテムの最大件数 (`1` 以上)。 |
+| `--limit` `<count>` | 取得するアイテムの最大件数 (`1` 以上、`--items` の指定が必要)。 |
 
 **共通オプション**: `--no-input`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
@@ -276,15 +276,15 @@ YouTube 再生リストを一覧表示、確認、作成、更新し、動画ア
 | オプション | 備考 |
 | --- | --- |
 | `--meta`、`-m` `<file>` | 再生リスト用の JSON メタデータファイル (`ytup-playlist.schema.json`)。ファイル内の相対パスはそのフォルダー基準で解決されます。CLI オプションが値を上書きします。 |
-| `--title`、`-t` | 必須 (または `--meta`/プロンプトから指定)。1～150 文字 (`<`、`>`、`U+2028` は使用不可)。 |
+| `--title`、`-t` | 必須 (または `--meta` / プロンプトから指定)。1～150 文字 (`<`、`>`、`U+2028` は使用不可)。 |
 | `--description`、`-d` | 最大 5,000 文字 (`<` と `>` は使用不可)。 |
 | `--description-file` `<file>` | 説明文を `.txt` または `.md` ファイル (最大 64 KB) から読み込みます。 |
 | `--privacy` | `private` (既定値)、`unlisted`、または `public`。 |
 | `--language` | 既定の BCP-47 言語コード (`snippet.defaultLanguage`)。ローカライズを設定する場合は必須です。 |
-| `--localized-title` `<lang>=<title>` | ローカライズタイトル (1～150 文字、繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
-| `--localized-description` `<lang>=<text>` | 任意のローカライズ説明文 (最大 5,000 文字、繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
-| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます (繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
-| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` で実際に作成する際に必須)。 |
+| `--localized-title` `<lang>=<title>` | ローカライズタイトル (1～150 文字)。スペース区切りの複数値またはフラグの繰り返し指定が可能で、`--meta` と言語単位でマージされます。 |
+| `--localized-description` `<lang>=<text>` | 任意のローカライズ説明文 (最大 5,000 文字)。スペース区切りの複数値またはフラグの繰り返し指定が可能で、`--meta` と言語単位でマージされます。 |
+| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます。スペース区切りの複数値またはフラグの繰り返し指定が可能で、`--meta` と言語単位でマージされます。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` での実際の書き込み時に必須)。 |
 
 **共通オプション**: `--no-input`、`--dry-run` (サインインも書き込みも行わずにローカル検証と計画表示を実施)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
@@ -305,11 +305,11 @@ YouTube から現在値を読み取り (`playlists.list`、1 ユニット、`you
 | `--privacy` | `private`、`unlisted`、または `public`。 |
 | `--language` | 既定の BCP-47 言語コード (`snippet.defaultLanguage`)。 |
 | `--clear-language` | 既定言語をクリアします (ローカライズが 1 件も残っていない場合のみ許可)。 |
-| `--localized-title` `<lang>=<title>` | 言語単位でローカライズタイトルをマージします (繰り返し指定可能)。 |
-| `--localized-description` `<lang>=<text>` | 言語単位でローカライズ説明文をマージします (繰り返し指定可能)。 |
-| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます (繰り返し指定可能)。 |
-| `--remove-localization` `<lang>` | BCP-47 言語コードを指定してローカライズを削除します (繰り返し指定可能)。 |
-| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+| `--localized-title` `<lang>=<title>` | 言語単位でローカライズタイトルをマージします。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--localized-description` `<lang>=<text>` | 言語単位でローカライズ説明文をマージします。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--remove-localization` `<lang>` | BCP-47 言語コードを指定してローカライズを削除します。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` での実際の書き込み時に必須)。 |
 
 **共通オプション**: `--no-input`、`--dry-run` (`youtube.readonly` で読み取り、書き込まずに差分を表示)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
@@ -317,48 +317,48 @@ YouTube から現在値を読み取り (`playlists.list`、1 ユニット、`you
 
 使用法: `ytup playlist add [options]`
 
-1 本以上の動画を再生リストに追加します (`playlistItems.insert`、追加する動画 1 本あたり 50 ユニット、`youtube.force-ssl`)。
+再生リストを確認し (`playlists.list` と `playlistItems.list`、`youtube.readonly`)、1 本以上の動画を追加します (`playlistItems.insert`、追加する動画 1 本あたり 50 ユニット、`youtube.force-ssl`)。
 
 | オプション | 備考 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
-| `--video-id` `<id-or-url>` | 1 本以上の YouTube 動画 ID または URL (繰り返し指定可能)。`--allow-duplicates` を指定しない限り、再生リストに既に含まれている動画はスキップされます。 |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。省略した場合は対話プロンプトで入力を求めます。 |
+| `--video-id` `<id-or-url>` | 1 本以上の YouTube 動画 ID または URL。スペース区切りの複数値またはフラグの繰り返し指定が可能で、`--allow-duplicates` を指定しない限り、再生リストに既に含まれている動画はスキップされます。 |
 | `--position` `<number>` | 任意の 1 始まりの挿入位置 (`1` = 先頭の動画)。YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。複数の動画は `<number>` から順に挿入されます。 |
 | `--allow-duplicates` | 再生リストに既に含まれている動画でも重複して追加します。 |
-| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` での実際の書き込み時に必須)。 |
 
-**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+**共通オプション**: `--no-input`、`--dry-run` (`youtube.readonly` で読み取り、書き込まずに追加内容をプレビュー)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
 ### `ytup playlist remove`
 
 使用法: `ytup playlist remove [options]`
 
-1 本以上の動画を再生リストから切り離します (`playlistItems.delete`、1 アイテムあたり 50 ユニット、`youtube.force-ssl`)。動画本体や再生リスト自体は削除しません。
+再生リストを確認し (`playlists.list` と `playlistItems.list`、`youtube.readonly`)、1 本以上の動画を切り離します (`playlistItems.delete`、1 アイテムあたり 50 ユニット、`youtube.force-ssl`)。動画本体や再生リスト自体は削除しません。
 
 | オプション | 備考 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
-| `--video-id` `<id-or-url>` | 再生リストから削除する 1 本以上の動画 ID または URL (繰り返し指定可能)。 |
-| `--item-id` `<item-id>` | 削除する特定の再生リストアイテム ID (`playlist show --items` で取得、繰り返し指定可能)。 |
-| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。省略した場合は対話プロンプトで入力を求めます。 |
+| `--video-id` `<id-or-url>` | 再生リストから削除する 1 本以上の動画 ID または URL。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--item-id` `<item-id>` | 削除する特定の再生リストアイテム ID (`playlist show --items` で取得)。スペース区切りの複数値またはフラグの繰り返し指定が可能です。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` での実際の書き込み時に必須)。 |
 
-**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+**共通オプション**: `--no-input`、`--dry-run` (`youtube.readonly` で読み取り、書き込まずに削除内容をプレビュー)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
 ### `ytup playlist move`
 
 使用法: `ytup playlist move [options]`
 
-手動並べ替えの再生リスト内で動画を新しい 1 始まりの位置に移動します (`playlistItems.update`、`part=snippet`、50 ユニット、`youtube.force-ssl`)。
+再生リストのアイテムを読み取り (`playlists.list` と `playlistItems.list`、`youtube.readonly`)、手動並べ替えの再生リスト内で 1 本の動画を新しい 1 始まりの位置に移動します (`playlistItems.update`、`part=snippet`、50 ユニット、`youtube.force-ssl`)。
 
 | オプション | 備考 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。省略した場合は対話プロンプトで入力を求めます。 |
 | `--video-id` `<id-or-url>` | 移動する動画の ID または URL。`--item-id` とは併用できません。 |
 | `--item-id` `<item-id>` | 移動する特定の再生リストアイテム ID (`playlist show --items` で取得)。同じ動画が再生リスト内に複数回含まれている場合は必須です。 |
 | `--position` `<number>` | 移動先の 1 始まりの位置 (`1` = 先頭の動画)。YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。 |
-| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` での実際の書き込み時に必須)。 |
 
-**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+**共通オプション**: `--no-input`、`--dry-run` (`youtube.readonly` で読み取り、書き込まずに位置変更をプレビュー)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
 ## `validate` コマンド
 

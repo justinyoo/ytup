@@ -51,7 +51,7 @@ ytup update \
 试运行的网络与写入保证：
 
 - `upload --dry-run`、`playlist create --dry-run` 以及本地 `auth`/`defaults --dry-run` 命令**无需登录**，不访问任何外部服务，也不向 `~/.ytup` 写入任何内容。
-- `update --dry-run` 以及 `playlist update`/`add`/`remove`/`move --dry-run` 使用只读权限登录（`youtube.readonly`；若涉及视频字幕检查则额外需要 `youtube.force-ssl`），用于获取 YouTube 当前值并计算变更前后差异，不执行任何写入。
+- `update --dry-run` 以及 `playlist update`/`add`/`remove`/`move --dry-run` 使用只读权限（`youtube.readonly`；`update` 检查视频字幕时额外需要 `youtube.force-ssl`）获取 YouTube 当前值并计算变更前后差异，不执行任何写入。
 
 ## 机器可读的 `--json`
 

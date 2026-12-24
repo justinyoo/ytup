@@ -27,8 +27,8 @@ Selecione qualquer comando para ver suas opções dedicadas e comportamento. Fla
 | [`ytup playlist add`](#ytup-playlist-add) | Adiciona um ou mais vídeos a uma playlist (com posição baseada em 1 opcional). |
 | [`ytup playlist remove`](#ytup-playlist-remove) | Remove um ou mais vídeos de uma playlist por ID do vídeo ou ID do item da playlist. |
 | [`ytup playlist move`](#ytup-playlist-move) | Move um vídeo para uma nova posição baseada em 1 em uma playlist com ordenação manual. |
-| [`ytup validate`](#comando-validate) | Valida localmente um arquivo de metadados JSON contra o esquema e os limites do YouTube. |
-| [`ytup schema`](#comando-schema) | Exibe ou grava o JSON Schema para arquivos de metadados. |
+| [`ytup validate`](#comando-validate) | Valida localmente um arquivo JSON de metadados de vídeo ou de playlist contra o respectivo esquema e os limites do YouTube. |
+| [`ytup schema`](#comando-schema) | Exibe ou grava o JSON Schema para arquivos de metadados de vídeo ou de playlist. |
 
 ## Opções comuns
 
@@ -257,13 +257,13 @@ Lista as playlists pertencentes ao canal conectado (`playlists.list`, `youtube.r
 
 Uso: `ytup playlist show [options]`
 
-Exibe metadados, localizações e, opcionalmente, os itens de vídeo de uma playlist (`youtube.readonly`).
+Exibe metadados, localizações e, opcionalmente, os itens de vídeo de uma playlist (`playlists.list`, 1 unidade; `youtube.readonly`).
 
 | Opção | Observações |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | ID da playlist, `youtube.com/playlist?list=<id>` ou `studio.youtube.com/playlist/<id>/videos`. Solicitado interativamente quando omitido. |
 | `--items` | Inclui os itens de vídeo na playlist (`playlistItems.list`, 1 unidade por página de 50) com posições baseadas em 1 e IDs de item. |
-| `--limit` `<count>` | Número máximo de itens a buscar quando `--items` está definido (`1` ou maior). |
+| `--limit` `<count>` | Número máximo de itens a buscar (`1` ou maior; exige `--items`). |
 
 **Opções comuns**: `--no-input`, `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
@@ -276,15 +276,15 @@ Cria uma nova playlist (`playlists.insert`, 50 unidades de cota, `youtube.force-
 | Opção | Observações |
 | --- | --- |
 | `--meta`, `-m` `<file>` | Arquivo JSON de metadados de playlist (`ytup-playlist.schema.json`). Caminhos relativos internos resolvem-se a partir da pasta dele. Opções da CLI sobrescrevem seus valores. |
-| `--title`, `-t` | Obrigatório (ou via `--meta`/prompt). De 1 a 150 caracteres, sem `<`, `>` nem `U+2028`. |
+| `--title`, `-t` | Obrigatório (ou via `--meta` / prompt). De 1 a 150 caracteres, sem `<`, `>` nem `U+2028`. |
 | `--description`, `-d` | No máximo 5.000 caracteres, sem `<` nem `>`. |
 | `--description-file` `<file>` | Lê a descrição de um arquivo `.txt` ou `.md` (no máximo 64 KB). |
 | `--privacy` | `private` (padrão), `unlisted` ou `public`. |
 | `--language` | Código de idioma BCP-47 padrão (`snippet.defaultLanguage`). Obrigatório quando localizações estão definidas. |
-| `--localized-title` `<lang>=<title>` | Título localizado (de 1 a 150 caracteres); repetível. Mescla com `--meta` por idioma. |
-| `--localized-description` `<lang>=<text>` | Descrição localizada opcional (no máximo 5.000 caracteres); repetível. Mescla com `--meta` por idioma. |
-| `--localized-description-file` `<lang>=<file>` | Lê uma descrição localizada de um arquivo `.txt` ou `.md`; repetível. Mescla com `--meta` por idioma. |
-| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para criação real). |
+| `--localized-title` `<lang>=<title>` | Título localizado (de 1 a 150 caracteres). Aceita múltiplos valores separados por espaço ou flags repetidas; mescla com `--meta` por idioma. |
+| `--localized-description` `<lang>=<text>` | Descrição localizada opcional (no máximo 5.000 caracteres). Aceita múltiplos valores separados por espaço ou flags repetidas; mescla com `--meta` por idioma. |
+| `--localized-description-file` `<lang>=<file>` | Lê uma descrição localizada de um arquivo `.txt` ou `.md`. Aceita múltiplos valores separados por espaço ou flags repetidas; mescla com `--meta` por idioma. |
+| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para gravações reais). |
 
 **Opções comuns**: `--no-input`, `--dry-run` (valida localmente e exibe o plano sem fazer login nem gravar), `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
@@ -305,11 +305,11 @@ Lê os valores atuais no YouTube (`playlists.list`, 1 unidade, `youtube.readonly
 | `--privacy` | `private`, `unlisted` ou `public`. |
 | `--language` | Código de idioma BCP-47 padrão (`snippet.defaultLanguage`). |
 | `--clear-language` | Limpa o idioma padrão (permitido somente quando não restarem localizações). |
-| `--localized-title` `<lang>=<title>` | Mescla um título localizado por idioma; repetível. |
-| `--localized-description` `<lang>=<text>` | Mescla uma descrição localizada por idioma; repetível. |
-| `--localized-description-file` `<lang>=<file>` | Lê uma descrição localizada de um arquivo `.txt` ou `.md`; repetível. |
-| `--remove-localization` `<lang>` | Remove uma localização pelo código de idioma BCP-47; repetível. |
-| `--yes`, `-y` | Ignora o prompt de confirmação. |
+| `--localized-title` `<lang>=<title>` | Mescla um título localizado por idioma. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--localized-description` `<lang>=<text>` | Mescla uma descrição localizada por idioma. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--localized-description-file` `<lang>=<file>` | Lê uma descrição localizada de um arquivo `.txt` ou `.md`. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--remove-localization` `<lang>` | Remove uma localização pelo código de idioma BCP-47. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para gravações reais). |
 
 **Opções comuns**: `--no-input`, `--dry-run` (lê com `youtube.readonly` e exibe o diff sem gravar), `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
@@ -317,48 +317,48 @@ Lê os valores atuais no YouTube (`playlists.list`, 1 unidade, `youtube.readonly
 
 Uso: `ytup playlist add [options]`
 
-Adiciona um ou mais vídeos a uma playlist (`playlistItems.insert`, 50 unidades por vídeo adicionado, `youtube.force-ssl`).
+Inspeciona a playlist (`playlists.list` e `playlistItems.list`, `youtube.readonly`) e adiciona um ou mais vídeos (`playlistItems.insert`, 50 unidades por vídeo adicionado, `youtube.force-ssl`).
 
 | Opção | Observações |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. |
-| `--video-id` `<id-or-url>` | Um ou mais IDs ou URLs de vídeo do YouTube; repetível. Ignora vídeos que já estão na playlist, a menos que `--allow-duplicates` seja definido. |
+| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. Solicitado interativamente quando omitido. |
+| `--video-id` `<id-or-url>` | Um ou mais IDs ou URLs de vídeo do YouTube. Aceita múltiplos valores separados por espaço ou flags repetidas; ignora vídeos que já estão na playlist, a menos que `--allow-duplicates` seja definido. |
 | `--position` `<number>` | Posição de destino baseada em 1 opcional (`1` = primeiro vídeo). Requer ordenação Manual no YouTube Studio. Vários vídeos são inseridos sequencialmente a partir de `<number>`. |
 | `--allow-duplicates` | Insere vídeos mesmo que já estejam na playlist. |
-| `--yes`, `-y` | Ignora o prompt de confirmação. |
+| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para gravações reais). |
 
-**Opções comuns**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
+**Opções comuns**: `--no-input`, `--dry-run` (lê com `youtube.readonly` e exibe uma prévia das adições sem gravar), `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
 ### `ytup playlist remove`
 
 Uso: `ytup playlist remove [options]`
 
-Desvincula um ou mais vídeos de uma playlist (`playlistItems.delete`, 50 unidades por item, `youtube.force-ssl`). Não exclui o vídeo nem a playlist.
+Inspeciona a playlist (`playlists.list` e `playlistItems.list`, `youtube.readonly`) e desvincula um ou mais vídeos (`playlistItems.delete`, 50 unidades por item, `youtube.force-ssl`). Não exclui o vídeo nem a playlist.
 
 | Opção | Observações |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. |
-| `--video-id` `<id-or-url>` | Um ou mais IDs ou URLs de vídeo a remover da playlist; repetível. |
-| `--item-id` `<item-id>` | ID(s) específico(s) de item da playlist (obtidos em `playlist show --items`) a remover; repetível. |
-| `--yes`, `-y` | Ignora o prompt de confirmação. |
+| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. Solicitado interativamente quando omitido. |
+| `--video-id` `<id-or-url>` | Um ou mais IDs ou URLs de vídeo a remover da playlist. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--item-id` `<item-id>` | ID(s) específico(s) de item da playlist (obtidos em `playlist show --items`) a remover. Aceita múltiplos valores separados por espaço ou flags repetidas. |
+| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para gravações reais). |
 
-**Opções comuns**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
+**Opções comuns**: `--no-input`, `--dry-run` (lê com `youtube.readonly` e exibe uma prévia das remoções sem gravar), `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
 ### `ytup playlist move`
 
 Uso: `ytup playlist move [options]`
 
-Move um vídeo para uma nova posição baseada em 1 em uma playlist com ordenação manual (`playlistItems.update`, `part=snippet`, 50 unidades, `youtube.force-ssl`).
+Lê os itens da playlist (`playlists.list` e `playlistItems.list`, `youtube.readonly`) e move um vídeo para uma nova posição baseada em 1 em uma playlist com ordenação manual (`playlistItems.update`, `part=snippet`, 50 unidades, `youtube.force-ssl`).
 
 | Opção | Observações |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. |
+| `--playlist-id` `<id-or-url>` | ID ou URL da playlist de destino. Solicitado interativamente quando omitido. |
 | `--video-id` `<id-or-url>` | ID ou URL do vídeo a mover. Não combine com `--item-id`. |
 | `--item-id` `<item-id>` | ID específico de item da playlist (obtido em `playlist show --items`) a mover. Obrigatório quando o mesmo vídeo aparece várias vezes na playlist. |
 | `--position` `<number>` | Posição de destino baseada em 1 (`1` = primeiro vídeo). Requer ordenação Manual no YouTube Studio. |
-| `--yes`, `-y` | Ignora o prompt de confirmação. |
+| `--yes`, `-y` | Ignora o prompt de confirmação (obrigatória com `--no-input` ou `--json` para gravações reais). |
 
-**Opções comuns**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
+**Opções comuns**: `--no-input`, `--dry-run` (lê com `youtube.readonly` e exibe uma prévia da alteração de posição sem gravar), `--json`, `--profile`, `--client-secret` (consulte [Opções comuns](#opções-comuns)).
 
 ## Comando `validate`
 

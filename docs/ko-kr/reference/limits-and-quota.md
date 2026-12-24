@@ -4,7 +4,7 @@
 
 ## 로컬 유효성 검사 규칙
 
-`ytup validate`, `ytup upload`, `ytup upload --dry-run`은 API 할당량을 소비하기 전에 다음 항목을 검사합니다(`ytup update`는 수정 대상 필드에 동일한 제약을 적용합니다).
+`ytup validate`(`--playlist` 포함), `ytup upload`, `ytup upload --dry-run`, `ytup playlist`는 API 할당량을 소비하기 전에 다음 항목을 검사합니다(`ytup update`와 `ytup playlist update`는 수정 대상 필드에 동일한 제약을 적용합니다).
 
 | 필드 | 필수 규칙(오류) | 경고 및 참고 사항 |
 | --- | --- | --- |
@@ -19,12 +19,12 @@
 | `localizations` | 대소문자를 구분하지 않고 고유한 BCP-47 키, 각 키는 `language`와 달라야 함. 모든 항목에 `title`(1~100자, `<>` 불가)과 `description` 또는 `descriptionFile` 중 하나(동시 지정 불가, 1~5,000자, 공백 전용 불가, `<>` 불가) 필수. | 각 다국어 설명도 5,000 UTF-8 바이트 초과 시 경고. 동일한 `videos.insert` 호출로 전송됨(추가 할당량 0단위). |
 | `playlist` | 유효한 재생목록 ID 형식, `list` 쿼리 매개변수가 있는 URL 또는 Studio 재생목록 URL(`studio.youtube.com/playlist/<id>/...`). | |
 | 재생목록 `title`(`ytup playlist`) | `playlist create` 시 필수. **1~150자**, `<`, `>`, 유니코드 줄 구분자(`U+2028`) 사용 불가. | 기본 및 다국어 재생목록 제목 모두에 적용됩니다. |
-| 재생목록 `localizations`(`ytup playlist`) | `--language`와 다른 고유한 BCP-47 키. 모든 항목에 `title`(1~150자) 필수, `description`/`descriptionFile`은 선택 사항(0~5,000자, `<>` 불가). | 비어 있지 않으면 `--language`(`snippet.defaultLanguage`)가 필수입니다. |
-| 재생목록 `--position`(`add`/`move`) | **1부터 시작하는** 정수(`1` 이상, `1` = 첫 번째 동영상). `move`에서는 현재 항목 수를 초과할 수 없음. | YouTube Studio에서 수동(Manual) 정렬이 필요합니다. |
+| 재생목록 `localizations`(`ytup playlist`) | 대소문자를 구분하지 않고 고유한 BCP-47 키, 각 키는 `language`와 달라야 함. 모든 항목에 `title`(1~150자) 필수, `description`/`descriptionFile`은 선택 사항(0~5,000자, `<>` 불가). | 비어 있지 않으면 `language`(`snippet.defaultLanguage`)가 필수입니다. 각 다국어 설명도 5,000 UTF-8 바이트를 초과하면 경고합니다. |
+| 재생목록 `--position`(`add`/`move`) | **1부터 시작하는** 정수(`1` 이상, `1` = 첫 번째 동영상). `move`에서는 현재 항목 수를 초과할 수 없음. | `add`에서 위치가 현재 항목 수 + 1을 초과하면 경고합니다. YouTube Studio에서 수동(Manual) 정렬이 필요합니다. |
 | `publish.at` | 미래 시점이어야 함(ISO 8601, 오프셋 생략 시 로컬 시간). `publish.privacy`는 `public`이거나 미지정이어야 함. | YouTube 예약 공개는 공개(public) 게시에만 지원되며 UTC RFC 3339(`Z`) 형식으로 전송됩니다. |
 | 메타데이터 파일(`--meta`) | 유효한 JSON/JSONC, 최대 **1 MB**, 알 수 없는 속성 금지(동영상: `ytup.schema.json`, 재생목록: `ytup-playlist.schema.json`). | `InputFileGuard`를 통해 열립니다. `ytup validate [--playlist]`로 로컬에서 검사할 수 있습니다. |
 
-오류가 발생하면 명령어가 종료 코드 `2`로 중단됩니다. 경고는 요약 이전에 표시되며 업로드나 수정을 중단하지 않습니다.
+오류가 발생하면 명령어가 종료 코드 `2`로 중단됩니다. 경고는 요약 이전에 표시되며 업로드, 수정 또는 재생목록 명령어를 중단하지 않습니다.
 
 ## API 호출, 권한 범위 및 일일 할당량
 

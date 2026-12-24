@@ -4,7 +4,7 @@ Referencia única de todas las reglas de validación local que aplica `ytup`, co
 
 ## Reglas de validación local
 
-`ytup validate`, `ytup upload` y `ytup upload --dry-run` ejecutan estas comprobaciones antes de consumir cuota de la API (`ytup update` aplica las mismas restricciones a los campos editados):
+`ytup validate` (incluido `--playlist`), `ytup upload`, `ytup upload --dry-run` y `ytup playlist` ejecutan estas comprobaciones antes de consumir cuota de la API (`ytup update` y `ytup playlist update` aplican las mismas restricciones a los campos editados):
 
 | Campo | Regla estricta (error) | Advertencias y notas |
 | --- | --- | --- |
@@ -19,12 +19,12 @@ Referencia única de todas las reglas de validación local que aplica `ytup`, co
 | `localizations` | Claves BCP-47 únicas (comparadas sin distinguir mayúsculas/minúsculas), todas distintas de `language`. Cada entrada requiere `title` (1–100 caracteres, sin `<>`) y `description` o `descriptionFile` (no ambos; 1–5.000 caracteres, no solo espacios en blanco, sin `<>`). | Cada descripción localizada también advierte por encima de 5.000 bytes UTF-8. Se envían en la misma llamada `videos.insert` (0 cuota adicional). |
 | `playlist` | Formato válido de ID de lista de reproducción, URL con parámetro de consulta `list` o URL de lista de reproducción de YouTube Studio (`studio.youtube.com/playlist/<id>/...`). | |
 | `title` de lista de reproducción (`ytup playlist`) | Obligatorio en `playlist create`. **De 1 a 150 caracteres**, sin `<`, `>` ni el separador de línea Unicode (`U+2028`). | Se aplica tanto al título predeterminado como a los títulos localizados de la lista. |
-| `localizations` de lista de reproducción (`ytup playlist`) | Claves BCP-47 únicas distintas de `--language`. Cada entrada requiere `title` (1–150 caracteres); `description` / `descriptionFile` es opcional (0–5.000 caracteres, sin `<>`). | Requiere `--language` (`snippet.defaultLanguage`) siempre que no esté vacío. |
-| `--position` de lista de reproducción (`add` / `move`) | Número entero **basado en 1** (`1` o superior; `1` = primer vídeo). En `move`, no debe superar el número actual de elementos. | Requiere ordenación manual en YouTube Studio. |
+| `localizations` de lista de reproducción (`ytup playlist`) | Claves BCP-47 únicas (comparadas sin distinguir mayúsculas/minúsculas), todas distintas de `language`. Cada entrada requiere `title` (1–150 caracteres); `description` / `descriptionFile` es opcional (0–5.000 caracteres, sin `<>`). | Requiere `language` (`snippet.defaultLanguage`) siempre que no esté vacío. Cada descripción localizada también advierte por encima de 5.000 bytes UTF-8. |
+| `--position` de lista de reproducción (`add` / `move`) | Número entero **basado en 1** (`1` o superior; `1` = primer vídeo). En `move`, no debe superar el número actual de elementos. | Advierte en `add` si la posición supera el número actual de elementos + 1. Requiere ordenación manual en YouTube Studio. |
 | `publish.at` | Debe ser una fecha futura (ISO 8601; hora local sin desplazamiento). `publish.privacy` debe ser `public` o quedar sin definir. | YouTube solo programa publicaciones públicas; se envía en UTC RFC 3339 (`Z`). |
 | Archivo de metadatos (`--meta`) | JSON/JSONC válido, como máximo **1 MB**, sin propiedades desconocidas (vídeo: `ytup.schema.json`, lista de reproducción: `ytup-playlist.schema.json`). | Se abre a través de `InputFileGuard`. Valídalo localmente con `ytup validate [--playlist]`. |
 
-Los errores detienen el comando con el código de salida `2`. Las advertencias se muestran antes del resumen y no detienen una subida ni una actualización.
+Los errores detienen el comando con el código de salida `2`. Las advertencias se muestran antes del resumen y no detienen una subida, una actualización ni un comando de lista de reproducción.
 
 ## Llamadas a la API, ámbitos y cuota diaria
 

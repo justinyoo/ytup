@@ -51,7 +51,7 @@ ytup update \
 Garantías de red y escritura en simulación:
 
 - `upload --dry-run`, `playlist create --dry-run` y los comandos locales `auth`/`defaults --dry-run` no requieren **inicio de sesión**, no contactan con ningún servicio externo y no escriben nada en `~/.ytup`.
-- `update --dry-run` y `playlist update`/`add`/`remove`/`move --dry-run` inician sesión con permiso de lectura (`youtube.readonly`, más `youtube.force-ssl` si se inspeccionan subtítulos del vídeo) para obtener los valores actuales de YouTube y calcular el diff antes/después sin escribir nada.
+- `update --dry-run` y `playlist update`/`add`/`remove`/`move --dry-run` utilizan permiso de lectura (`youtube.readonly`, más `youtube.force-ssl` cuando `update` inspecciona subtítulos del vídeo) para obtener los valores actuales de YouTube y calcular el diff antes/después sin escribir nada.
 
 ## Salida `--json` legible por máquina
 

@@ -1,6 +1,6 @@
 # JSON 메타데이터와 스키마
 
-`ytup` JSON 메타데이터 형식, VS Code 스키마 자동 완성, 경로 해석, 값 병합 우선순위에 대한 레퍼런스입니다.
+`ytup` 동영상 및 재생목록 JSON 메타데이터 형식, VS Code 스키마 자동 완성, 경로 해석, 값 병합 우선순위에 대한 레퍼런스입니다.
 
 ## 메타데이터 파일 예시
 
@@ -95,7 +95,8 @@ ytup upload --video demo.mp4 --meta video.json --dry-run
 ### `ytup playlist create` 및 `ytup playlist update` 실행 시
 
 - **`playlist create`**: **CLI 옵션 > JSON 메타데이터(`--meta`) > 대화형 프롬프트 > 내장 기본값(`privacy: private`)**.
-- **`playlist update`**: **CLI 옵션 > JSON 메타데이터(`--meta`) > 현재 YouTube 값**. `--meta`에 `"description": ""` 또는 `"language": ""`를 설정하면 YouTube의 해당 필드를 비웁니다(`"language": ""`는 남은 다국어 현지화가 없을 때만 허용).
+- **`playlist update`**: **CLI 옵션 > JSON 메타데이터(`--meta`) > 현재 YouTube 값**. `--meta`에 `"description": ""` 또는 `"language": ""`를 설정하면 YouTube의 해당 필드를 비웁니다(`language` 비우기는 남은 다국어 현지화가 없을 때만 허용).
+- `description`/`descriptionFile`과 `localizations`는 `upload` 및 `update`와 동일한 필드 단위 병합 규칙을 따릅니다. `ytup playlist` 명령어에는 프로필 업로드 기본값(`ytup defaults`)을 절대 적용하지 않습니다.
 
 ## 재생목록 메타데이터 JSON(`--meta`)
 
@@ -129,7 +130,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 | `$schema` | `string` | 편집기 자동 완성과 유효성 검사를 위한 선택적 JSON Schema URL 또는 상대 경로. |
 | `title` | `string` | 재생목록 제목(1~150자, `<`, `>`, `U+2028` 사용 불가). `playlist create` 시 필수. |
 | `description` | `string` | 인라인 설명(최대 5,000자, `<` 및 `>` 사용 불가). `descriptionFile`과 함께 지정할 수 없습니다. `playlist update`에서 `""`로 설정하면 필드를 비웁니다. |
-| `descriptionFile` | `string` | `.txt` 또는 `.md` 설명 파일 경로(최대 64 KB, 해당 JSON 파일을 기준으로 상대 경로 해석). `description`과 함께 지정할 수 없습니다. |
+| `descriptionFile` | `string` | `.txt` 또는 `.md` 설명 파일 경로(최대 64 KB, 해당 JSON 파일의 폴더를 기준으로 상대 경로 해석). `description`과 함께 지정할 수 없습니다. |
 | `privacy` | `string` | `"private"`(생성 시 기본값), `"unlisted"` 또는 `"public"`. |
 | `language` | `string` | BCP-47 언어 코드(`snippet.defaultLanguage`). `localizations`를 지정하면 필수입니다. 남은 다국어 현지화가 없을 때 `playlist update`에서 `""`로 설정하면 필드를 비웁니다. |
 | `localizations` | `object` | 고유한 BCP-47 언어 코드를 `{ "title": string, "description"?: string, "descriptionFile"?: string }`에 매핑하는 객체. 모든 항목에 `title`이 필수이며, `description`과 `descriptionFile`은 선택 사항이고 함께 지정할 수 없습니다. |

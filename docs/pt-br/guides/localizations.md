@@ -85,9 +85,9 @@ O `ytup` mescla as edições nas localizações atuais do vídeo no YouTube reto
 
 ## Localizações de playlists
 
-`ytup playlist create` e `ytup playlist update` aceitam as mesmas opções `--language`, `--localized-title`, `--localized-description`, `--localized-description-file` e `--remove-localization`:
+`ytup playlist create` e `ytup playlist update` aceitam as mesmas opções `--language`, `--localized-title`, `--localized-description` e `--localized-description-file` (além dos campos JSON correspondentes via `--meta`), e `ytup playlist update` também aceita `--remove-localization`:
 
-- Títulos de playlist (padrão e localizados) permitem **de 1 a 150 caracteres** (sem `<`, `>` nem `U+2028`).
+- Títulos de playlist (padrão e localizados) permitem **de 1 a 150 caracteres**, sem `<`, `>` nem separador de linha Unicode (`U+2028`).
 - Descrições localizadas de playlist são **opcionais** (omitir o campo armazena uma descrição vazia).
 - `ytup playlist update` sempre lê primeiro a playlist atual no YouTube e preserva localizações não alteradas para que editar outro campo nunca apague traduções existentes. Consulte [Gerenciar playlists](playlists.md).
 

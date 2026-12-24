@@ -51,7 +51,7 @@ ytup update \
 ドライラン時のネットワーク通信と書き込みの保証:
 
 - `upload --dry-run`、`playlist create --dry-run`、およびローカルの `auth`/`defaults --dry-run` コマンドは**サインイン不要**で、外部サービスへ接続せず、`~/.ytup` にも一切書き込みません。
-- `update --dry-run` および `playlist update`/`add`/`remove`/`move --dry-run` は読み取り権限 (`youtube.readonly`、動画の字幕検査が必要な場合は `youtube.force-ssl` も追加) でサインインし、YouTube の現在値を取得して変更前後の差分を計算しますが、書き込みは一切行いません。
+- `update --dry-run` および `playlist update`/`add`/`remove`/`move --dry-run` は読み取り権限 (`youtube.readonly`、`update` で動画の字幕を検査する場合は `youtube.force-ssl` も追加) を使用して YouTube の現在値を取得し、変更前後の差分を計算しますが、書き込みは一切行いません。
 
 ## 機械可読な `--json`
 

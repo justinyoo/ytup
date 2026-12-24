@@ -1,6 +1,6 @@
 # Metadatos JSON y esquema
 
-Referencia del formato de metadatos JSON de `ytup`, autocompletado mediante esquema en VS Code, resolución de rutas y precedencia de combinación de valores.
+Referencia de los formatos de metadatos JSON de vídeo y de lista de reproducción de `ytup`, autocompletado mediante esquema en VS Code, resolución de rutas y precedencia de combinación de valores.
 
 ## Ejemplo de archivo de metadatos
 
@@ -95,7 +95,8 @@ Los valores se combinan campo por campo exactamente en este orden:
 ### Durante `ytup playlist create` y `ytup playlist update`
 
 - **`playlist create`**: **opciones de CLI > metadatos JSON (`--meta`) > preguntas interactivas > valores predeterminados integrados (`privacy: private`)**.
-- **`playlist update`**: **opciones de CLI > metadatos JSON (`--meta`) > valores actuales en YouTube**. Establecer `"description": ""` o `"language": ""` en `--meta` borra esos campos en YouTube (`"language": ""` requiere que no queden localizaciones).
+- **`playlist update`**: **opciones de CLI > metadatos JSON (`--meta`) > valores actuales en YouTube**. Establecer `"description": ""` o `"language": ""` en `--meta` borra esos campos en YouTube (borrar `language` solo se permite cuando no quedan localizaciones).
+- `description`/`descriptionFile` y `localizations` siguen las mismas reglas de combinación campo por campo que `upload` y `update`. Los valores predeterminados de subida del perfil (`ytup defaults`) nunca se aplican a los comandos `ytup playlist`.
 
 ## Metadatos JSON de listas de reproducción (`--meta`)
 
@@ -129,7 +130,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 | `$schema` | `string` | URL o ruta relativa opcional del JSON Schema para autocompletado y validación en el editor. |
 | `title` | `string` | Título de la lista de reproducción (1–150 caracteres, sin `<`, `>` ni `U+2028`). Obligatorio en `playlist create`. |
 | `description` | `string` | Texto de descripción integrado (como máximo 5.000 caracteres, sin `<` ni `>`). Mutuamente excluyente con `descriptionFile`. Establece `""` en `playlist update` para borrarla. |
-| `descriptionFile` | `string` | Ruta a un archivo de descripción `.txt` o `.md` (como máximo 64 KB), resuelta respecto al archivo JSON. Mutuamente excluyente con `description`. |
+| `descriptionFile` | `string` | Ruta a un archivo de descripción `.txt` o `.md` (como máximo 64 KB), resuelta respecto a la carpeta del archivo JSON. Mutuamente excluyente con `description`. |
 | `privacy` | `string` | `"private"` (predeterminado al crear), `"unlisted"` o `"public"`. |
 | `language` | `string` | Código de idioma BCP-47 (`snippet.defaultLanguage`). Obligatorio cuando se define `localizations`. Establece `""` en `playlist update` para borrarlo cuando no queden localizaciones. |
 | `localizations` | `object` | Mapa de códigos de idioma BCP-47 únicos a `{ "title": string, "description"?: string, "descriptionFile"?: string }`. Cada entrada exige `title`; `description` y `descriptionFile` son opcionales y mutuamente excluyentes. |
@@ -138,7 +139,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 
 Los esquemas se generan directamente a partir de los registros C# `VideoMetadata` y `PlaylistMetadata` mediante `System.Text.Json.Schema.JsonSchemaExporter` y están guardados en el repositorio como [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) y [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json) (las pruebas fallan si cualquiera de los dos archivos confirmados difiere de su modelo).
 
-Para obtener autocompletado en el editor sin generar antes un archivo local, apunta `"$schema"` a la URL alojada de la documentación (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` o `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) o a la URL sin procesar de GitHub.
+Para obtener autocompletado en el editor sin generar antes un archivo local, apunta `"$schema"` a las URL alojadas de la documentación (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` o `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) o a las URL sin procesar de GitHub.
 
 Para trabajar sin conexión o ajustar el esquema a tu versión exacta instalada de `ytup`, genera copias locales:
 

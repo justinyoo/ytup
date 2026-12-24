@@ -4,7 +4,7 @@
 
 ## 本地验证规则
 
-`ytup validate`、`ytup upload` 和 `ytup upload --dry-run` 会在消耗任何 API 配额前执行以下检查（`ytup update` 会对编辑的字段应用相同的字段约束）：
+`ytup validate`（含 `--playlist`）、`ytup upload`、`ytup upload --dry-run` 和 `ytup playlist` 会在消耗任何 API 配额前执行以下检查（`ytup update` 和 `ytup playlist update` 会对编辑的字段应用相同的字段约束）：
 
 | 字段 | 强制规则（错误） | 警告与说明 |
 | --- | --- | --- |
@@ -19,12 +19,12 @@
 | `localizations` | 唯一的 BCP-47 键（不区分大小写比较），且每个键都与 `language` 不同。每个条目都必须有 `title`（1–100 字符，不含 `<>`），以及 `description` 或 `descriptionFile` 之一（二者互斥；1–5,000 字符，不能仅为空白，不含 `<>`）。 | 每个本地化简介超过 5,000 UTF-8 字节时同样发出警告。随同一 `videos.insert` 调用发送（0 额外配额）。 |
 | `playlist` | 有效的播放列表 ID 格式、带有 `list` 查询参数的 URL，或 Studio 播放列表 URL（`studio.youtube.com/playlist/<id>/...`）。 | |
 | 播放列表 `title`（`ytup playlist`） | `playlist create` 必填。**1 至 150 个字符**，不能包含 `<`、`>` 或 Unicode 行分隔符（`U+2028`）。 | 适用于默认标题和本地化播放列表标题。 |
-| 播放列表 `localizations`（`ytup playlist`） | 唯一的 BCP-47 键，且与 `--language` 不同。每个条目都必须有 `title`（1–150 字符）；`description` / `descriptionFile` 可选（0–5,000 字符，不含 `<>`）。 | 非空时必须设置 `--language`（`snippet.defaultLanguage`）。 |
-| 播放列表 `--position`（`add` / `move`） | **从 1 开始**的整数（`1` 或更大；`1` 表示第一个视频）。在 `move` 中不能超过当前列表项总数。 | 需要在 YouTube Studio 中设为手动排序（Manual）。 |
+| 播放列表 `localizations`（`ytup playlist`） | 唯一的 BCP-47 键（不区分大小写比较），且每个键都与 `language` 不同。每个条目都必须有 `title`（1–150 字符）；`description` / `descriptionFile` 可选（0–5,000 字符，不含 `<>`）。 | 非空时必须设置 `language`（`snippet.defaultLanguage`）。每个本地化简介超过 5,000 UTF-8 字节时同样发出警告。 |
+| 播放列表 `--position`（`add` / `move`） | **从 1 开始**的整数（`1` 或更大；`1` 表示第一个视频）。在 `move` 中不能超过当前列表项总数。 | 在 `add` 中若位置超过当前列表项总数 + 1 会发出警告。需要在 YouTube Studio 中设为手动排序（Manual）。 |
 | `publish.at` | 必须是将来的时间（ISO 8601；无偏移时按本地时间解析）。`publish.privacy` 必须为 `public` 或未设置。 | YouTube 仅支持定时公开发布；以 UTC RFC 3339（`Z`）格式发送。 |
 | 元数据文件（`--meta`） | 有效的 JSON/JSONC，至多 **1 MB**，不含未知属性（视频：`ytup.schema.json`，播放列表：`ytup-playlist.schema.json`）。 | 通过 `InputFileGuard` 打开。可使用 `ytup validate [--playlist]` 在本地验证。 |
 
-错误会以退出代码 `2` 中止命令；警告会在摘要前显示，不会中止上传或更新。
+错误会以退出代码 `2` 中止命令；警告会在摘要前显示，不会中止上传、更新或播放列表命令。
 
 ## API 调用、权限范围与每日配额
 

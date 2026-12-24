@@ -51,7 +51,7 @@ ytup update \
 드라이 런의 네트워크 및 쓰기 보장 사항은 다음과 같습니다.
 
 - `upload --dry-run`, `playlist create --dry-run` 및 로컬 `auth`/`defaults --dry-run` 명령어는 **로그인 없이** 실행되며 외부 서비스에 연결하거나 `~/.ytup`에 아무것도 기록하지 않습니다.
-- `update --dry-run`과 `playlist update`/`add`/`remove`/`move --dry-run`은 읽기 권한(`youtube.readonly`, 동영상 자막 검사 시 `youtube.force-ssl` 추가)으로 로그인해 현재 YouTube 값을 조회하고 쓰기 작업 없이 변경 전후 비교(Diff)를 계산합니다.
+- `update --dry-run`과 `playlist update`/`add`/`remove`/`move --dry-run`은 읽기 권한(`youtube.readonly`, `update`에서 동영상 자막을 검사할 때는 `youtube.force-ssl` 추가)을 사용해 현재 YouTube 값을 조회하고 쓰기 작업 없이 변경 전후 비교(Diff)를 계산합니다.
 
 ## 기계 판독 가능한 `--json`
 

@@ -63,11 +63,11 @@ flowchart TB
     Api --> Up
 ```
 
-- **`src/YouTubeUpload.Core`**: メタデータモデル (`VideoMetadata`)、System.Text.Json ソース生成コンテキストと JSON Schema エクスポーター、動画/再生リスト参照のパーサー、マージ・検証ロジック、プロファイルの命名・設定・既定値ストレージ、アップロード・更新・再生リスト (`Playlists/`) のプランナーとオーケストレーター、`IYouTubeClient` と `GoogleYouTubeClient`、OAuth、セキュリティ基本部品。
+- **`src/YouTubeUpload.Core`**: メタデータモデル (`VideoMetadata`、`PlaylistMetadata`)、System.Text.Json ソース生成コンテキストと JSON Schema エクスポーター、動画/再生リスト参照のパーサー、マージ・検証ロジック、プロファイルの命名・設定・既定値ストレージ、アップロード・更新・再生リスト (`Playlists/`) のプランナーとオーケストレーター、`IYouTubeClient` と `GoogleYouTubeClient`、OAuth、セキュリティ基本部品。
 - **`src/YouTubeUpload.Cli`**: System.CommandLine コマンド (`auth`、`defaults`、`upload`、`update`、`playlist`、`validate`、`schema`)、Spectre.Console のプロンプトとレンダラー、ソース生成による `--json` 出力モデル (`CliJsonModels.cs` / `CliJsonContext.cs`)、および `.NET tool` パッケージング。
 - **`npm/`**: 依存関係ゼロの Node.js ランチャー (`@ytup/cli`) とパッケージング/スモークテストスクリプト。`YouTubeUpload.Cli` で生成される 6 種の自己完結型 RID バイナリを再利用します ([配布とリリース](distribution-and-release.md)を参照)。
 - **`skills/`** とルートプラグインマニフェスト: 4 つの自己完結型 Agent Skills (`ytup-setup`、`ytup-prepare`、`ytup-upload`、`ytup-update`)、リファレンス、Vally の機能評価定義 (evals)、各エージェント向けマーケットプレイス/プラグインマニフェスト。
-- **`website/`**: GitHub Pages にデプロイされる Astro + Starlight 製の静的ドキュメントサイト。カスタム Content Layer ローダー (`website/src/loaders/ytupDocsLoader.ts`) が `docs/` を単一の情報源として直接読み込み、相対リンク、コールアウト、連動インストール/シェルタブ、Mermaid 図、テーブルスクロールラッパーを変換します。また `sync-assets.mjs` が `/schemas/ytup.schema.json` を公開し、`starlight-llms-txt` が `/llms*.txt` を生成します。
+- **`website/`**: GitHub Pages にデプロイされる Astro + Starlight 製の静的ドキュメントサイト。カスタム Content Layer ローダー (`website/src/loaders/ytupDocsLoader.ts`) が `docs/` を単一の情報源として直接読み込み、相対リンク、コールアウト、連動インストール/シェルタブ、Mermaid 図、テーブルスクロールラッパーを変換します。また `sync-assets.mjs` が `/schemas/ytup.schema.json` と `/schemas/ytup-playlist.schema.json` を公開し、`starlight-llms-txt` が `/llms*.txt` を生成します。
 - **`tests/YouTubeUpload.Tests`**、**`npm/tests/`**、**`tests/skills/`**、**`website/tests/`**: .NET および Node.js にまたがるオフライン自動テストスイート。
 
 ### 単一のツール識別子 (`AppName`)
@@ -77,14 +77,14 @@ flowchart TB
 - NuGet パッケージ ID、`ToolCommandName`、CLI アセンブリ名 (`ytup.exe` / `ytup.dll`)
 - `--help` の使用法行と対処ヒント (`"Run 'ytup auth login'"`) におけるコマンド名
 - 設定フォルダー `~/.ytup` と環境変数プレフィックス (`YTUP_HOME`、`YTUP_CLIENT_SECRET`、`YTUP_PROFILE`)
-- スキーマファイル名 (`ytup.schema.json`)、Windows DPAPI のエントロピー、API クライアントのアプリケーション名
+- スキーマファイル名 (`ytup.schema.json`、`ytup-playlist.schema.json`)、Windows DPAPI のエントロピー、API クライアントのアプリケーション名
 
 2026年12月時点で `ytup` は NuGet、PyPI、crates.io、Homebrew で取得可能でしたが、npm ではサーバー側の類似名フィルターによりスコープなしの `ytup` がブロックされるため、npm パッケージは `@ytup/cli` として公開しつつ `ytup` コマンドを提供しています。`AppName` を変更すると設定フォルダーの場所と DPAPI エントロピーが変わるため、既存のサインインと保存済み進捗が読み取れなくなります。
 
 ### メタデータモデル、スキーマ、サンプルフィクスチャ
 
 - `VideoMetadata` と `PlaylistMetadata` は System.Text.Json ソース生成でデシリアライズされる C# レコードです。それぞれの JSON Schema は同じレコードから `System.Text.Json.Schema.JsonSchemaExporter` で生成され、説明と YouTube の制限情報を注釈したうえで [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) および [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json) にコミットされています。いずれかのコミット済みファイルがモデルと乖離すると `SchemaTests` が失敗します。
-- [`samples/video.json`](../../../samples/video.json) および [`samples/playlist.json`](../../../samples/playlist.json) はローカルでのドライラン検証に使える完全なサンプルフィクスチャです (10 秒のテスト動画、`description.md`、`description-ko.md`、韓国語ローカライズ、1280×720 サムネイル、英語・韓国語の字幕、期限切れにならないよう予約公開なし)。動画は ffmpeg の `testsrc2` パターンと 440 Hz トーンで生成されています。
+- [`samples/video.json`](../../../samples/video.json) はローカルでのアップロードドライランに使える完全なサンプルフィクスチャです (10 秒のテスト動画、`description.md`、`description-ko.md`、韓国語ローカライズ、1280×720 サムネイル、英語・韓国語の字幕、期限切れにならないよう予約公開なし)。また、[`samples/playlist.json`](../../../samples/playlist.json) は英語・韓国語の説明文ファイルを再利用した、再生リスト用のローカルドライランフィクスチャです。動画は ffmpeg の `testsrc2` パターンと 440 Hz トーンで生成されています。
 
   ```bash
   ffmpeg \

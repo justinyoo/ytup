@@ -85,9 +85,9 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 ## 再生リストのローカライズ
 
-`ytup playlist create` と `ytup playlist update` でも、同じ `--language`、`--localized-title`、`--localized-description`、`--localized-description-file`、`--remove-localization` オプションを使用できます。
+`ytup playlist create` と `ytup playlist update` でも、同じ `--language`、`--localized-title`、`--localized-description`、`--localized-description-file` オプション (および `--meta` 経由の対応する JSON フィールド) を使用でき、`ytup playlist update` では `--remove-localization` にも対応しています。
 
-- 再生リストのタイトル (既定・ローカライズの両方) は **1–150 文字**です (`<`、`>`、`U+2028` は使用不可)。
+- 再生リストのタイトル (既定・ローカライズの両方) は **1–150 文字**で、`<`、`>`、および Unicode 行区切り文字 (`U+2028`) は使用できません。
 - ローカライズされた再生リストの説明文は**任意**です (省略した場合は空の説明文として保存されます)。
 - `ytup playlist update` は必ず最初に YouTube 上の現在の再生リストを読み取り、未変更のローカライズを保持するため、他のフィールドを編集しても既存の翻訳が消去されることはありません。詳しくは[再生リストの管理](playlists.md)を参照してください。
 

@@ -51,7 +51,7 @@ ytup update \
 Garantias de rede e gravação em `--dry-run`:
 
 - `upload --dry-run`, `playlist create --dry-run` e os comandos locais `auth`/`defaults --dry-run` **não exigem login**, não contatam nenhum serviço externo e não gravam nada em `~/.ytup`.
-- `update --dry-run` e `playlist update`/`add`/`remove`/`move --dry-run` fazem login com permissão de leitura (`youtube.readonly`, mais `youtube.force-ssl` se legendas de vídeo forem inspecionadas) para buscar os valores atuais no YouTube e calcular o diff antes/depois sem gravar nada.
+- `update --dry-run` e `playlist update`/`add`/`remove`/`move --dry-run` usam permissão de leitura (`youtube.readonly`, mais `youtube.force-ssl` quando `update` inspeciona legendas de vídeo) para buscar os valores atuais no YouTube e calcular o diff antes/depois sem gravar nada.
 
 ## Saída `--json` legível por máquina
 

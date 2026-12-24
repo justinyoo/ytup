@@ -1,6 +1,6 @@
 # 플레이리스트 관리
 
-사전 조회 기반 변경 전후 비교(Diff), 예상 할당량, 최소 권한 OAuth 권한 범위(Scope)를 활용해 터미널에서 YouTube 재생목록(플레이리스트)의 목록 조회, 상세 확인, 생성, 수정은 물론 포함된 동영상의 확인·추가·제거·순서 변경까지 수행할 수 있습니다.
+터미널에서 YouTube 재생목록(플레이리스트)을 조회, 확인, 생성, 수정하거나 포함된 동영상을 확인, 추가, 제거하고 순서를 변경할 수 있습니다. 모든 쓰기 작업은 변경 전후 비교(Diff)와 예상 할당량을 미리 보여 주며 최소 권한 OAuth 권한 범위(Scope)를 사용합니다.
 
 > [!NOTE]
 > `ytup`은 재생목록 삭제(`playlists.delete`) 기능을 의도적으로 포함하지 **않습니다**. `upload` 및 `update`와 마찬가지로 파괴적인 삭제 작업은 YouTube Studio에서만 수행합니다(`ytup playlist remove`는 재생목록에서 동영상 항목만 분리하며 동영상이나 재생목록 자체는 절대 삭제하지 않습니다).
@@ -15,7 +15,7 @@ ytup playlist list --privacy public --limit 10
 ytup playlist list --json
 ```
 
-재생목록 ID, `youtube.com/playlist?list=...` 또는 Studio URL로 재생목록의 메타데이터, 다국어 현지화, 동영상 항목을 확인합니다.
+재생목록 ID, `youtube.com/playlist?list=...` 또는 YouTube Studio URL로 재생목록의 메타데이터, 다국어 현지화, 동영상 항목을 확인합니다(`--limit`은 `--items`와 함께 사용해야 함).
 
 ```bash
 ytup playlist show --playlist-id PL1234567890abcd
@@ -30,7 +30,7 @@ ytup playlist show \
 
 ## 재생목록 생성
 
-대화형으로 재생목록을 생성합니다(제목, 선택적 설명, 공개 상태, 선택적 다국어 현지화를 안내 프롬프트로 입력).
+안내 프롬프트에 따라 제목, 선택적 설명, 공개 상태, 선택적 다국어 현지화를 입력하며 대화형으로 재생목록을 생성합니다.
 
 ```bash
 ytup playlist create
@@ -49,9 +49,9 @@ ytup playlist create \
   --dry-run
 ```
 
-실제로 재생목록을 생성하려면 `--dry-run`을 `--yes`로 바꾸거나 대화형 프롬프트에서 확인합니다(`playlists.insert`, 50단위, `youtube.force-ssl`). `--privacy`를 생략하면 기본값은 `private`입니다.
+대화형으로 확인하려면 `--dry-run`을 생략하고, 확인을 건너뛰려면 `--dry-run` 대신 `--yes`를 전달합니다(`--no-input`이나 `--json`과 함께 실행할 때는 필수). 재생목록 생성 시 `playlists.insert`(50단위, `youtube.force-ssl`)를 호출합니다. `--privacy`를 생략하면 기본값은 `private`입니다.
 
-스키마로 검증되는 JSON 파일에 재생목록 메타데이터를 저장해 두고([`samples/playlist.json`](../../../samples/playlist.json) 및 [JSON 메타데이터와 스키마](../reference/metadata-schema.md#재생목록-메타데이터-json--meta) 참고) `playlist create`나 `playlist update`에 `--meta`로 전달할 수도 있습니다(CLI 플래그가 JSON 값보다 우선함).
+스키마로 검증되는 JSON 파일에 재생목록 메타데이터를 저장해 두고([`samples/playlist.json`](../../../samples/playlist.json) 및 [JSON 메타데이터와 스키마](../reference/metadata-schema.md#재생목록-메타데이터-json--meta) 참고) `playlist create`나 `playlist update`에 `--meta`로 전달할 수도 있습니다. CLI 플래그가 JSON 값보다 우선합니다.
 
 ```bash
 ytup validate --playlist playlist.json
@@ -82,7 +82,7 @@ ytup playlist update \
 ytup playlist update --playlist-id PL1234567890abcd
 ```
 
-선택 필드를 비우거나 다국어 현지화를 병합·제거합니다.
+선택 필드(`--clear-description`, 또는 남은 다국어 현지화가 없을 때 `--clear-language`)를 비우거나 다국어 현지화를 병합·제거합니다.
 
 ```bash
 ytup playlist update \
@@ -101,7 +101,9 @@ ytup playlist update \
 
 ## 재생목록 내 동영상 관리
 
-하나 이상의 동영상을 재생목록에 추가합니다(`playlistItems.insert`, 추가된 동영상당 50단위). 이미 재생목록에 들어 있는 동영상은 기본적으로 건너뛰며, 중복 항목을 추가로 삽입하려면 `--allow-duplicates`를 전달합니다.
+`add`와 `move`에 지정하는 `--position` 값은 **1부터 시작**(`1` = 첫 번째 동영상)하며, YouTube Studio에서 재생목록의 **정렬 순서**(Ordering)가 **수동**(Manual)으로 설정되어 있을 때만 적용됩니다.
+
+하나 이상의 동영상을 재생목록에 추가합니다(`playlistItems.insert`, 추가된 동영상당 50단위). 이미 재생목록에 들어 있는 동영상은 기본적으로 건너뛰며, 중복 항목을 추가로 삽입하려면 `--allow-duplicates`를 전달합니다. 여러 동영상과 함께 `--position`을 전달하면 해당 위치부터 순차적으로 삽입합니다.
 
 ```bash
 ytup playlist add \
@@ -143,6 +145,6 @@ ytup playlist move \
 - **위치 지정 시 수동 정렬 필요**: YouTube Studio에서 재생목록의 **정렬 순서**(Ordering)가 **수동**(Manual)으로 설정되어 있을 때만 `add` 및 `move`의 `--position`이 적용됩니다.
 - **재생목록 제목 길이 제한**: 1~**150자**(동영상은 100자)이며 `<`, `>`, 유니코드 줄 구분자(`U+2028`)는 사용할 수 없습니다.
 - **재생목록 키워드 태그**: YouTube Data API v3에서 사용 중단(Deprecated)되어 더 이상 지원되지 않으므로 `ytup`은 `playlist` 명령어에 `--tags` 플래그를 제공하지 않습니다.
-- **표준 사용자 재생목록만 수정 가능**: YouTube는 표준 사용자 재생목록(`PL` 접두사)과 레거시 즐겨찾기(`FL` 접두사)에만 `playlists.update`를 허용합니다. 시스템 재생목록은 `playlistOperationUnsupported` 오류로 실패합니다.
+- **표준 사용자 재생목록만 수정 가능**: YouTube는 표준 사용자 재생목록(`PL` 접두사)과 레거시 즐겨찾기(`FL` 접두사)에만 `playlists.update`를 허용합니다. 시스템 재생목록을 수정하거나 항목을 제거하면 `playlistOperationUnsupported` 오류로 실패합니다.
 
 모든 `playlist` 하위 명령어와 플래그는 [명령어 및 옵션](../reference/commands.md#playlist-명령어)을, 유효성 검사 규칙과 할당량 비용은 [YouTube API 제한과 할당량](../reference/limits-and-quota.md)을 참고하십시오.

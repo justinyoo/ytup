@@ -1,6 +1,6 @@
 # Metadados JSON e esquema
 
-Referência do formato de metadados JSON do `ytup`, preenchimento automático por esquema no VS Code, resolução de caminhos e precedência de mesclagem de valores.
+Referência dos formatos de metadados JSON de vídeo e de playlist do `ytup`, preenchimento automático por esquema no VS Code, resolução de caminhos e precedência de mesclagem de valores.
 
 ## Exemplo de arquivo de metadados
 
@@ -95,7 +95,8 @@ Os valores são mesclados campo a campo nesta ordem exata:
 ### Durante `ytup playlist create` e `ytup playlist update`
 
 - **`playlist create`**: **opções da CLI > metadados JSON (`--meta`) > prompts interativos > padrões internos (`privacy: private`)**.
-- **`playlist update`**: **opções da CLI > metadados JSON (`--meta`) > valores atuais no YouTube**. Definir `"description": ""` ou `"language": ""` em `--meta` limpa esses campos no YouTube (`"language": ""` exige que não restem localizações).
+- **`playlist update`**: **opções da CLI > metadados JSON (`--meta`) > valores atuais no YouTube**. Definir `"description": ""` ou `"language": ""` em `--meta` limpa esses campos no YouTube (limpar `language` é permitido somente quando não restarem localizações).
+- `description`/`descriptionFile` e `localizations` seguem as mesmas regras de mesclagem campo a campo de `upload` e `update`. Os padrões de envio do perfil (`ytup defaults`) nunca são aplicados aos comandos `ytup playlist`.
 
 ## Metadados JSON de playlist (`--meta`)
 
@@ -129,7 +130,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 | `$schema` | `string` | URL ou caminho relativo opcional do JSON Schema para preenchimento automático e validação no editor. |
 | `title` | `string` | Título da playlist (1–150 caracteres, sem `<`, `>` nem `U+2028`). Obrigatório em `playlist create`. |
 | `description` | `string` | Descrição inline (no máximo 5.000 caracteres, sem `<` nem `>`). Mutuamente exclusiva com `descriptionFile`. Defina como `""` em `playlist update` para limpar. |
-| `descriptionFile` | `string` | Caminho para um arquivo de descrição `.txt` ou `.md` (no máximo 64 KB), resolvido em relação ao arquivo JSON. Mutuamente exclusivo com `description`. |
+| `descriptionFile` | `string` | Caminho para um arquivo de descrição `.txt` ou `.md` (no máximo 64 KB), resolvido em relação à pasta do arquivo JSON. Mutuamente exclusivo com `description`. |
 | `privacy` | `string` | `"private"` (padrão na criação), `"unlisted"` ou `"public"`. |
 | `language` | `string` | Código de idioma BCP-47 (`snippet.defaultLanguage`). Obrigatório quando `localizations` está definido. Defina como `""` em `playlist update` para limpar quando não restarem localizações. |
 | `localizations` | `object` | Mapa de códigos de idioma BCP-47 exclusivos para `{ "title": string, "description"?: string, "descriptionFile"?: string }`. Cada entrada exige `title`; `description` e `descriptionFile` são opcionais e mutuamente exclusivos. |
@@ -138,7 +139,7 @@ ytup playlist create --meta samples/playlist.json --dry-run
 
 Os esquemas são gerados diretamente a partir dos records C# `VideoMetadata` e `PlaylistMetadata` via `System.Text.Json.Schema.JsonSchemaExporter` e versionados em [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) e [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json) (os testes falham se qualquer um dos arquivos versionados divergir do respectivo modelo).
 
-Para obter preenchimento automático no editor sem gerar um arquivo local primeiro, aponte `"$schema"` para a URL hospedada da documentação (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` ou `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) ou para a URL raw do GitHub.
+Para obter preenchimento automático no editor sem gerar um arquivo local primeiro, aponte `"$schema"` para as URLs hospedadas da documentação (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` ou `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) ou para as URLs raw do GitHub.
 
 Para edição offline ou para corresponder exatamente à versão instalada do `ytup`, gere cópias locais:
 

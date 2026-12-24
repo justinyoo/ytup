@@ -27,8 +27,8 @@
 | [`ytup playlist add`](#ytup-playlist-add) | 向播放列表添加一个或多个视频（可指定从 1 开始的位置）。 |
 | [`ytup playlist remove`](#ytup-playlist-remove) | 按视频 ID 或播放列表项 ID 从播放列表中移除一个或多个视频。 |
 | [`ytup playlist move`](#ytup-playlist-move) | 在手动排序的播放列表中，将视频移动到从 1 开始编号的新位置。 |
-| [`ytup validate`](#validate-命令) | 对照架构与 YouTube 限制在本地验证 JSON 元数据文件。 |
-| [`ytup schema`](#schema-命令) | 输出或写入元数据文件所用的 JSON Schema。 |
+| [`ytup validate`](#validate-命令) | 对照对应架构与 YouTube 限制在本地验证视频或播放列表 JSON 元数据文件。 |
+| [`ytup schema`](#schema-命令) | 输出或写入视频或播放列表元数据文件所用的 JSON Schema。 |
 
 ## 通用选项
 
@@ -257,13 +257,13 @@
 
 用法：`ytup playlist show [options]`
 
-显示播放列表的元数据、本地化内容以及可选的视频项（`youtube.readonly`）。
+显示播放列表的元数据、本地化内容以及可选的视频项（`playlists.list`，1 个配额单位；`youtube.readonly`）。
 
 | 选项 | 说明 |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | 播放列表 ID、`youtube.com/playlist?list=<id>` 或 `studio.youtube.com/playlist/<id>/videos`。省略时进入交互式提示。 |
 | `--items` | 同时列出播放列表中的视频项（`playlistItems.list`，每页 50 条消耗 1 个配额单位），显示从 1 开始的位置编号和列表项 ID。 |
-| `--limit` `<count>` | 指定 `--items` 时获取的列表项数量上限（`1` 或更大）。 |
+| `--limit` `<count>` | 获取的列表项数量上限（`1` 或更大；必须配合 `--items` 使用）。 |
 
 **通用选项**：`--no-input`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
@@ -276,15 +276,15 @@
 | 选项 | 说明 |
 | --- | --- |
 | `--meta`、`-m` `<file>` | JSON 播放列表元数据文件（`ytup-playlist.schema.json`）。内部相对路径相对于其所在目录解析。命令行选项会覆盖其值。 |
-| `--title`、`-t` | 必填（或由 `--meta`/交互提示提供）。1 至 150 个字符，不能包含 `<`、`>` 或 `U+2028`。 |
+| `--title`、`-t` | 必填（或由 `--meta` / 交互提示提供）。1 至 150 个字符，不能包含 `<`、`>` 或 `U+2028`。 |
 | `--description`、`-d` | 至多 5,000 个字符，不能包含 `<` 或 `>`。 |
 | `--description-file` `<file>` | 从 `.txt` 或 `.md` 文件读取简介（至多 64 KB）。 |
 | `--privacy` | `private`（默认）、`unlisted` 或 `public`。 |
 | `--language` | 默认 BCP-47 语言代码（`snippet.defaultLanguage`）。设置了本地化内容时必填。 |
-| `--localized-title` `<lang>=<title>` | 本地化标题（1 至 150 个字符）；可重复指定。按语言与 `--meta` 合并。 |
-| `--localized-description` `<lang>=<text>` | 可选的本地化简介（至多 5,000 个字符）；可重复指定。按语言与 `--meta` 合并。 |
-| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介；可重复指定。按语言与 `--meta` 合并。 |
-| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时创建时必填）。 |
+| `--localized-title` `<lang>=<title>` | 本地化标题（1 至 150 个字符）。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--localized-description` `<lang>=<text>` | 可选的本地化简介（至多 5,000 个字符）。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
 
 **通用选项**：`--no-input`、`--dry-run`（不登录、不写入，仅在本地验证并输出计划）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
@@ -305,11 +305,11 @@
 | `--privacy` | `private`、`unlisted` 或 `public`。 |
 | `--language` | 默认 BCP-47 语言代码（`snippet.defaultLanguage`）。 |
 | `--clear-language` | 清空默认语言（仅当不再剩余任何本地化条目时允许）。 |
-| `--localized-title` `<lang>=<title>` | 按语言合并本地化标题；可重复指定。 |
-| `--localized-description` `<lang>=<text>` | 按语言合并本地化简介；可重复指定。 |
-| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介；可重复指定。 |
-| `--remove-localization` `<lang>` | 按 BCP-47 语言代码移除本地化条目；可重复指定。 |
-| `--yes`、`-y` | 跳过确认提示。 |
+| `--localized-title` `<lang>=<title>` | 按语言合并本地化标题。支持空格分隔的多个值或重复标志。 |
+| `--localized-description` `<lang>=<text>` | 按语言合并本地化简介。支持空格分隔的多个值或重复标志。 |
+| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介。支持空格分隔的多个值或重复标志。 |
+| `--remove-localization` `<lang>` | 按 BCP-47 语言代码移除本地化条目。支持空格分隔的多个值或重复标志。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
 
 **通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并输出差异，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
@@ -317,48 +317,48 @@
 
 用法：`ytup playlist add [options]`
 
-向播放列表添加一个或多个视频（`playlistItems.insert`，每添加一个视频消耗 50 个配额单位，`youtube.force-ssl`）。
+检查播放列表（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`）并向其中添加一个或多个视频（`playlistItems.insert`，每添加一个视频消耗 50 个配额单位，`youtube.force-ssl`）。
 
 | 选项 | 说明 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。 |
-| `--video-id` `<id-or-url>` | 一个或多个 YouTube 视频 ID 或 URL；可重复指定。除非设置 `--allow-duplicates`，否则跳过已在播放列表中的视频。 |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--video-id` `<id-or-url>` | 一个或多个 YouTube 视频 ID 或 URL。支持空格分隔的多个值或重复标志；除非设置 `--allow-duplicates`，否则跳过已在播放列表中的视频。 |
 | `--position` `<number>` | 可选，从 1 开始的目标位置（`1` 表示第一个视频）。需要在 YouTube Studio 中设为手动排序（Manual）。传入多个视频时从 `<number>` 开始依次插入。 |
 | `--allow-duplicates` | 即使视频已在播放列表中也仍执行插入。 |
-| `--yes`、`-y` | 跳过确认提示。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
 
-**通用选项**：`--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览待添加项，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
 ### `ytup playlist remove`
 
 用法：`ytup playlist remove [options]`
 
-从播放列表中移出一个或多个视频（`playlistItems.delete`，每项消耗 50 个配额单位，`youtube.force-ssl`）。不会删除视频或播放列表本身。
+检查播放列表（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`）并从中移出一个或多个视频（`playlistItems.delete`，每项消耗 50 个配额单位，`youtube.force-ssl`）。不会删除视频或播放列表本身。
 
 | 选项 | 说明 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。 |
-| `--video-id` `<id-or-url>` | 要从播放列表中移除的一个或多个视频 ID 或 URL；可重复指定。 |
-| `--item-id` `<item-id>` | 要移除的特定播放列表项 ID（来自 `playlist show --items`）；可重复指定。 |
-| `--yes`、`-y` | 跳过确认提示。 |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--video-id` `<id-or-url>` | 要从播放列表中移除的一个或多个视频 ID 或 URL。支持空格分隔的多个值或重复标志。 |
+| `--item-id` `<item-id>` | 要移除的特定播放列表项 ID（来自 `playlist show --items`）。支持空格分隔的多个值或重复标志。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
 
-**通用选项**：`--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览待移除项，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
 ### `ytup playlist move`
 
 用法：`ytup playlist move [options]`
 
-在手动排序的播放列表中将视频移动到从 1 开始编号的新位置（`playlistItems.update`，`part=snippet`，50 个配额单位，`youtube.force-ssl`）。
+读取播放列表项（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`），并在手动排序的播放列表中将一个视频移动到从 1 开始编号的新位置（`playlistItems.update`，`part=snippet`，50 个配额单位，`youtube.force-ssl`）。
 
 | 选项 | 说明 |
 | --- | --- |
-| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。 |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
 | `--video-id` `<id-or-url>` | 要移动的视频 ID 或 URL。不能与 `--item-id` 同时使用。 |
 | `--item-id` `<item-id>` | 要移动的特定播放列表项 ID（来自 `playlist show --items`）。当同一视频在播放列表中多次出现时必填。 |
 | `--position` `<number>` | 从 1 开始的目标位置（`1` 表示第一个视频）。需要在 YouTube Studio 中设为手动排序（Manual）。 |
-| `--yes`、`-y` | 跳过确认提示。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
 
-**通用选项**：`--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览位置变更，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
 ## `validate` 命令
 

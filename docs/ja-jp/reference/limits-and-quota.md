@@ -4,7 +4,7 @@
 
 ## ローカル検証ルール
 
-`ytup validate`、`ytup upload`、`ytup upload --dry-run` は API クォータを消費する前に以下のチェックを実行します (`ytup update` も編集対象フィールドに同じ制約を適用します)。
+`ytup validate` (`--playlist` を含む)、`ytup upload`、`ytup upload --dry-run`、`ytup playlist` は API クォータを消費する前に以下のチェックを実行します (`ytup update` および `ytup playlist update` も編集対象フィールドに同じ制約を適用します)。
 
 | フィールド | 必須ルール (エラー) | 警告と備考 |
 | --- | --- | --- |
@@ -19,12 +19,12 @@
 | `localizations` | 一意の BCP-47 キー (大文字・小文字を区別せず比較)、かつ `language` とは異なること。各エントリに `title` (1–100 文字、`<>` 不可) と、`description` または `descriptionFile` のいずれか一方 (併用不可、空白のみ不可、1–5,000 文字、`<>` 不可) が必須。 | 各ローカライズ説明文も 5,000 UTF-8 バイト超で警告。同じ `videos.insert` リクエスト内で送信されます (追加クォータ 0)。 |
 | `playlist` | 有効な再生リスト ID 形式、`list` クエリパラメーターを含む URL、または YouTube Studio の再生リスト URL (`studio.youtube.com/playlist/<id>/...`)。 | |
 | 再生リスト `title` (`ytup playlist`) | `playlist create` では必須。**1～150 文字**、`<`、`>`、および Unicode 行区切り文字 (`U+2028`) は不可。 | 既定およびローカライズの両方の再生リストタイトルに適用されます。 |
-| 再生リスト `localizations` (`ytup playlist`) | `--language` とは異なる一意の BCP-47 キー。各エントリに `title` (1–150 文字) が必須。`description` / `descriptionFile` は任意 (0–5,000 文字、`<>` 不可)。 | 空でない場合は `--language` (`snippet.defaultLanguage`) が必須です。 |
-| 再生リスト `--position` (`add` / `move`) | **1 始まり**の整数 (`1` 以上、`1` = 先頭の動画)。`move` では現在のアイテム数を超えないこと。 | YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。 |
+| 再生リスト `localizations` (`ytup playlist`) | 一意の BCP-47 キー (大文字・小文字を区別せず比較)、かつ `language` とは異なること。各エントリに `title` (1–150 文字) が必須。`description` / `descriptionFile` は任意 (0–5,000 文字、`<>` 不可)。 | 空でない場合は `language` (`snippet.defaultLanguage`) が必須です。各ローカライズ説明文も 5,000 UTF-8 バイト超で警告します。 |
+| 再生リスト `--position` (`add` / `move`) | **1 始まり**の整数 (`1` 以上、`1` = 先頭の動画)。`move` では現在のアイテム数を超えないこと。 | `add` で位置が「現在のアイテム数 + 1」を超える場合は警告します。YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。 |
 | `publish.at` | 未来の日時であること (ISO 8601、オフセット省略時はローカル時刻)。`publish.privacy` は `public` または未指定であること。 | YouTube で予約公開できるのは公開動画のみ。UTC RFC 3339 (`Z`) 形式で送信されます。 |
 | メタデータファイル (`--meta`) | 有効な JSON/JSONC、最大 **1 MB**、未定義プロパティなし (動画: `ytup.schema.json`、再生リスト: `ytup-playlist.schema.json`)。 | `InputFileGuard` 経由で開かれます。`ytup validate [--playlist]` でローカル検証できます。 |
 
-エラーがあるとコマンドは終了コード `2` で停止します。警告はサマリーの前に表示されますが、アップロードや更新は停止しません。
+エラーがあるとコマンドは終了コード `2` で停止します。警告はサマリーの前に表示されますが、アップロード、更新、または再生リストコマンドは停止しません。
 
 ## API 呼び出し、スコープ、1日あたりのクォータ
 

@@ -85,9 +85,9 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 ## 재생목록 다국어 현지화
 
-`ytup playlist create`와 `ytup playlist update`도 동일한 `--language`, `--localized-title`, `--localized-description`, `--localized-description-file`, `--remove-localization` 옵션을 지원합니다.
+`ytup playlist create`와 `ytup playlist update`는 동일한 `--language`, `--localized-title`, `--localized-description`, `--localized-description-file` 옵션(및 `--meta`를 통한 대응 JSON 필드)을 지원하며, `ytup playlist update`에서는 `--remove-localization`도 지원합니다.
 
-- 재생목록 제목(기본 및 다국어)은 **1~150자**까지 허용합니다(`<`, `>`, `U+2028` 사용 불가).
+- 재생목록 제목(기본 및 다국어)은 **1~150자**까지 허용하며 `<`, `>`, 유니코드 줄 구분자(`U+2028`)는 사용할 수 없습니다.
 - 다국어 재생목록 설명은 **선택 사항**입니다(생략하면 빈 설명으로 저장됨).
 - `ytup playlist update`는 항상 실시간 재생목록을 먼저 읽고 변경하지 않은 다국어 현지화를 보존하므로 다른 필드를 수정해도 기존 번역이 지워지지 않습니다. 자세한 내용은 [플레이리스트 관리](playlists.md)를 참고하십시오.
 

@@ -1,6 +1,6 @@
 # Gerenciar playlists
 
-Liste, inspecione, crie e atualize playlists do YouTube — e visualize, adicione, remova ou reordene os vídeos delas — diretamente do terminal, com diffs de leitura antes da gravação, estimativas de cota e escopos OAuth de menor privilégio.
+Liste, inspecione, crie e atualize playlists do YouTube — ou visualize, adicione, remova e reordene os vídeos delas — diretamente do terminal. Toda operação de gravação exibe uma prévia do diff antes/depois e a estimativa de cota, além de usar escopos OAuth de menor privilégio.
 
 > [!NOTE]
 > O `ytup` intencionalmente **não** inclui exclusão de playlists (`playlists.delete`). Assim como em `upload` e `update`, a exclusão destrutiva permanece no YouTube Studio. (`ytup playlist remove` apenas desvincula uma entrada de vídeo de uma playlist e nunca exclui o vídeo nem a playlist.)
@@ -15,7 +15,7 @@ ytup playlist list --privacy public --limit 10
 ytup playlist list --json
 ```
 
-Inspecione os metadados, as localizações e os itens de vídeo de uma playlist pelo ID da playlist, por `youtube.com/playlist?list=...` ou por uma URL do YouTube Studio:
+Inspecione os metadados, as localizações e os itens de vídeo de uma playlist pelo ID da playlist, por `youtube.com/playlist?list=...` ou por uma URL do YouTube Studio (`--limit` exige `--items`):
 
 ```bash
 ytup playlist show --playlist-id PL1234567890abcd
@@ -30,13 +30,13 @@ Cada linha de item exibe a **posição baseada em 1** (`#`), o título, o ID do 
 
 ## Criar uma playlist
 
-Crie uma playlist interativamente (prompts guiados para título, descrição opcional, privacidade e localizações opcionais):
+Crie uma playlist interativamente com prompts guiados para título, descrição opcional, privacidade e localizações opcionais:
 
 ```bash
 ytup playlist create
 ```
 
-Ou passe as opções diretamente, visualizando uma prévia local com `--dry-run` primeiro (nenhuma chamada de rede e nenhuma gravação em `~/.ytup`):
+Ou passe as opções diretamente e visualize uma prévia local com `--dry-run` primeiro (nenhuma chamada de rede e nenhuma gravação em `~/.ytup`):
 
 ```bash
 ytup playlist create \
@@ -49,9 +49,9 @@ ytup playlist create \
   --dry-run
 ```
 
-Substitua `--dry-run` por `--yes` (ou confirme interativamente) para criar a playlist (`playlists.insert`, 50 unidades, `youtube.force-ssl`). Omitir `--privacy` usa `private` como padrão.
+Omita `--dry-run` para confirmar interativamente ou substitua-o por `--yes` para pular a confirmação (obrigatório com `--no-input` ou `--json`). Criar uma playlist chama `playlists.insert` (50 unidades, `youtube.force-ssl`). Omitir `--privacy` usa `private` como padrão.
 
-Você também pode armazenar os metadados da playlist em um arquivo JSON validado por esquema (consulte [`samples/playlist.json`](../../../samples/playlist.json) e [Metadados JSON e esquema](../reference/metadata-schema.md#metadados-json-de-playlist---meta)) e passar `--meta` para `playlist create` ou `playlist update` (as flags da CLI sobrescrevem os valores do JSON):
+Você também pode armazenar os metadados da playlist em um arquivo JSON validado por esquema (consulte [`samples/playlist.json`](../../../samples/playlist.json) e [Metadados JSON e esquema](../reference/metadata-schema.md#metadados-json-de-playlist---meta)) e passar `--meta` para `playlist create` ou `playlist update`. As flags da CLI sobrescrevem os valores do JSON:
 
 ```bash
 ytup validate --playlist playlist.json
@@ -82,7 +82,7 @@ ytup playlist update \
 ytup playlist update --playlist-id PL1234567890abcd
 ```
 
-Limpe campos opcionais ou mescle/remova localizações:
+Limpe campos opcionais (`--clear-description`, ou `--clear-language` quando não restarem localizações) ou mescle e remova localizações:
 
 ```bash
 ytup playlist update \
@@ -101,7 +101,9 @@ ytup playlist update \
 
 ## Gerenciar vídeos em uma playlist
 
-Adicione um ou mais vídeos (`playlistItems.insert`, 50 unidades por vídeo adicionado). Vídeos que já estão na playlist são ignorados por padrão; passe `--allow-duplicates` para inserir outra cópia:
+Valores personalizados de `--position` em `add` e `move` são **baseados em 1** (`1` = primeiro vídeo) e têm efeito somente quando a opção **Ordenação** (*Ordering*) da playlist está definida como **Manual** no YouTube Studio.
+
+Adicione um ou mais vídeos (`playlistItems.insert`, 50 unidades por vídeo adicionado). Vídeos que já estão na playlist são ignorados por padrão; passe `--allow-duplicates` para inserir outra cópia. Quando `--position` é informado com vários vídeos, eles são inseridos sequencialmente a partir dessa posição:
 
 ```bash
 ytup playlist add \
@@ -125,7 +127,7 @@ ytup playlist remove \
   --yes --no-input
 ```
 
-Mova um vídeo para uma nova posição **baseada em 1** (`playlistItems.update`, 50 unidades, apenas `part=snippet` para preservar qualquer nota existente no item):
+Mova um vídeo para uma nova posição **baseada em 1** (`playlistItems.update`, 50 unidades; envia apenas `part=snippet` para preservar qualquer nota existente no item):
 
 ```bash
 ytup playlist move \
@@ -139,10 +141,10 @@ Se o mesmo vídeo aparecer várias vezes na playlist, `playlist move` lista as p
 
 ## Principais restrições
 
-- **Posições baseadas em 1**: `playlist show --items`, `playlist add --position` e `playlist move --position` usam posições baseadas em 1 (`1` = primeiro vídeo). O `ytup` converte internamente para o campo `snippet.position` baseado em 0 do YouTube.
+- **Posições baseadas em 1**: `playlist show --items`, `playlist add --position` e `playlist move --position` usam posições baseadas em 1 (`1` = primeiro vídeo). O `ytup` as converte internamente para o campo `snippet.position` baseado em 0 do YouTube.
 - **Ordenação manual obrigatória para posições**: o YouTube aplica `--position` em `add` e `move` somente quando a opção **Ordenação** (*Ordering*) da playlist está definida como **Manual** no YouTube Studio.
 - **Limite de título da playlist**: de 1 a **150 caracteres** (em vídeos, o limite é 100), sem `<`, `>` nem separador de linha Unicode (`U+2028`).
 - **Tags de palavras-chave de playlist**: descontinuadas e sem suporte na YouTube Data API v3, portanto o `ytup` não expõe uma flag `--tags` em `playlist`.
-- **Apenas playlists padrão do usuário**: o YouTube permite `playlists.update` somente em playlists padrão do usuário (prefixo `PL`) e favoritos legados (prefixo `FL`); playlists do sistema falham com `playlistOperationUnsupported`.
+- **Apenas playlists padrão do usuário**: o YouTube permite `playlists.update` somente em playlists padrão do usuário (prefixo `PL`) e favoritos legados (prefixo `FL`); atualizar playlists do sistema ou remover itens delas falha com `playlistOperationUnsupported`.
 
 Consulte [Comandos e opções](../reference/commands.md#comandos-playlist) para todos os subcomandos e flags de `playlist`, e [Limites e cota da YouTube API](../reference/limits-and-quota.md) para regras de validação e custos de cota.
