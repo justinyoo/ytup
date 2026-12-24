@@ -5,6 +5,9 @@ public static class MetadataLimits
 {
     public const int TitleMaxCharacters = 100;
 
+    /// <summary>The title limit YouTube enforces for playlists, in characters (Unicode code points).</summary>
+    public const int PlaylistTitleMaxCharacters = 150;
+
     /// <summary>The description limit YouTube documents, in characters (Unicode code points).</summary>
     public const int DescriptionMaxCharacters = 5000;
 
@@ -34,6 +37,7 @@ public static class MetadataLimits
     public const long MetadataFileMaxBytes = 1024L * 1024;
 
     public const string NoAngleBracketsPattern = "^[^<>]*$";
+    public const string PlaylistTitlePattern = "^[^<>\\u2028]*$";
     public const string TagPattern = "^[^<>,]+$";
     public const string LanguagePattern = "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$";
 }

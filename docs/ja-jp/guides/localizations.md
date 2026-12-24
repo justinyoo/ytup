@@ -83,6 +83,14 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 `ytup` は `videos.list` で取得した YouTube 上の現在のローカライズ情報へ編集内容をマージします。最後の非既定言語ローカライズを削除する場合、空のマップ `{}` が YouTube に無視されるのを防ぐため、`ytup` は既定言語エントリのみを含むマップを送信して削除対象言語をクリアします。
 
+## 再生リストのローカライズ
+
+`ytup playlist create` と `ytup playlist update` でも、同じ `--language`、`--localized-title`、`--localized-description`、`--localized-description-file` オプション (および `--meta` 経由の対応する JSON フィールド) を使用でき、`ytup playlist update` では `--remove-localization` にも対応しています。
+
+- 再生リストのタイトル (既定・ローカライズの両方) は **1–150 文字**で、`<`、`>`、および Unicode 行区切り文字 (`U+2028`) は使用できません。
+- ローカライズされた再生リストの説明文は**任意**です (省略した場合は空の説明文として保存されます)。
+- `ytup playlist update` は必ず最初に YouTube 上の現在の再生リストを読み取り、未変更のローカライズを保持するため、他のフィールドを編集しても既存の翻訳が消去されることはありません。詳しくは[再生リストの管理](playlists.md)を参照してください。
+
 ## 検証ルールと YouTube API の制約
 
 - **マルチバイト文字の説明文**: YouTube の現行ドキュメントでは上限を 5,000 文字としていますが、以前の API ドキュメントでは 5,000 UTF-8 バイト (日本語・韓国語・中国語で約 1,666 文字) と記載されていました。そのため、`ytup` は既定・ローカライズの両方の説明文に対して、5,000 文字超でエラー、5,000 UTF-8 バイト超で警告を出します。

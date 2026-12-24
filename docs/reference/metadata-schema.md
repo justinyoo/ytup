@@ -1,6 +1,6 @@
 # JSON metadata and schema
 
-Reference for the `ytup` JSON metadata format, VS Code schema completion, path resolution, and value merge precedence.
+Reference for the `ytup` video and playlist JSON metadata formats, VS Code schema completion, path resolution, and value merge precedence.
 
 ## Example metadata file
 
@@ -92,14 +92,58 @@ Values merge field by field in this exact order:
 - Profile upload defaults (`ytup defaults`) are **never** applied during `ytup update`.
 - Setting `"description": ""` or `"tags": []` in `--meta` clears those fields on YouTube.
 
+### During `ytup playlist create` and `ytup playlist update`
+
+- **`playlist create`**: **CLI options > JSON metadata (`--meta`) > interactive prompts > built-in defaults (`privacy: private`)**.
+- **`playlist update`**: **CLI options > JSON metadata (`--meta`) > current YouTube values**. Setting `"description": ""` or `"language": ""` in `--meta` clears those fields on YouTube (clearing `language` is allowed only when no localizations remain).
+- `description`/`descriptionFile` and `localizations` follow the same field-by-field merge rules as `upload` and `update`. Profile upload defaults (`ytup defaults`) are never applied to `ytup playlist` commands.
+
+## Playlist metadata JSON (`--meta`)
+
+Playlist commands (`ytup playlist create` and `ytup playlist update`) use a dedicated JSON Schema ([`schemas/ytup-playlist.schema.json`](../../schemas/ytup-playlist.schema.json)) that matches YouTube's playlist rules (150-character titles, optional localized descriptions, and no deprecated `tags`):
+
+```json
+{
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json",
+  "title": "Sample Playlist",
+  "descriptionFile": "description.md",
+  "privacy": "private",
+  "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "샘플 재생목록",
+      "descriptionFile": "description-ko.md"
+    }
+  }
+}
+```
+
+A working fixture is committed in [`samples/playlist.json`](../../samples/playlist.json). Validate and preview locally without contacting YouTube:
+
+```bash
+ytup validate --playlist samples/playlist.json
+ytup playlist create --meta samples/playlist.json --dry-run
+```
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `$schema` | `string` | Optional JSON Schema URL or relative path for editor completion and validation. |
+| `title` | `string` | Playlist title (1–150 characters, no `<`, `>`, or `U+2028`). Required on `playlist create`. |
+| `description` | `string` | Inline description (at most 5,000 characters, no `<` or `>`). Mutually exclusive with `descriptionFile`. Set to `""` on `playlist update` to clear. |
+| `descriptionFile` | `string` | Path to a `.txt` or `.md` description file (at most 64 KB), resolved relative to the JSON file's folder. Mutually exclusive with `description`. |
+| `privacy` | `string` | `"private"` (default on create), `"unlisted"`, or `"public"`. |
+| `language` | `string` | BCP-47 language code (`snippet.defaultLanguage`). Required when `localizations` is set. Set to `""` on `playlist update` to clear when no localizations remain. |
+| `localizations` | `object` | Map of unique BCP-47 language codes to `{ "title": string, "description"?: string, "descriptionFile"?: string }`. Every entry requires `title`; `description` and `descriptionFile` are optional and mutually exclusive. |
+
 ## Using or generating the JSON Schema
 
-The schema is generated directly from the C# `VideoMetadata` record via `System.Text.Json.Schema.JsonSchemaExporter` and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) (a test fails if the committed file drifts from the model).
+The schemas are generated directly from the C# `VideoMetadata` and `PlaylistMetadata` records via `System.Text.Json.Schema.JsonSchemaExporter` and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) and [`schemas/ytup-playlist.schema.json`](../../schemas/ytup-playlist.schema.json) (tests fail if either committed file drifts from its model).
 
-For editor completion without generating a local file first, point `"$schema"` to the hosted documentation URL (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`) or the raw GitHub URL (`https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json`).
+For editor completion without generating a local file first, point `"$schema"` to the hosted documentation URLs (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` or `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) or the raw GitHub URLs.
 
-For offline editing or to match your exact installed version of `ytup`, generate a local copy and point `"$schema"` to `"./ytup.schema.json"`:
+For offline editing or to match your exact installed version of `ytup`, generate local copies:
 
 ```bash
 ytup schema --output ytup.schema.json
+ytup schema --playlist --output ytup-playlist.schema.json
 ```

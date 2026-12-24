@@ -1,6 +1,6 @@
 # JSON 元数据与架构
 
-`ytup` JSON 元数据格式、VS Code 架构自动补全、路径解析及值合并优先级的完整参考。
+`ytup` 视频与播放列表 JSON 元数据格式、VS Code 架构自动补全、路径解析及值合并优先级的完整参考。
 
 ## 元数据文件示例
 
@@ -92,14 +92,58 @@ ytup upload --video demo.mp4 --meta video.json --dry-run
 - 配置文件上传默认值（`ytup defaults`）**绝不会**在 `ytup update` 期间生效。
 - 在 `--meta` 中设置 `"description": ""` 或 `"tags": []` 会清空 YouTube 上对应的字段。
 
+### 在 `ytup playlist create` 和 `ytup playlist update` 期间
+
+- **`playlist create`**：**命令行选项 > JSON 元数据（`--meta`） > 交互式提示 > 内置默认值（`privacy: private`）**。
+- **`playlist update`**：**命令行选项 > JSON 元数据（`--meta`） > 当前 YouTube 值**。在 `--meta` 中设置 `"description": ""` 或 `"language": ""` 会清空 YouTube 上对应的字段（仅当不再剩余任何本地化条目时才允许清空 `language`）。
+- `description`/`descriptionFile` 和 `localizations` 遵循与 `upload` 及 `update` 相同的逐字段合并规则。配置文件上传默认值（`ytup defaults`）绝不会应用于 `ytup playlist` 命令。
+
+## 播放列表元数据 JSON（`--meta`）
+
+播放列表命令（`ytup playlist create` 和 `ytup playlist update`）使用专用 JSON Schema（[`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)），与 YouTube 的播放列表规则保持一致（150 字符标题上限、可选的本地化简介，以及不包含已弃用的 `tags`）：
+
+```json
+{
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json",
+  "title": "Sample Playlist",
+  "descriptionFile": "description.md",
+  "privacy": "private",
+  "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "샘플 재생목록",
+      "descriptionFile": "description-ko.md"
+    }
+  }
+}
+```
+
+存储库中的 [`samples/playlist.json`](../../../samples/playlist.json) 提供了可直接使用的示例夹具。无需连接 YouTube 即可在本地验证并预览：
+
+```bash
+ytup validate --playlist samples/playlist.json
+ytup playlist create --meta samples/playlist.json --dry-run
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `$schema` | `string` | 可选，用于编辑器自动补全和验证的 JSON Schema URL 或相对路径。 |
+| `title` | `string` | 播放列表标题（1–150 个字符，不能包含 `<`、`>` 或 `U+2028`）。执行 `playlist create` 时必填。 |
+| `description` | `string` | 内联简介文本（至多 5,000 个字符，不能包含 `<` 或 `>`）。与 `descriptionFile` 互斥。在 `playlist update` 中设为 `""` 可清空简介。 |
+| `descriptionFile` | `string` | `.txt` 或 `.md` 简介文件路径（至多 64 KB），相对于该 JSON 文件所在的目录解析。与 `description` 互斥。 |
+| `privacy` | `string` | `"private"`（创建时默认）、`"unlisted"` 或 `"public"`。 |
+| `language` | `string` | BCP-47 语言代码（`snippet.defaultLanguage`）。设置了 `localizations` 时必填。当不再剩余任何本地化条目时，在 `playlist update` 中设为 `""` 可清空默认语言。 |
+| `localizations` | `object` | 以唯一 BCP-47 语言代码为键的映射，值为 `{ "title": string, "description"?: string, "descriptionFile"?: string }`。每个条目都必须提供 `title`；`description` 与 `descriptionFile` 均为可选且二者互斥。 |
+
 ## 使用或生成 JSON Schema
 
-JSON Schema 直接通过 `System.Text.Json.Schema.JsonSchemaExporter` 从 C# `VideoMetadata` 记录类型生成，并提交为 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)（如果提交的文件与模型发生漂移，自动化测试将会失败）。
+这些 JSON Schema 直接通过 `System.Text.Json.Schema.JsonSchemaExporter` 从 C# `VideoMetadata` 和 `PlaylistMetadata` 记录类型生成，并提交为 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) 和 [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)（如果任一提交的文件与对应模型发生漂移，自动化测试将会失败）。
 
-无需先生成本地文件即可获得编辑器自动补全：将 `"$schema"` 指向托管文档 URL（`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`）或 GitHub 原始文件 URL（`https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json`）。
+无需先生成本地文件即可获得编辑器自动补全：将 `"$schema"` 指向对应的托管文档 URL（`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` 或 `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`）或 GitHub 原始文件 URL。
 
-如需离线编辑或确保与当前安装的 `ytup` 版本完全匹配，可在本地生成副本并将 `"$schema"` 指向 `"./ytup.schema.json"`：
+如需离线编辑或确保与当前安装的 `ytup` 版本完全匹配，可在本地生成副本：
 
 ```bash
 ytup schema --output ytup.schema.json
+ytup schema --playlist --output ytup-playlist.schema.json
 ```

@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ytup playlist metadata",
+  "description": "Metadata for creating or updating a YouTube playlist with ytup.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Optional JSON Schema reference, for editor completion and validation.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "description": "Playlist title: 1 to 150 characters, without <, >, or U+2028.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 150,
+      "pattern": "^[^<>\\u2028]*$"
+    },
+    "description": {
+      "description": "Playlist description: at most 5,000 characters, without < or >. Don't combine with descriptionFile. Set to \"\" on update to clear.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 5000,
+      "pattern": "^[^<>]*$"
+    },
+    "descriptionFile": {
+      "description": "Path to a .txt or .md file that holds the description. Relative paths resolve against the folder of this JSON file. Don't combine with description.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "privacy": {
+      "description": "Playlist privacy: private (default on create), unlisted, or public.",
+      "enum": [
+        "private",
+        "unlisted",
+        "public",
+        null
+      ]
+    },
+    "language": {
+      "description": "BCP-47 language code of the title and description, for example \"ko\" or \"en-US\". Required when localizations are set. Set to \"\" on update to clear when no localizations remain.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+    },
+    "localizations": {
+      "description": "Localized playlist titles and optional descriptions keyed by BCP-47 language code, for example { \"ko\": { \"title\": \"...\", \"description\": \"...\" } }. Requires language to be set.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "additionalProperties": {
+        "description": "Localized title and optional description for one playlist language.",
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "Localized playlist title: 1 to 150 characters, without <, >, or U+2028.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150,
+            "pattern": "^[^<>\\u2028]*$"
+          },
+          "description": {
+            "description": "Optional localized playlist description: at most 5,000 characters, without < or >. Don't combine with descriptionFile.",
+            "type": "string",
+            "maxLength": 5000,
+            "pattern": "^[^<>]*$"
+          },
+          "descriptionFile": {
+            "description": "Path to a .txt or .md file that holds the localized description. Relative paths resolve against the folder of this JSON file. Don't combine with description.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "not": {
+          "required": [
+            "description",
+            "descriptionFile"
+          ]
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "not": {
+    "required": [
+      "description",
+      "descriptionFile"
+    ]
+  },
+  "additionalProperties": false
+}

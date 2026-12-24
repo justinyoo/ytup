@@ -4,6 +4,7 @@ using Google.Apis.Json;
 using Google.Apis.Requests;
 using YouTubeUpload.Core.Api;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Playlists;
 using YouTubeUpload.Core.Upload;
 
 namespace YouTubeUpload.Tests;
@@ -139,6 +140,96 @@ public sealed class GoogleYouTubeClientTests
         Assert.Contains("\"ko\"", json);
     }
 
+    [Fact]
+    public void BuildPlaylistInsertPayload_OmitsLocalizationsWhenEmptyAndIncludesWhenProvided()
+    {
+        var (basic, basicPart) = GoogleYouTubeClient.BuildPlaylistInsertPayload(new PlaylistInsertRequest
+        {
+            Title = "My Playlist",
+            Description = "Notes",
+            PrivacyStatus = "private",
+        });
+
+        Assert.Equal("snippet,status", basicPart);
+        Assert.Null(basic.Localizations);
+        var basicJson = NewtonsoftJsonSerializer.Instance.Serialize(basic);
+        Assert.Contains("\"title\":\"My Playlist\"", basicJson);
+        Assert.Contains("\"privacyStatus\":\"private\"", basicJson);
+        Assert.DoesNotContain("\"localizations\"", basicJson);
+
+        var (localized, localizedPart) = GoogleYouTubeClient.BuildPlaylistInsertPayload(new PlaylistInsertRequest
+        {
+            Title = "My Playlist",
+            Description = "English",
+            PrivacyStatus = "unlisted",
+            DefaultLanguage = "en",
+            Localizations = [new LocalizedMetadata("ko", "내 재생목록", string.Empty)],
+        });
+
+        Assert.Equal("snippet,status,localizations", localizedPart);
+        var localizedJson = NewtonsoftJsonSerializer.Instance.Serialize(localized);
+        Assert.Contains("\"defaultLanguage\":\"en\"", localizedJson);
+        Assert.Contains("\"ko\"", localizedJson);
+        Assert.Contains("\"title\":\"내 재생목록\"", localizedJson);
+    }
+
+    [Fact]
+    public void BuildPlaylistUpdatePayload_AlwaysIncludesSnippetPreservesLocalizationsAndOmitsStatusWhenUnchanged()
+    {
+        var (preserved, preservedPart) = GoogleYouTubeClient.BuildPlaylistUpdatePayload(new PlaylistUpdatePayload
+        {
+            PlaylistId = "PL1234567890",
+            Title = "Renamed",
+            Description = "Kept description",
+            DefaultLanguage = "en",
+            PrivacyStatus = null,
+            Localizations = [new LocalizedMetadata("ko", "한국어 제목", "한국어 설명")],
+        });
+
+        Assert.Equal("snippet,localizations", preservedPart);
+        var preservedJson = NewtonsoftJsonSerializer.Instance.Serialize(preserved);
+        Assert.Contains("\"id\":\"PL1234567890\"", preservedJson);
+        Assert.Contains("\"title\":\"Renamed\"", preservedJson);
+        Assert.Contains("\"description\":\"Kept description\"", preservedJson);
+        Assert.DoesNotContain("\"status\"", preservedJson);
+        Assert.Contains("\"localizations\"", preservedJson);
+
+        var (cleared, clearedPart) = GoogleYouTubeClient.BuildPlaylistUpdatePayload(new PlaylistUpdatePayload
+        {
+            PlaylistId = "PL1234567890",
+            Title = "Renamed",
+            Description = null,
+            DefaultLanguage = null,
+            PrivacyStatus = "public",
+            Localizations = null,
+        });
+
+        Assert.Equal("snippet,status", clearedPart);
+        var clearedJson = NewtonsoftJsonSerializer.Instance.Serialize(cleared);
+        Assert.Contains("\"description\":\"\"", clearedJson);
+        Assert.Contains("\"privacyStatus\":\"public\"", clearedJson);
+        Assert.DoesNotContain("\"localizations\"", clearedJson);
+        Assert.DoesNotContain("\"defaultLanguage\"", clearedJson);
+    }
+
+    [Fact]
+    public void BuildPlaylistItemPayloads_SetPositionAndSnippetOnlyToPreserveItemNotes()
+    {
+        var (insertItem, insertPart) = GoogleYouTubeClient.BuildPlaylistItemInsertPayload("PL1234567890", "dQw4w9WgXcQ", 0);
+        Assert.Equal("snippet", insertPart);
+        var insertJson = NewtonsoftJsonSerializer.Instance.Serialize(insertItem);
+        Assert.Contains("\"playlistId\":\"PL1234567890\"", insertJson);
+        Assert.Contains("\"videoId\":\"dQw4w9WgXcQ\"", insertJson);
+        Assert.Contains("\"position\":0", insertJson);
+
+        var (updateItem, updatePart) = GoogleYouTubeClient.BuildPlaylistItemUpdatePayload("UEx123", "PL1234567890", "dQw4w9WgXcQ", 2);
+        Assert.Equal("snippet", updatePart);
+        var updateJson = NewtonsoftJsonSerializer.Instance.Serialize(updateItem);
+        Assert.Contains("\"id\":\"UEx123\"", updateJson);
+        Assert.Contains("\"position\":2", updateJson);
+        Assert.DoesNotContain("\"contentDetails\"", updateJson);
+    }
+
     [Theory]
     [InlineData("thumbnails.set", "forbidden", HttpStatusCode.Forbidden, "verified channel")]
     [InlineData("videos.insert", "quotaExceeded", HttpStatusCode.Forbidden, "quota")]
@@ -151,6 +242,13 @@ public sealed class GoogleYouTubeClientTests
     [InlineData("videos.update", "forbiddenLicenseSetting", HttpStatusCode.Forbidden, "license")]
     [InlineData("videos.update", "invalidVideoMetadata", HttpStatusCode.BadRequest, "language code")]
     [InlineData("playlistItems.delete", "playlistOperationUnsupported", HttpStatusCode.BadRequest, "system playlists")]
+    [InlineData("playlists.update", "playlistOperationUnsupported", HttpStatusCode.BadRequest, "standard user playlists")]
+    [InlineData("playlists.update", "playlistForbidden", HttpStatusCode.Forbidden, "signed-in channel")]
+    [InlineData("playlistItems.delete", "playlistItemNotFound", HttpStatusCode.NotFound, "playlist item ID")]
+    [InlineData("playlistItems.insert", "playlistContainsMaximumNumberOfVideos", HttpStatusCode.Forbidden, "5,000")]
+    [InlineData("playlistItems.update", "manualSortRequired", HttpStatusCode.BadRequest, "Manual in YouTube Studio")]
+    [InlineData("playlistItems.update", "playlistItemsNotAccessible", HttpStatusCode.Forbidden, "Manual in YouTube Studio")]
+    [InlineData("playlistItems.insert", "videoNotFound", HttpStatusCode.NotFound, "exists and is accessible")]
     [InlineData("captions.update", "forbidden", HttpStatusCode.Forbidden, "ASR")]
     [InlineData("videos.list", "videoNotFound", HttpStatusCode.NotFound, "signed-in channel")]
     public void Translate_AddsActionableHints(string operation, string reason, HttpStatusCode status, string hint)

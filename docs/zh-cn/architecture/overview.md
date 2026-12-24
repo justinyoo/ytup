@@ -63,11 +63,11 @@ flowchart TB
     Api --> Up
 ```
 
-- **`src/YouTubeUpload.Core`**：元数据模型（`VideoMetadata`）、System.Text.Json 源生成上下文与 JSON Schema 导出器、视频/播放列表引用解析、合并与验证、配置文件命名/配置/默认值存储、上传与更新的规划器及编排器、`IYouTubeClient` 与 `GoogleYouTubeClient`、OAuth 以及安全原语。
-- **`src/YouTubeUpload.Cli`**：System.CommandLine 命令（`auth`、`defaults`、`upload`、`update`、`validate`、`schema`）、Spectre.Console 交互提示与渲染器、源生成的 `--json` 输出模型（`CliJsonModels.cs` / `CliJsonContext.cs`），以及 `.NET tool` 打包配置。
+- **`src/YouTubeUpload.Core`**：元数据模型（`VideoMetadata`、`PlaylistMetadata`）、System.Text.Json 源生成上下文与 JSON Schema 导出器、视频/播放列表引用解析、合并与验证、配置文件命名/配置/默认值存储、上传、更新与播放列表（`Playlists/`）的规划器及编排器、`IYouTubeClient` 与 `GoogleYouTubeClient`、OAuth 以及安全原语。
+- **`src/YouTubeUpload.Cli`**：System.CommandLine 命令（`auth`、`defaults`、`upload`、`update`、`playlist`、`validate`、`schema`）、Spectre.Console 交互提示与渲染器、源生成的 `--json` 输出模型（`CliJsonModels.cs` / `CliJsonContext.cs`），以及 `.NET tool` 打包配置。
 - **`npm/`**：零依赖的 Node.js 启动器（`@ytup/cli`）以及打包和冒烟测试脚本，直接复用 `YouTubeUpload.Cli` 产出的 6 个独立 RID 二进制文件（参见[分发与发布](distribution-and-release.md)）。
 - **`skills/`** 与根目录插件清单：四个独立的代理技能（`ytup-setup`、`ytup-prepare`、`ytup-upload`、`ytup-update`）、参考文档、Vally 能力评测，以及跨代理插件市场/插件清单。
-- **`website/`**：部署到 GitHub Pages 的 Astro + Starlight 静态文档网站。自定义 Content Layer 加载器（`website/src/loaders/ytupDocsLoader.ts`）直接以 `docs/` 作为单一事实来源，自动转换相对链接、提示框、同步安装/Shell 选项卡、Mermaid 图表与表格滚动容器；`sync-assets.mjs` 发布 `/schemas/ytup.schema.json`，`starlight-llms-txt` 生成 `/llms*.txt`。
+- **`website/`**：部署到 GitHub Pages 的 Astro + Starlight 静态文档网站。自定义 Content Layer 加载器（`website/src/loaders/ytupDocsLoader.ts`）直接以 `docs/` 作为单一事实来源，自动转换相对链接、提示框、同步安装/Shell 选项卡、Mermaid 图表与表格滚动容器；`sync-assets.mjs` 发布 `/schemas/ytup.schema.json` 和 `/schemas/ytup-playlist.schema.json`，`starlight-llms-txt` 生成 `/llms*.txt`。
 - **`tests/YouTubeUpload.Tests`**、**`npm/tests/`**、**`tests/skills/`** 和 **`website/tests/`**：覆盖 .NET 与 Node.js 的离线自动化测试套件。
 
 ### 单一工具标识（`AppName`）
@@ -77,14 +77,14 @@ flowchart TB
 - NuGet 包 ID、`ToolCommandName` 和 CLI 程序集名称（`ytup.exe` / `ytup.dll`）；
 - `--help` 用法行和可操作提示中的命令名（如 `"Run 'ytup auth login'"`）；
 - 配置文件夹 `~/.ytup` 及环境变量前缀（`YTUP_HOME`、`YTUP_CLIENT_SECRET`、`YTUP_PROFILE`）；
-- 架构文件名（`ytup.schema.json`）、Windows DPAPI 熵值以及 API 客户端应用名称。
+- 架构文件名（`ytup.schema.json`、`ytup-playlist.schema.json`）、Windows DPAPI 熵值以及 API 客户端应用名称。
 
 截至 2026 年 12 月，`ytup` 在 NuGet、PyPI、crates.io 和 Homebrew 上均可用；而在 npm 上，服务端名称相似度过滤器会拦截无作用域的 `ytup`，因此 npm 包以 `@ytup/cli` 发布，但对外依然暴露 `ytup` 命令。更改 `AppName` 会改变配置文件夹路径和 DPAPI 熵值，导致现有登录状态与已保存进度无法读取。
 
 ### 元数据模型、架构与示例夹具
 
-- `VideoMetadata` 是通过 System.Text.Json 源生成反序列化的 C# 记录类型。JSON Schema 通过 `System.Text.Json.Schema.JsonSchemaExporter` 从同一记录类型生成，附加说明与 YouTube 限制注解后提交为 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)。如果提交文件与模型出现漂移，`SchemaTests` 会失败。
-- [`samples/video.json`](../../../samples/video.json) 提供完整的本地试运行夹具（10 秒测试视频、`description.md`、`description-ko.md`、韩语本地化元数据、1280×720 缩略图、英/韩字幕，且不含会过期的定时发布时间）。测试视频通过 ffmpeg 的 `testsrc2` 图样与 440 Hz 正弦音生成：
+- `VideoMetadata` 和 `PlaylistMetadata` 是通过 System.Text.Json 源生成反序列化的 C# 记录类型。对应的 JSON Schema 通过 `System.Text.Json.Schema.JsonSchemaExporter` 从这些记录类型生成，附加说明与 YouTube 限制注解后提交为 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) 和 [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)。如果任一提交文件与对应模型出现漂移，`SchemaTests` 会失败。
+- [`samples/video.json`](../../../samples/video.json) 提供完整的本地上传试运行夹具（10 秒测试视频、`description.md`、`description-ko.md`、韩语本地化元数据、1280×720 缩略图、英/韩字幕，且不含会过期的定时发布时间）；[`samples/playlist.json`](../../../samples/playlist.json) 提供本地播放列表试运行夹具，复用英文和韩文简介文件。测试视频通过 ffmpeg 的 `testsrc2` 图样与 440 Hz 正弦音生成：
 
   ```bash
   ffmpeg \

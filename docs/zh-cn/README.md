@@ -14,6 +14,7 @@
 
 - [上传视频](guides/uploading.md) — 交互式提示、CLI 选项、JSON 元数据、断点续传与 `--restart`
 - [更新已上传的视频](guides/updating.md) — 通过变更前后差异预览编辑元数据、本地化内容、缩略图、字幕、播放列表和可见性
+- [管理播放列表](guides/playlists.md) — 列出、查看、创建和更新播放列表，并添加、移除或调整列表中的视频顺序
 - [配置文件与上传默认值](guides/profiles-and-defaults.md) — 借助按配置文件复用的默认值管理多个 Google 账号与 YouTube 频道
 - [多语言标题与简介](guides/localizations.md) — 编写、合并、更新和移除多语言本地化元数据
 - [脚本与自动化](guides/automation.md) — `--no-input`、`--yes`、限定范围的 `--dry-run`、机器可读的 `--json` 输出以及退出代码
@@ -21,7 +22,7 @@
 
 ## 参考
 
-- [命令与选项](reference/commands.md) — 各命令选项表（`auth`、`defaults`、`upload`、`update`、`validate`、`schema`）、通用选项、环境变量、选项排序与退出代码
+- [命令与选项](reference/commands.md) — 各命令选项表（`auth`、`defaults`、`upload`、`update`、`playlist`、`validate`、`schema`）、通用选项、环境变量、选项排序与退出代码
 - [JSON 元数据与架构](reference/metadata-schema.md) — 元数据文件结构、字段合并优先级、路径解析与 VS Code 架构自动补全
 - [YouTube API 限制与配额](reference/limits-and-quota.md) — 验证规则、标签与简介注意事项、字幕限制、每日配额与 OAuth 范围表以及 API 限制
 

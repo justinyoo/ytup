@@ -20,8 +20,15 @@
 | [`ytup defaults clear`](#ytup-defaults-clear) | 清除配置文件的全部或选定上传默认值。 |
 | [`ytup upload`](#upload-命令) | 本地验证、以私享状态可续传上传、附加素材并发布或定时发布。 |
 | [`ytup update`](#update-命令) | 读取 YouTube 当前值、预览变更前后差异并编辑已上传视频。 |
-| [`ytup validate`](#validate-命令) | 对照架构与 YouTube 限制在本地验证 JSON 元数据文件。 |
-| [`ytup schema`](#schema-命令) | 输出或写入元数据文件所用的 JSON Schema。 |
+| [`ytup playlist list`](#ytup-playlist-list) | 列出当前已登录频道拥有的播放列表。 |
+| [`ytup playlist show`](#ytup-playlist-show) | 查看播放列表的元数据、本地化内容以及可选的视频项。 |
+| [`ytup playlist create`](#ytup-playlist-create) | 创建新的播放列表，可设置标题、简介、隐私状态、语言与本地化内容。 |
+| [`ytup playlist update`](#ytup-playlist-update) | 读取播放列表当前值、预览差异并编辑播放列表元数据或本地化内容。 |
+| [`ytup playlist add`](#ytup-playlist-add) | 向播放列表添加一个或多个视频（可指定从 1 开始的位置）。 |
+| [`ytup playlist remove`](#ytup-playlist-remove) | 按视频 ID 或播放列表项 ID 从播放列表中移除一个或多个视频。 |
+| [`ytup playlist move`](#ytup-playlist-move) | 在手动排序的播放列表中，将视频移动到从 1 开始编号的新位置。 |
+| [`ytup validate`](#validate-命令) | 对照对应架构与 YouTube 限制在本地验证视频或播放列表 JSON 元数据文件。 |
+| [`ytup schema`](#schema-命令) | 输出或写入视频或播放列表元数据文件所用的 JSON Schema。 |
 
 ## 通用选项
 
@@ -31,10 +38,10 @@
 | `--verbose` | 所有命令 | 输出详细诊断日志（令牌与机密仍会脱敏）。 |
 | `--version` | 根命令（`ytup`） | 输出已安装的 CLI 版本（`ytup --version`）。 |
 | `--json` | 除 `schema` 外的所有命令 | 向 stdout 输出机器可读的 JSON。参见[脚本与自动化](../guides/automation.md#机器可读的---json)。 |
-| `--dry-run` | 写入类命令 | 不执行实际写入而预览变更，适用于 `auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`、`upload` 和 `update`。 |
-| `--no-input` | `auth init`、`auth remove`、`upload`、`update` | 绝不交互提示或打开浏览器；缺少必填值或确认标志时以退出代码 `2` 或 `3` 退出。 |
-| `--profile <name>` | 支持配置文件的命令 | `auth`（不含 `list`）、`defaults`、`upload` 和 `update` 的目标配置文件（kebab-case）；在 `auth switch` 和 `auth remove` 中必填。优先级高于 [`YTUP_PROFILE`](#环境变量)。 |
-| `--client-secret <path>` | OAuth 与 `validate` | 用于 `auth login`/`status`/`logout`/`remove`、`upload`、`update` 和 `validate` 的桌面应用 `client_secret.json` 路径。优先级高于 [`YTUP_CLIENT_SECRET`](#环境变量)（`auth init` 使用位置参数）。 |
+| `--dry-run` | 写入类命令 | 不执行实际写入而预览变更，适用于 `auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`、`upload`、`update` 以及 `playlist create`/`update`/`add`/`remove`/`move`。 |
+| `--no-input` | `auth init`、`auth remove`、`upload`、`update`、`playlist *` | 绝不交互提示或打开浏览器；缺少必填值或确认标志时以退出代码 `2` 或 `3` 退出。 |
+| `--profile <name>` | 支持配置文件的命令 | `auth`（不含 `list`）、`defaults`、`upload`、`update` 和 `playlist` 的目标配置文件（kebab-case）；在 `auth switch` 和 `auth remove` 中必填。优先级高于 [`YTUP_PROFILE`](#环境变量)。 |
+| `--client-secret <path>` | OAuth 与 `validate` | 用于 `auth login`/`status`/`logout`/`remove`、`upload`、`update`、`playlist` 和 `validate` 的桌面应用 `client_secret.json` 路径。优先级高于 [`YTUP_CLIENT_SECRET`](#环境变量)（`auth init` 使用位置参数）。 |
 
 ## `auth` 命令
 
@@ -229,26 +236,152 @@
 
 **通用选项**：`--no-input`、`--dry-run`（使用只读权限登录以输出差异，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
 
+## `playlist` 命令
+
+列出、查看、创建和更新 YouTube 播放列表，并管理其中的视频项。刻意不包含播放列表删除功能（`playlists.delete`）。
+
+### `ytup playlist list`
+
+用法：`ytup playlist list [options]`
+
+列出当前已登录频道拥有的播放列表（`playlists.list`、`youtube.readonly`，每页 50 条消耗 1 个配额单位）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--privacy` | 按隐私状态筛选播放列表：`private`、`unlisted` 或 `public`。 |
+| `--limit` `<count>` | 返回的播放列表数量上限（`1` 或更大）。 |
+
+**通用选项**：`--no-input`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist show`
+
+用法：`ytup playlist show [options]`
+
+显示播放列表的元数据、本地化内容以及可选的视频项（`playlists.list`，1 个配额单位；`youtube.readonly`）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 播放列表 ID、`youtube.com/playlist?list=<id>` 或 `studio.youtube.com/playlist/<id>/videos`。省略时进入交互式提示。 |
+| `--items` | 同时列出播放列表中的视频项（`playlistItems.list`，每页 50 条消耗 1 个配额单位），显示从 1 开始的位置编号和列表项 ID。 |
+| `--limit` `<count>` | 获取的列表项数量上限（`1` 或更大；必须配合 `--items` 使用）。 |
+
+**通用选项**：`--no-input`、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist create`
+
+用法：`ytup playlist create [options]`
+
+创建新的播放列表（`playlists.insert`，50 个配额单位，`youtube.force-ssl`）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--meta`、`-m` `<file>` | JSON 播放列表元数据文件（`ytup-playlist.schema.json`）。内部相对路径相对于其所在目录解析。命令行选项会覆盖其值。 |
+| `--title`、`-t` | 必填（或由 `--meta` / 交互提示提供）。1 至 150 个字符，不能包含 `<`、`>` 或 `U+2028`。 |
+| `--description`、`-d` | 至多 5,000 个字符，不能包含 `<` 或 `>`。 |
+| `--description-file` `<file>` | 从 `.txt` 或 `.md` 文件读取简介（至多 64 KB）。 |
+| `--privacy` | `private`（默认）、`unlisted` 或 `public`。 |
+| `--language` | 默认 BCP-47 语言代码（`snippet.defaultLanguage`）。设置了本地化内容时必填。 |
+| `--localized-title` `<lang>=<title>` | 本地化标题（1 至 150 个字符）。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--localized-description` `<lang>=<text>` | 可选的本地化简介（至多 5,000 个字符）。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介。支持空格分隔的多个值或重复标志；按语言与 `--meta` 合并。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
+
+**通用选项**：`--no-input`、`--dry-run`（不登录、不写入，仅在本地验证并输出计划）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist update`
+
+用法：`ytup playlist update [options]`
+
+从 YouTube 读取播放列表当前值（`playlists.list`，1 个配额单位，`youtube.readonly`），预览变更前后差异，保留未修改的 `description`、`defaultLanguage` 和 `localizations`，并更新播放列表（`playlists.update`，50 个配额单位，`youtube.force-ssl`）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--meta`、`-m` `<file>` | JSON 播放列表元数据文件（`ytup-playlist.schema.json`）。相对路径相对于其所在目录解析。命令行选项会覆盖其值；设置 `"description": ""` 或 `"language": ""` 可清空对应字段。 |
+| `--title`、`-t` | 新标题：1 至 150 个字符，不能包含 `<`、`>` 或 `U+2028`。 |
+| `--description`、`-d` | 新简介：至多 5,000 个字符，不能包含 `<` 或 `>`。 |
+| `--description-file` `<file>` | 从 `.txt` 或 `.md` 文件读取新简介。 |
+| `--clear-description` | 清空现有简介。 |
+| `--privacy` | `private`、`unlisted` 或 `public`。 |
+| `--language` | 默认 BCP-47 语言代码（`snippet.defaultLanguage`）。 |
+| `--clear-language` | 清空默认语言（仅当不再剩余任何本地化条目时允许）。 |
+| `--localized-title` `<lang>=<title>` | 按语言合并本地化标题。支持空格分隔的多个值或重复标志。 |
+| `--localized-description` `<lang>=<text>` | 按语言合并本地化简介。支持空格分隔的多个值或重复标志。 |
+| `--localized-description-file` `<lang>=<file>` | 从 `.txt` 或 `.md` 文件读取本地化简介。支持空格分隔的多个值或重复标志。 |
+| `--remove-localization` `<lang>` | 按 BCP-47 语言代码移除本地化条目。支持空格分隔的多个值或重复标志。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
+
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并输出差异，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist add`
+
+用法：`ytup playlist add [options]`
+
+检查播放列表（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`）并向其中添加一个或多个视频（`playlistItems.insert`，每添加一个视频消耗 50 个配额单位，`youtube.force-ssl`）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--video-id` `<id-or-url>` | 一个或多个 YouTube 视频 ID 或 URL。支持空格分隔的多个值或重复标志；除非设置 `--allow-duplicates`，否则跳过已在播放列表中的视频。 |
+| `--position` `<number>` | 可选，从 1 开始的目标位置（`1` 表示第一个视频）。需要在 YouTube Studio 中设为手动排序（Manual）。传入多个视频时从 `<number>` 开始依次插入。 |
+| `--allow-duplicates` | 即使视频已在播放列表中也仍执行插入。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
+
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览待添加项，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist remove`
+
+用法：`ytup playlist remove [options]`
+
+检查播放列表（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`）并从中移出一个或多个视频（`playlistItems.delete`，每项消耗 50 个配额单位，`youtube.force-ssl`）。不会删除视频或播放列表本身。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--video-id` `<id-or-url>` | 要从播放列表中移除的一个或多个视频 ID 或 URL。支持空格分隔的多个值或重复标志。 |
+| `--item-id` `<item-id>` | 要移除的特定播放列表项 ID（来自 `playlist show --items`）。支持空格分隔的多个值或重复标志。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
+
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览待移除项，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
+### `ytup playlist move`
+
+用法：`ytup playlist move [options]`
+
+读取播放列表项（`playlists.list` 和 `playlistItems.list`，`youtube.readonly`），并在手动排序的播放列表中将一个视频移动到从 1 开始编号的新位置（`playlistItems.update`，`part=snippet`，50 个配额单位，`youtube.force-ssl`）。
+
+| 选项 | 说明 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 目标播放列表 ID 或 URL。省略时进入交互式提示。 |
+| `--video-id` `<id-or-url>` | 要移动的视频 ID 或 URL。不能与 `--item-id` 同时使用。 |
+| `--item-id` `<item-id>` | 要移动的特定播放列表项 ID（来自 `playlist show --items`）。当同一视频在播放列表中多次出现时必填。 |
+| `--position` `<number>` | 从 1 开始的目标位置（`1` 表示第一个视频）。需要在 YouTube Studio 中设为手动排序（Manual）。 |
+| `--yes`、`-y` | 跳过确认提示（配合 `--no-input` 或 `--json` 执行实时写入时必填）。 |
+
+**通用选项**：`--no-input`、`--dry-run`（使用 `youtube.readonly` 读取并预览位置变更，不执行写入）、`--json`、`--profile`、`--client-secret`（参见[通用选项](#通用选项)）。
+
 ## `validate` 命令
 
-用法：`ytup validate <meta.json>`
+用法：`ytup validate [--playlist] <meta.json>`
 
-在本地对照 JSON Schema 和 YouTube 限制检查元数据文件，无需登录也不会上传。
+在本地对照对应架构与 YouTube 限制检查视频或播放列表元数据文件，无需登录，也不会访问 YouTube。
 
-| 参数 | 说明 |
+| 参数 / 选项 | 说明 |
 | --- | --- |
 | `<meta.json>` | 必填，待验证的 JSON 元数据文件路径。 |
+| `--playlist` | 按播放列表架构（`ytup-playlist.schema.json`）和播放列表限制验证，而非按视频元数据验证。 |
 
 **通用选项**：`--json`、`--client-secret`（参见[通用选项](#通用选项)）。
 
 ## `schema` 命令
 
-用法：`ytup schema [--output <file>]`
+用法：`ytup schema [--playlist] [--output <file>]`
 
-将元数据文件的 JSON Schema 输出到 stdout，或写入指定文件。
+将视频或播放列表元数据文件的 JSON Schema 输出到 stdout，或写入指定文件。
 
 | 选项 | 说明 |
 | --- | --- |
+| `--playlist` | 输出播放列表元数据架构（`ytup-playlist.schema.json`），而非视频元数据架构。 |
 | `--output`、`-o` `<file>` | 将生成的架构写入 `<file>`，而非输出到 stdout。 |
 
 **通用选项**：`--help`、`--verbose`（不接受 `--json` 或 `--dry-run`；参见[通用选项](#通用选项)）。
@@ -282,4 +415,4 @@
 5. 配置覆盖项（`--profile`、`--client-secret`）。
 6. 自动添加的通用选项（`--help`、`-h`、`-?`、根命令的 `--version`、`--verbose`）。
 
-顶层命令按使用顺序排列：`auth`、`defaults`、`upload`、`update`，随后是辅助命令 `validate` 和 `schema`。
+顶层命令按使用顺序排列：`auth`、`defaults`、`upload`、`update`、`playlist`，随后是辅助命令 `validate` 和 `schema`。

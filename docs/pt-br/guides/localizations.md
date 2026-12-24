@@ -83,6 +83,14 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 O `ytup` mescla as edições nas localizações atuais do vídeo no YouTube retornadas por `videos.list`. Ao remover a última localização não padrão, o `ytup` envia um mapa contendo apenas a entrada do idioma padrão para que o YouTube limpe o idioma removido em vez de ignorar um mapa `{}` vazio.
 
+## Localizações de playlists
+
+`ytup playlist create` e `ytup playlist update` aceitam as mesmas opções `--language`, `--localized-title`, `--localized-description` e `--localized-description-file` (além dos campos JSON correspondentes via `--meta`), e `ytup playlist update` também aceita `--remove-localization`:
+
+- Títulos de playlist (padrão e localizados) permitem **de 1 a 150 caracteres**, sem `<`, `>` nem separador de linha Unicode (`U+2028`).
+- Descrições localizadas de playlist são **opcionais** (omitir o campo armazena uma descrição vazia).
+- `ytup playlist update` sempre lê primeiro a playlist atual no YouTube e preserva localizações não alteradas para que editar outro campo nunca apague traduções existentes. Consulte [Gerenciar playlists](playlists.md).
+
 ## Regras de validação e limitações da API do YouTube
 
 - **Descrições multibyte**: a documentação atual do YouTube especifica um limite de 5.000 caracteres, enquanto a documentação anterior da API mencionava 5.000 bytes UTF-8 (~1.666 caracteres coreanos, japoneses ou chineses). O `ytup` gera erro acima de 5.000 caracteres e aviso acima de 5.000 bytes UTF-8 tanto na descrição padrão quanto nas descrições localizadas.

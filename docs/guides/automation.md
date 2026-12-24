@@ -38,20 +38,20 @@ ytup update \
 ```
 
 - `--no-input` disables all prompts and never opens a browser: missing required values or a missing sign-in exit with code `2` or `3`.
-- Without an interactive terminal—or whenever `--json` is passed—`ytup` refuses to execute destructive or live YouTube writes unless you explicitly pass `--yes` (`upload`, `update`) or `--force` (`auth init` when replacing a different client ID, `auth remove`).
-- **Commands accepting `--no-input`**: `auth init`, `auth remove`, `upload`, and `update`. All other commands are non-interactive when `--json` is passed or when run without a TTY (note that `auth login` still opens the browser for user OAuth consent when sign-in is required).
+- Without an interactive terminal—or whenever `--json` is passed—`ytup` refuses to execute destructive or live YouTube writes unless you explicitly pass `--yes` (`upload`, `update`, `playlist create`/`update`/`add`/`remove`/`move`) or `--force` (`auth init` when replacing a different client ID, `auth remove`).
+- **Commands accepting `--no-input`**: `auth init`, `auth remove`, `upload`, `update`, and all `playlist` subcommands (`list`, `show`, `create`, `update`, `add`, `remove`, `move`). All other commands are non-interactive when `--json` is passed or when run without a TTY (note that `auth login` still opens the browser for user OAuth consent when sign-in is required).
 
 ## Scoped `--dry-run`
 
 `--dry-run` is supported on mutating commands that preview file, state, or YouTube changes:
 
-- **Supported**: `upload`, `update`, `auth init`, `auth logout`, `auth remove`, `defaults set`, and `defaults clear`.
-- **Not supported**: read-only commands (`auth status`, `auth list`, `defaults show`, `validate`, `schema`), plus `auth login` (interactive OAuth flow) and `auth switch` (single active-profile pointer switch).
+- **Supported**: `upload`, `update`, `playlist create`, `playlist update`, `playlist add`, `playlist remove`, `playlist move`, `auth init`, `auth logout`, `auth remove`, `defaults set`, and `defaults clear`.
+- **Not supported**: read-only commands (`auth status`, `auth list`, `defaults show`, `playlist list`, `playlist show`, `validate`, `schema`), plus `auth login` (interactive OAuth flow) and `auth switch` (single active-profile pointer switch).
 
 Dry-run network and write guarantees:
 
-- `upload --dry-run` and local `auth`/`defaults --dry-run` commands need **no sign-in**, contact no external service, and write nothing to `~/.ytup`.
-- `update --dry-run` signs in with read permission (`youtube.readonly`, plus `youtube.force-ssl` if captions are inspected) to fetch current YouTube values and compute the before/after diff without writing anything.
+- `upload --dry-run`, `playlist create --dry-run`, and local `auth`/`defaults --dry-run` commands need **no sign-in**, contact no external service, and write nothing to `~/.ytup`.
+- `update --dry-run` and `playlist update`/`add`/`remove`/`move --dry-run` use read permission (`youtube.readonly`, plus `youtube.force-ssl` when `update` inspects video captions) to fetch current YouTube values and compute the before/after diff without writing anything.
 
 ## Machine-readable `--json`
 

@@ -9,6 +9,11 @@ public sealed record MetadataLoadResult(VideoMetadata? Metadata, string? SourceP
     public bool Succeeded => Metadata is not null;
 }
 
+public sealed record PlaylistMetadataLoadResult(PlaylistMetadata? Metadata, string? SourcePath, IReadOnlyList<ValidationIssue> Issues)
+{
+    public bool Succeeded => Metadata is not null;
+}
+
 /// <summary>Reads JSON metadata files and resolves their relative paths against the file's folder.</summary>
 public static partial class MetadataLoader
 {
@@ -62,10 +67,57 @@ public static partial class MetadataLoader
         Captions = metadata.Captions?.Select(caption => caption with { File = Resolve(caption.File, baseDirectory)! }).ToList(),
     };
 
+    public static PlaylistMetadataLoadResult LoadPlaylist(string path, InputFileGuard guard)
+    {
+        OpenedInputFile file;
+        try
+        {
+            file = guard.Open(path, InputFileKind.Metadata);
+        }
+        catch (InputFileRejectedException ex)
+        {
+            return new PlaylistMetadataLoadResult(null, null, [ValidationIssue.Error("meta", ex.Message)]);
+        }
+
+        using (file)
+        {
+            var baseDirectory = System.IO.Path.GetDirectoryName(file.RequestedPath)!;
+            try
+            {
+                var metadata = JsonSerializer.Deserialize(file.Stream, MetadataJsonContext.Default.PlaylistMetadata);
+                return metadata is null
+                    ? new PlaylistMetadataLoadResult(null, file.RequestedPath, [ValidationIssue.Error("meta", "The metadata file must contain a JSON object.")])
+                    : new PlaylistMetadataLoadResult(ResolvePlaylistPaths(metadata, baseDirectory), file.RequestedPath, []);
+            }
+            catch (JsonException ex)
+            {
+                return new PlaylistMetadataLoadResult(null, file.RequestedPath, [Describe(ex, isPlaylist: true)]);
+            }
+        }
+    }
+
+    /// <summary>Parses playlist metadata JSON; relative paths resolve against <paramref name="baseDirectory"/>.</summary>
+    /// <exception cref="JsonException">The JSON is invalid.</exception>
+    public static PlaylistMetadata ParsePlaylist(string json, string baseDirectory)
+    {
+        var metadata = JsonSerializer.Deserialize(json, MetadataJsonContext.Default.PlaylistMetadata)
+            ?? throw new JsonException("The metadata must be a JSON object.");
+        return ResolvePlaylistPaths(metadata, baseDirectory);
+    }
+
+    public static PlaylistMetadata ResolvePlaylistPaths(PlaylistMetadata metadata, string baseDirectory) => metadata with
+    {
+        DescriptionFile = Resolve(metadata.DescriptionFile, baseDirectory),
+        Localizations = metadata.Localizations?.ToDictionary(
+            entry => entry.Key,
+            entry => entry.Value with { DescriptionFile = Resolve(entry.Value.DescriptionFile, baseDirectory) },
+            StringComparer.Ordinal),
+    };
+
     private static string? Resolve(string? path, string baseDirectory) =>
         string.IsNullOrWhiteSpace(path) ? path : System.IO.Path.GetFullPath(path.Trim(), baseDirectory);
 
-    private static ValidationIssue Describe(JsonException ex)
+    private static ValidationIssue Describe(JsonException ex, bool isPlaylist = false)
     {
         var field = string.IsNullOrEmpty(ex.Path) || ex.Path == "$" ? "meta" : ex.Path.TrimStart('$').TrimStart('.');
         var location = ex.LineNumber is { } line ? $" (line {line + 1})" : string.Empty;
@@ -79,7 +131,8 @@ public static partial class MetadataLoader
 
         if (UnmappedProperty().Match(message) is { Success: true } unmapped)
         {
-            message = $"Unknown property '{unmapped.Groups["name"].Value}'. Run '{AppInfo.Name} schema' to see the supported fields.";
+            var schemaHint = isPlaylist ? $"{AppInfo.Name} schema --playlist" : $"{AppInfo.Name} schema";
+            message = $"Unknown property '{unmapped.Groups["name"].Value}'. Run '{schemaHint}' to see the supported fields.";
         }
         else if (MissingRequired().Match(message) is { Success: true } missing)
         {
@@ -101,6 +154,7 @@ public static partial class MetadataLoader
         _ when typeName.Contains("VideoLicense", StringComparison.Ordinal) => "one of youtube, creativeCommon",
         _ when typeName.Contains("String", StringComparison.Ordinal) && typeName.Contains("List", StringComparison.Ordinal) => "an array of strings",
         _ when typeName.Contains("CaptionMetadata", StringComparison.Ordinal) && typeName.Contains("List", StringComparison.Ordinal) => "an array of caption objects",
+        _ when typeName.Contains("PlaylistLocalizationMetadata", StringComparison.Ordinal) => "a localization object with title and optional description or descriptionFile",
         _ when typeName.Contains("LocalizationMetadata", StringComparison.Ordinal) => "a localization object with title and description or descriptionFile",
         _ when typeName.Contains("String", StringComparison.Ordinal) => "a string",
         _ => "the expected type",

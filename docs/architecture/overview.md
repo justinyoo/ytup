@@ -63,11 +63,11 @@ flowchart TB
     Api --> Up
 ```
 
-- **`src/YouTubeUpload.Core`**: metadata model (`VideoMetadata`), System.Text.Json source-generation context and JSON Schema exporter, video/playlist reference parsing, merging and validation, profile naming/config/defaults storage, upload and update planners and orchestrators, `IYouTubeClient` and `GoogleYouTubeClient`, OAuth, and security primitives.
-- **`src/YouTubeUpload.Cli`**: System.CommandLine commands (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), Spectre.Console prompts and renderers, source-generated `--json` output models (`CliJsonModels.cs` / `CliJsonContext.cs`), and `.NET tool` packaging.
+- **`src/YouTubeUpload.Core`**: metadata models (`VideoMetadata`, `PlaylistMetadata`), System.Text.Json source-generation context and JSON Schema exporter, video/playlist reference parsing, merging and validation, profile naming/config/defaults storage, upload, update, and playlist (`Playlists/`) planners and orchestrators, `IYouTubeClient` and `GoogleYouTubeClient`, OAuth, and security primitives.
+- **`src/YouTubeUpload.Cli`**: System.CommandLine commands (`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), Spectre.Console prompts and renderers, source-generated `--json` output models (`CliJsonModels.cs` / `CliJsonContext.cs`), and `.NET tool` packaging.
 - **`npm/`**: zero-dependency Node.js launcher (`@ytup/cli`) and packaging/smoke-test scripts that reuse the six self-contained RID binaries produced by `YouTubeUpload.Cli` (see [Distribution and release](distribution-and-release.md)).
 - **`skills/`** and root plugin manifests: four self-contained Agent Skills (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`), references, Vally capability evals, and cross-agent marketplace/plugin manifests.
-- **`website/`**: Astro + Starlight static documentation website deployed to GitHub Pages. A custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`) reads `docs/` directly as its single source of truth, transforming relative links, callouts, synced install/shell tabs, Mermaid diagrams, and table scroll wrappers, while `sync-assets.mjs` publishes `/schemas/ytup.schema.json` and `starlight-llms-txt` generates `/llms*.txt`.
+- **`website/`**: Astro + Starlight static documentation website deployed to GitHub Pages. A custom Content Layer loader (`website/src/loaders/ytupDocsLoader.ts`) reads `docs/` directly as its single source of truth, transforming relative links, callouts, synced install/shell tabs, Mermaid diagrams, and table scroll wrappers, while `sync-assets.mjs` publishes `/schemas/ytup.schema.json` and `/schemas/ytup-playlist.schema.json` and `starlight-llms-txt` generates `/llms*.txt`.
 - **`tests/YouTubeUpload.Tests`**, **`npm/tests/`**, **`tests/skills/`**, and **`website/tests/`**: offline automated test suites across .NET and Node.js.
 
 ### Single tool identity (`AppName`)
@@ -77,14 +77,14 @@ The tool's name, `ytup`, is defined once as `AppName` in [`Directory.Build.props
 - the NuGet package ID, `ToolCommandName`, and CLI assembly name (`ytup.exe` / `ytup.dll`);
 - the command name in `--help` usage lines and actionable hints (`"Run 'ytup auth login'"`);
 - the settings folder `~/.ytup` and environment variable prefix (`YTUP_HOME`, `YTUP_CLIENT_SECRET`, `YTUP_PROFILE`);
-- the schema file name (`ytup.schema.json`), Windows DPAPI entropy, and API client application name.
+- the schema file names (`ytup.schema.json`, `ytup-playlist.schema.json`), Windows DPAPI entropy, and API client application name.
 
 `ytup` was available on NuGet, PyPI, crates.io, and Homebrew in December 2026; on npm, the server-side similarity filter blocks unscoped `ytup`, so the npm package is published as `@ytup/cli` while still exposing the `ytup` command. Changing `AppName` moves the settings folder and changes DPAPI entropy, making existing sign-ins and saved progress unreadable.
 
 ### Metadata model, schema, and sample fixture
 
-- `VideoMetadata` is a C# record deserialized via System.Text.Json source generation. The JSON Schema is generated from the same record using `System.Text.Json.Schema.JsonSchemaExporter`, annotated with descriptions and YouTube limits, and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json). `SchemaTests` fails if the committed file drifts from the model.
-- [`samples/video.json`](../../samples/video.json) provides a complete local dry-run fixture (10-second test video, `description.md`, `description-ko.md`, Korean localization, 1280×720 thumbnail, English and Korean captions, no expiring schedule). The video was generated with ffmpeg's `testsrc2` pattern and a 440 Hz tone:
+- `VideoMetadata` and `PlaylistMetadata` are C# records deserialized via System.Text.Json source generation. Their JSON Schemas are generated from the same records using `System.Text.Json.Schema.JsonSchemaExporter`, annotated with descriptions and YouTube limits, and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) and [`schemas/ytup-playlist.schema.json`](../../schemas/ytup-playlist.schema.json). `SchemaTests` fails if either committed file drifts from its model.
+- [`samples/video.json`](../../samples/video.json) provides a complete local upload dry-run fixture (10-second test video, `description.md`, `description-ko.md`, Korean localization, 1280×720 thumbnail, English and Korean captions, no expiring schedule), and [`samples/playlist.json`](../../samples/playlist.json) provides a local playlist dry-run fixture reusing the English and Korean description files. The video was generated with ffmpeg's `testsrc2` pattern and a 440 Hz tone:
 
   ```bash
   ffmpeg \

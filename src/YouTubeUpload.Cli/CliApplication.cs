@@ -16,13 +16,14 @@ public static class CliApplication
             Recursive = true,
         };
 
-        var root = new RootCommand("Upload, update, and publish YouTube videos from the terminal: interactive prompts, CLI options, or JSON metadata.")
+        var root = new RootCommand("Upload, update, and publish YouTube videos and manage playlists from the terminal: interactive prompts, CLI options, or JSON metadata.")
         {
             verbose,
             AuthCommands.Create(environment),
             DefaultsCommand.Create(environment),
             UploadCommand.Create(environment, verbose),
             UpdateCommand.Create(environment, verbose),
+            PlaylistCommands.Create(environment, verbose),
             ValidateCommand.Create(environment),
             SchemaCommand.Create(environment),
         };
@@ -34,21 +35,18 @@ public static class CliApplication
         if (parseResult.Errors.Count > 0)
         {
             string? hint = null;
-            // A bare path after 'upload' is most likely the video file; a bare name after 'switch' or 'remove' is likely the profile.
+            // A bare token after these commands is most likely the primary target option.
             if (parseResult.UnmatchedTokens.Any(token => !token.StartsWith('-')))
             {
-                if (parseResult.CommandResult.Command.Name == "upload")
+                hint = commandName switch
                 {
-                    hint = "Give the video file with --video <file> or -v <file>.";
-                }
-                else if (parseResult.CommandResult.Command.Name == "update")
-                {
-                    hint = "Give the video ID or URL with --video-id <id>, or a local file with --video <file>.";
-                }
-                else if (parseResult.CommandResult.Command.Name is "switch" or "remove")
-                {
-                    hint = "Give the profile name with --profile <name>.";
-                }
+                    "upload" => "Give the video file with --video <file> or -v <file>.",
+                    "update" => "Give the video ID or URL with --video-id <id>, or a local file with --video <file>.",
+                    "auth switch" or "auth remove" => "Give the profile name with --profile <name>.",
+                    "playlist show" or "playlist update" or "playlist add" or "playlist remove" or "playlist move" =>
+                        "Give the playlist ID or URL with --playlist-id <id>.",
+                    _ => null,
+                };
             }
 
             if (jsonRequested)

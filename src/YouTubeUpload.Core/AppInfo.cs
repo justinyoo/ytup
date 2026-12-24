@@ -33,6 +33,8 @@ public static class AppInfo
 
     public static string SchemaFileName => Name + ".schema.json";
 
+    public static string PlaylistSchemaFileName => Name + "-playlist.schema.json";
+
     private static string GetMetadata(string key) =>
         typeof(AppInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == key)?.Value

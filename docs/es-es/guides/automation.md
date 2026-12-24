@@ -38,20 +38,20 @@ ytup update \
 ```
 
 - `--no-input` desactiva todas las preguntas interactivas y nunca abre un navegador: la falta de valores obligatorios o de una sesión activa finaliza con el código `2` o `3`.
-- Sin un terminal interactivo —o siempre que se pase `--json`—, `ytup` se niega a ejecutar operaciones destructivas o escrituras reales en YouTube salvo que pases explícitamente `--yes` (`upload`, `update`) o `--force` (`auth init` al sustituir un ID de cliente distinto, `auth remove`).
-- **Comandos que aceptan `--no-input`**: `auth init`, `auth remove`, `upload` y `update`. El resto de comandos se ejecutan sin interacción cuando se pasa `--json` o cuando se lanzan sin TTY (ten en cuenta que `auth login` sigue abriendo el navegador para el consentimiento OAuth del usuario cuando hace falta iniciar sesión).
+- Sin un terminal interactivo —o siempre que se pase `--json`—, `ytup` se niega a ejecutar operaciones destructivas o escrituras reales en YouTube salvo que pases explícitamente `--yes` (`upload`, `update`, `playlist create`/`update`/`add`/`remove`/`move`) o `--force` (`auth init` al sustituir un ID de cliente distinto, `auth remove`).
+- **Comandos que aceptan `--no-input`**: `auth init`, `auth remove`, `upload`, `update` y todos los subcomandos de `playlist` (`list`, `show`, `create`, `update`, `add`, `remove`, `move`). El resto de comandos se ejecutan sin interacción cuando se pasa `--json` o cuando se lanzan sin TTY (ten en cuenta que `auth login` sigue abriendo el navegador para el consentimiento OAuth del usuario cuando hace falta iniciar sesión).
 
 ## `--dry-run` acotado
 
 `--dry-run` está disponible en los comandos modificadores que previsualizan cambios en archivos, estado o YouTube:
 
-- **Admitido**: `upload`, `update`, `auth init`, `auth logout`, `auth remove`, `defaults set` y `defaults clear`.
-- **No admitido**: comandos de solo lectura (`auth status`, `auth list`, `defaults show`, `validate`, `schema`), además de `auth login` (flujo OAuth interactivo) y `auth switch` (cambio de un único puntero de perfil activo).
+- **Admitido**: `upload`, `update`, `playlist create`, `playlist update`, `playlist add`, `playlist remove`, `playlist move`, `auth init`, `auth logout`, `auth remove`, `defaults set` y `defaults clear`.
+- **No admitido**: comandos de solo lectura (`auth status`, `auth list`, `defaults show`, `playlist list`, `playlist show`, `validate`, `schema`), además de `auth login` (flujo OAuth interactivo) y `auth switch` (cambio de un único puntero de perfil activo).
 
 Garantías de red y escritura en simulación:
 
-- `upload --dry-run` y los comandos locales `auth`/`defaults --dry-run` no requieren **inicio de sesión**, no contactan con ningún servicio externo y no escriben nada en `~/.ytup`.
-- `update --dry-run` inicia sesión con permiso de lectura (`youtube.readonly`, más `youtube.force-ssl` si se inspeccionan subtítulos) para obtener los valores actuales de YouTube y calcular el diff antes/después sin escribir nada.
+- `upload --dry-run`, `playlist create --dry-run` y los comandos locales `auth`/`defaults --dry-run` no requieren **inicio de sesión**, no contactan con ningún servicio externo y no escriben nada en `~/.ytup`.
+- `update --dry-run` y `playlist update`/`add`/`remove`/`move --dry-run` utilizan permiso de lectura (`youtube.readonly`, más `youtube.force-ssl` cuando `update` inspecciona subtítulos del vídeo) para obtener los valores actuales de YouTube y calcular el diff antes/después sin escribir nada.
 
 ## Salida `--json` legible por máquina
 

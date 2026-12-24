@@ -84,6 +84,17 @@ export const sidebar = [
         slug: 'guides/updating',
       },
       {
+        label: 'Managing Playlists',
+        translations: {
+          'es-ES': 'Gestionar listas de reproducción',
+          'ja-JP': '再生リストの管理',
+          'ko-KR': '플레이리스트 관리',
+          'pt-BR': 'Gerenciar playlists',
+          'zh-CN': '管理播放列表',
+        },
+        slug: 'guides/playlists',
+      },
+      {
         label: 'Profiles & Upload Defaults',
         translations: {
           'es-ES': 'Perfiles y valores predeterminados',

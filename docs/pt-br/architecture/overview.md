@@ -63,11 +63,11 @@ flowchart TB
     Api --> Up
 ```
 
-- **`src/YouTubeUpload.Core`**: modelo de metadados (`VideoMetadata`), contexto de geração de código-fonte de `System.Text.Json` e exportador de JSON Schema, parsing de referências de vídeo/playlist, mesclagem e validação, nomenclatura/configuração/armazenamento de padrões de perfil, planejadores e orquestradores de envio e atualização, `IYouTubeClient` e `GoogleYouTubeClient`, OAuth e primitivas de segurança.
-- **`src/YouTubeUpload.Cli`**: comandos `System.CommandLine` (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), prompts e renderizadores `Spectre.Console`, modelos de saída `--json` gerados na compilação (`CliJsonModels.cs` / `CliJsonContext.cs`) e empacotamento como ferramenta `.NET tool`.
+- **`src/YouTubeUpload.Core`**: modelos de metadados (`VideoMetadata`, `PlaylistMetadata`), contexto de geração de código-fonte de `System.Text.Json` e exportador de JSON Schema, parsing de referências de vídeo/playlist, mesclagem e validação, nomenclatura/configuração/armazenamento de padrões de perfil, planejadores e orquestradores de envio, atualização e playlists (`Playlists/`), `IYouTubeClient` e `GoogleYouTubeClient`, OAuth e primitivas de segurança.
+- **`src/YouTubeUpload.Cli`**: comandos `System.CommandLine` (`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), prompts e renderizadores `Spectre.Console`, modelos de saída `--json` gerados na compilação (`CliJsonModels.cs` / `CliJsonContext.cs`) e empacotamento como ferramenta `.NET tool`.
 - **`npm/`**: launcher Node.js sem dependências (`@ytup/cli`) e scripts de empacotamento e smoke test que reutilizam os seis binários RID autocontidos produzidos por `YouTubeUpload.Cli` (consulte [Distribuição e lançamento](distribution-and-release.md)).
 - **`skills/`** e manifestos de plugin na raiz: quatro Agent Skills autocontidas (`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`), referências, avaliações de capacidade Vally e manifestos de marketplace/plugin multiagente.
-- **`website/`**: site de documentação estático em Astro + Starlight publicado no GitHub Pages. Um loader personalizado da Content Layer (`website/src/loaders/ytupDocsLoader.ts`) lê `docs/` diretamente como fonte única de verdade, transformando links relativos, callouts, abas sincronizadas de instalação/shell, diagramas Mermaid e wrappers de rolagem de tabelas, enquanto `sync-assets.mjs` publica `/schemas/ytup.schema.json` e `starlight-llms-txt` gera `/llms*.txt`.
+- **`website/`**: site de documentação estático em Astro + Starlight publicado no GitHub Pages. Um loader personalizado da Content Layer (`website/src/loaders/ytupDocsLoader.ts`) lê `docs/` diretamente como fonte única de verdade, transformando links relativos, callouts, abas sincronizadas de instalação/shell, diagramas Mermaid e wrappers de rolagem de tabelas, enquanto `sync-assets.mjs` publica `/schemas/ytup.schema.json` e `/schemas/ytup-playlist.schema.json`, e `starlight-llms-txt` gera `/llms*.txt`.
 - **`tests/YouTubeUpload.Tests`**, **`npm/tests/`**, **`tests/skills/`** e **`website/tests/`**: suítes de testes automatizados offline em .NET e Node.js.
 
 ### Identidade única da ferramenta (`AppName`)
@@ -77,14 +77,14 @@ O nome da ferramenta, `ytup`, é definido uma única vez como `AppName` em [`Dir
 - o ID do pacote NuGet, `ToolCommandName` e o nome do assembly da CLI (`ytup.exe` / `ytup.dll`);
 - o nome do comando nas linhas de uso de `--help` e nas dicas práticas (`"Run 'ytup auth login'"`);
 - a pasta de configurações `~/.ytup` e o prefixo das variáveis de ambiente (`YTUP_HOME`, `YTUP_CLIENT_SECRET`, `YTUP_PROFILE`);
-- o nome do arquivo de esquema (`ytup.schema.json`), a entropia DPAPI do Windows e o nome da aplicação do cliente de API.
+- os nomes dos arquivos de esquema (`ytup.schema.json`, `ytup-playlist.schema.json`), a entropia DPAPI do Windows e o nome da aplicação do cliente de API.
 
 `ytup` estava disponível no NuGet, PyPI, crates.io e Homebrew em dezembro de 2026; no npm, o filtro de similaridade do servidor bloqueia `ytup` sem escopo, de modo que o pacote npm é publicado como `@ytup/cli` mantendo o comando `ytup`. Alterar `AppName` move a pasta de configurações e muda a entropia DPAPI, tornando ilegíveis logins e progresso salvo existentes.
 
 ### Modelo de metadados, esquema e exemplo de teste
 
-- `VideoMetadata` é um record C# desserializado com geração de código-fonte de `System.Text.Json`. O JSON Schema é gerado a partir do mesmo record usando `System.Text.Json.Schema.JsonSchemaExporter`, anotado com descrições e limites do YouTube e versionado em [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json). `SchemaTests` falha se o arquivo versionado divergir do modelo.
-- [`samples/video.json`](../../../samples/video.json) fornece uma fixture completa para `--dry-run` local (vídeo de teste de 10 segundos, `description.md`, `description-ko.md`, localização em coreano, miniatura 1280×720, legendas em inglês e coreano, sem agendamento com expiração). O vídeo foi gerado com o padrão `testsrc2` do ffmpeg e um tom de 440 Hz:
+- `VideoMetadata` e `PlaylistMetadata` são records C# desserializados com geração de código-fonte de `System.Text.Json`. Os JSON Schemas correspondentes são gerados a partir dos mesmos records usando `System.Text.Json.Schema.JsonSchemaExporter`, anotados com descrições e limites do YouTube e versionados em [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) e [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json). `SchemaTests` falha se qualquer um dos arquivos versionados divergir do respectivo modelo.
+- [`samples/video.json`](../../../samples/video.json) fornece uma fixture completa para `--dry-run` local de envio (vídeo de teste de 10 segundos, `description.md`, `description-ko.md`, localização em coreano, miniatura 1280×720, legendas em inglês e coreano, sem agendamento com expiração), e [`samples/playlist.json`](../../../samples/playlist.json) fornece uma fixture para `--dry-run` local de playlist que reutiliza os arquivos de descrição em inglês e coreano. O vídeo foi gerado com o padrão `testsrc2` do ffmpeg e um tom de 440 Hz:
 
   ```bash
   ffmpeg \

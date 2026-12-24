@@ -46,7 +46,7 @@ public static class VideoCategories
         Names.TryGetValue(categoryId, out var name) ? $"{categoryId} ({name})" : categoryId;
 }
 
-/// <summary>Parses a playlist ID or a playlist URL that contains <c>list=</c>.</summary>
+/// <summary>Parses a playlist ID, a playlist URL containing <c>list=</c>, or a YouTube Studio playlist URL.</summary>
 public static partial class PlaylistReference
 {
     public static bool TryParse(string value, [NotNullWhen(true)] out string? playlistId)
@@ -54,11 +54,35 @@ public static partial class PlaylistReference
         var candidate = value.Trim();
         if (candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            candidate = Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ? GetQueryValue(uri.Query, "list") ?? string.Empty : string.Empty;
+            candidate = TryExtractFromUrl(candidate) ?? string.Empty;
         }
 
         playlistId = PlaylistIdPattern().IsMatch(candidate) ? candidate : null;
         return playlistId is not null;
+    }
+
+    private static string? TryExtractFromUrl(string value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        if (GetQueryValue(uri.Query, "list") is { Length: > 0 } fromQuery)
+        {
+            return fromQuery;
+        }
+
+        if (string.Equals(uri.Host, "studio.youtube.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 2 && string.Equals(segments[0], "playlist", StringComparison.OrdinalIgnoreCase))
+            {
+                return segments[1];
+            }
+        }
+
+        return null;
     }
 
     private static string? GetQueryValue(string query, string name)

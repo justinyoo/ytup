@@ -167,15 +167,17 @@ for (const { rel, target } of expectedSectionRedirects) {
   }
 }
 
-// 2. Verify hosted JSON Schema byte-for-byte parity with repo SSOT
-const sourceSchema = await readFile(path.join(repoRoot, 'schemas/ytup.schema.json'));
-const builtSchemaPath = path.join(distDir, 'schemas/ytup.schema.json');
-if (!(await exists(builtSchemaPath))) {
-  errors.push('Missing hosted schema: dist/schemas/ytup.schema.json');
-} else {
-  const builtSchema = await readFile(builtSchemaPath);
-  if (!sourceSchema.equals(builtSchema)) {
-    errors.push('Hosted schema dist/schemas/ytup.schema.json drifted from schemas/ytup.schema.json');
+// 2. Verify hosted JSON Schemas byte-for-byte parity with repo SSOT
+for (const schemaFile of ['ytup.schema.json', 'ytup-playlist.schema.json']) {
+  const sourceSchema = await readFile(path.join(repoRoot, 'schemas', schemaFile));
+  const builtSchemaPath = path.join(distDir, 'schemas', schemaFile);
+  if (!(await exists(builtSchemaPath))) {
+    errors.push(`Missing hosted schema: dist/schemas/${schemaFile}`);
+  } else {
+    const builtSchema = await readFile(builtSchemaPath);
+    if (!sourceSchema.equals(builtSchema)) {
+      errors.push(`Hosted schema dist/schemas/${schemaFile} drifted from schemas/${schemaFile}`);
+    }
   }
 }
 

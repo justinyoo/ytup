@@ -1,5 +1,6 @@
 using YouTubeUpload.Core.Auth;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Playlists;
 using YouTubeUpload.Core.Profiles;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Update;
@@ -16,6 +17,7 @@ internal sealed record CliJsonErrorResponse(
     string Error,
     string? Hint = null,
     string? VideoId = null,
+    string? PlaylistId = null,
     string? Step = null,
     IReadOnlyList<CliJsonIssue>? Issues = null);
 
@@ -317,6 +319,148 @@ internal sealed record UpdateJsonResponse(
     IReadOnlyList<CliJsonIssue>? Issues = null,
     IReadOnlyList<string>? Warnings = null);
 
+internal sealed record PlaylistLocalizationJson(string Language, string Title, int DescriptionCharacters, int DescriptionLines);
+
+internal sealed record PlaylistLocalizedDetailJson(string Language, string Title, string Description);
+
+internal sealed record PlaylistSummaryJson(
+    string PlaylistId,
+    string Url,
+    string Title,
+    string Privacy,
+    int ItemCount,
+    string? DefaultLanguage,
+    DateTimeOffset? PublishedAt,
+    string? ChannelId,
+    string? ChannelTitle,
+    IReadOnlyList<string> LocalizationLanguages);
+
+internal sealed record PlaylistItemJson(
+    string ItemId,
+    int Position,
+    string VideoId,
+    string WatchUrl,
+    string? Title,
+    string? Privacy,
+    string? VideoOwnerChannelId,
+    string? VideoOwnerChannelTitle,
+    DateTimeOffset? AddedAt,
+    DateTimeOffset? VideoPublishedAt);
+
+internal sealed record PlaylistStepJson(
+    string Kind,
+    string Title,
+    string ApiCalls,
+    int QuotaUnits,
+    string Scope,
+    string? VideoId = null,
+    string? PlaylistItemId = null,
+    int? Position = null);
+
+internal sealed record PlaylistCreateMetadataJson(
+    string Title,
+    int DescriptionCharacters,
+    int DescriptionLines,
+    string Privacy,
+    string? Language,
+    IReadOnlyList<PlaylistLocalizationJson> Localizations);
+
+internal sealed record PlaylistListJsonResponse(
+    string Command,
+    bool Ok,
+    string Profile,
+    CliJsonIdentity? Identity,
+    string? PrivacyFilter,
+    int? Limit,
+    int TotalCount,
+    IReadOnlyList<PlaylistSummaryJson> Playlists,
+    IReadOnlyList<UpdateReadCallJson> ReadCalls,
+    UpdateQuotaJson Quota,
+    IReadOnlyList<string>? Warnings = null);
+
+internal sealed record PlaylistShowJsonResponse(
+    string Command,
+    bool Ok,
+    string Profile,
+    CliJsonIdentity? Identity,
+    string PlaylistId,
+    string Url,
+    string? ChannelId,
+    string? ChannelTitle,
+    string Title,
+    string? Description,
+    string Privacy,
+    string? DefaultLanguage,
+    int ItemCount,
+    DateTimeOffset? PublishedAt,
+    IReadOnlyList<PlaylistLocalizedDetailJson> Localizations,
+    bool ItemsIncluded,
+    IReadOnlyList<PlaylistItemJson>? Items,
+    IReadOnlyList<UpdateReadCallJson> ReadCalls,
+    UpdateQuotaJson Quota,
+    IReadOnlyList<string>? Warnings = null);
+
+internal sealed record PlaylistCreateJsonResponse(
+    string Command,
+    bool Ok,
+    bool DryRun,
+    string Profile,
+    CliJsonIdentity? Identity,
+    string? PlaylistId,
+    string? Url,
+    string? ChannelId,
+    string? ChannelTitle,
+    PlaylistCreateMetadataJson Metadata,
+    IReadOnlyList<PlaylistStepJson> Steps,
+    UpdateQuotaJson Quota,
+    UploadAuthJson Authorization,
+    IReadOnlyList<CliJsonIssue>? Issues = null,
+    IReadOnlyList<string>? Warnings = null);
+
+internal sealed record PlaylistUpdateJsonResponse(
+    string Command,
+    bool Ok,
+    bool DryRun,
+    string Profile,
+    CliJsonIdentity? Identity,
+    string PlaylistId,
+    string Url,
+    string? PlaylistTitle,
+    string? PlaylistChannel,
+    bool ChannelMismatch,
+    bool IsNoOp,
+    int? AppliedStepCount = null,
+    IReadOnlyList<UpdateChangeJson>? Changes = null,
+    IReadOnlyList<string>? Notes = null,
+    IReadOnlyList<UpdateReadCallJson>? ReadCalls = null,
+    IReadOnlyList<PlaylistStepJson>? Steps = null,
+    UpdateQuotaJson? Quota = null,
+    UpdateAuthJson? Authorization = null,
+    IReadOnlyList<CliJsonIssue>? Issues = null,
+    IReadOnlyList<string>? Warnings = null);
+
+internal sealed record PlaylistItemsMutationJsonResponse(
+    string Command,
+    bool Ok,
+    bool DryRun,
+    string Profile,
+    CliJsonIdentity? Identity,
+    string PlaylistId,
+    string Url,
+    string? PlaylistTitle,
+    string? PlaylistChannel,
+    bool ChannelMismatch,
+    bool IsNoOp,
+    int? AppliedStepCount = null,
+    IReadOnlyList<UpdateChangeJson>? Changes = null,
+    IReadOnlyList<string>? Notes = null,
+    IReadOnlyList<UpdateReadCallJson>? ReadCalls = null,
+    IReadOnlyList<PlaylistStepJson>? Steps = null,
+    UpdateQuotaJson? Quota = null,
+    UpdateAuthJson? Authorization = null,
+    IReadOnlyList<CliJsonIssue>? Issues = null,
+    IReadOnlyList<string>? Warnings = null);
+
 internal static class CliJsonMapper
 {
     public const int DailyQuotaUnits = 10_000;
@@ -498,4 +642,96 @@ internal static class CliJsonMapper
         var missing = plan.WriteRequiredScopes.Where(scope => !signedIn || !YouTubeScopes.Satisfies(granted, scope));
         return new UpdateAuthJson(signedIn, FormatScopes(plan.WriteRequiredScopes), FormatScopes(granted), FormatScopes(missing));
     }
+
+    public static PlaylistSummaryJson ToPlaylistSummary(PlaylistDetails playlist) => new(
+        playlist.PlaylistId,
+        playlist.Url,
+        playlist.Title,
+        playlist.PrivacyStatus,
+        playlist.ItemCount,
+        playlist.DefaultLanguage,
+        playlist.PublishedAt,
+        playlist.ChannelId,
+        playlist.ChannelTitle,
+        [.. playlist.Localizations.Keys
+            .Where(lang => string.IsNullOrWhiteSpace(playlist.DefaultLanguage)
+                || !string.Equals(lang, playlist.DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.OrdinalIgnoreCase)]);
+
+    public static PlaylistItemJson ToPlaylistItem(PlaylistItemDetails item) => new(
+        item.ItemId,
+        item.Position,
+        item.VideoId,
+        item.WatchUrl,
+        item.Title,
+        item.PrivacyStatus,
+        item.VideoOwnerChannelId,
+        item.VideoOwnerChannelTitle,
+        item.AddedAt,
+        item.VideoPublishedAt);
+
+    public static IReadOnlyList<PlaylistLocalizedDetailJson> ToPlaylistLocalizedDetails(PlaylistDetails playlist) =>
+        [.. playlist.Localizations.Values
+            .Where(entry => string.IsNullOrWhiteSpace(playlist.DefaultLanguage)
+                || !string.Equals(entry.Language, playlist.DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(entry => entry.Language, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => new PlaylistLocalizedDetailJson(entry.Language, entry.Title, entry.Description))];
+
+    public static PlaylistCreateMetadataJson ToPlaylistCreateMetadata(PlaylistInsertRequest request)
+    {
+        var descChars = request.Description is null ? 0 : request.Description.EnumerateRunes().Count();
+        var descLines = request.Description is null ? 0 : request.Description.Split('\n').Length;
+        return new PlaylistCreateMetadataJson(
+            request.Title,
+            descChars,
+            descLines,
+            request.PrivacyStatus,
+            request.DefaultLanguage,
+            [.. (request.Localizations ?? []).Select(item => new PlaylistLocalizationJson(
+                item.Language,
+                item.Title,
+                item.Description.EnumerateRunes().Count(),
+                string.IsNullOrEmpty(item.Description) ? 0 : item.Description.Split('\n').Length))]);
+    }
+
+    public static IReadOnlyList<PlaylistStepJson> ToPlaylistSteps(IReadOnlyList<PlaylistStep> steps) =>
+        [.. steps.Select(step => new PlaylistStepJson(
+            step.Kind switch
+            {
+                PlaylistStepKind.Create => "create",
+                PlaylistStepKind.Update => "update",
+                PlaylistStepKind.AddItem => "addItem",
+                PlaylistStepKind.RemoveItem => "removeItem",
+                PlaylistStepKind.MoveItem => "moveItem",
+                _ => step.Kind.ToString(),
+            },
+            step.Title,
+            step.ApiCalls,
+            step.QuotaUnits,
+            YouTubeScopes.ShortName(step.Scope),
+            step.VideoId,
+            step.PlaylistItemId,
+            step.Position))];
+
+    public static UploadAuthJson ToPlaylistCreateAuth(IReadOnlySet<string> requiredScopes, AuthStatus? auth)
+    {
+        var signedIn = auth is { SignedIn: true };
+        var granted = signedIn ? auth!.GrantedScopes : new HashSet<string>(StringComparer.Ordinal);
+        var missing = requiredScopes.Where(scope => !signedIn || !YouTubeScopes.Satisfies(granted, scope));
+        return new UploadAuthJson(signedIn, FormatScopes(requiredScopes), FormatScopes(granted), FormatScopes(missing));
+    }
+
+    public static UpdateAuthJson ToPlaylistWriteAuth(IReadOnlySet<string> writeRequiredScopes, AuthStatus? auth)
+    {
+        var signedIn = auth is { SignedIn: true };
+        var granted = signedIn ? auth!.GrantedScopes : new HashSet<string>(StringComparer.Ordinal);
+        var missing = writeRequiredScopes.Where(scope => !signedIn || !YouTubeScopes.Satisfies(granted, scope));
+        return new UpdateAuthJson(signedIn, FormatScopes(writeRequiredScopes), FormatScopes(granted), FormatScopes(missing));
+    }
+
+    public static IReadOnlyList<UpdateReadCallJson> ToReadCalls(IReadOnlyList<UpdateReadCall> readCalls) =>
+        [.. readCalls.Select(call => new UpdateReadCallJson(call.ApiCall, call.QuotaUnits, YouTubeScopes.ShortName(call.Scope)))];
+
+    public static IReadOnlyList<UpdateChangeJson> ToChanges(IReadOnlyList<UpdateFieldChange> changes) =>
+        [.. changes.Select(change => new UpdateChangeJson(change.Field, change.Current, change.New))];
 }

@@ -10,20 +10,28 @@ internal static class SchemaCommand
 {
     public static Command Create(CliEnvironment environment)
     {
+        var playlist = new Option<bool>("--playlist")
+        {
+            Description = $"Output the JSON Schema for playlist metadata files ({AppInfo.PlaylistSchemaFileName}) instead of video metadata.",
+        };
+
         var output = new Option<string?>("--output", "-o")
         {
-            Description = $"Write the schema to this file (for example {AppInfo.SchemaFileName}) instead of standard output.",
+            Description = $"Write the schema to this file (for example {AppInfo.SchemaFileName} or {AppInfo.PlaylistSchemaFileName}) instead of standard output.",
             HelpName = "file",
         };
 
-        var command = new Command("schema", "Print the JSON Schema for metadata files. Reference it with \"$schema\" for completion and validation in VS Code.")
+        var command = new Command("schema", "Print the JSON Schema for video or playlist metadata files. Reference it with \"$schema\" for completion and validation in VS Code.")
         {
+            playlist,
             output,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
-            var json = MetadataSchema.CreateJson();
+            var json = parseResult.GetValue(playlist)
+                ? MetadataSchema.CreatePlaylistJson()
+                : MetadataSchema.CreateJson();
             var path = parseResult.GetValue(output);
             if (string.IsNullOrWhiteSpace(path))
             {

@@ -38,20 +38,20 @@ ytup update \
 ```
 
 - `--no-input` 会禁用所有交互提示且绝不打开浏览器：缺少必填值或未登录时分别以退出代码 `2` 或 `3` 退出。
-- 在没有交互式终端的环境中，或只要传入了 `--json`，除非显式传入 `--yes`（`upload`、`update`）或 `--force`（更换不同客户端 ID 时的 `auth init`、`auth remove`），否则 `ytup` 会拒绝执行破坏性操作或实时 YouTube 写入。
-- **接受 `--no-input` 的命令**：`auth init`、`auth remove`、`upload` 和 `update`。其他所有命令在传入 `--json` 或无 TTY 运行时均为非交互式（注意：`auth login` 在需要登录时仍会打开浏览器完成用户 OAuth 授权）。
+- 在没有交互式终端的环境中，或只要传入了 `--json`，除非显式传入 `--yes`（`upload`、`update`、`playlist create`/`update`/`add`/`remove`/`move`）或 `--force`（更换不同客户端 ID 时的 `auth init`、`auth remove`），否则 `ytup` 会拒绝执行破坏性操作或实时 YouTube 写入。
+- **接受 `--no-input` 的命令**：`auth init`、`auth remove`、`upload`、`update` 以及所有 `playlist` 子命令（`list`、`show`、`create`、`update`、`add`、`remove`、`move`）。其他所有命令在传入 `--json` 或无 TTY 运行时均为非交互式（注意：`auth login` 在需要登录时仍会打开浏览器完成用户 OAuth 授权）。
 
 ## 限定范围的 `--dry-run`
 
 `--dry-run` 仅支持会预览文件、状态或 YouTube 变更的写入类命令：
 
-- **支持**：`upload`、`update`、`auth init`、`auth logout`、`auth remove`、`defaults set` 和 `defaults clear`。
-- **不支持**：只读命令（`auth status`、`auth list`、`defaults show`、`validate`、`schema`），以及 `auth login`（交互式 OAuth 流程）和 `auth switch`（仅切换当前配置文件指针）。
+- **支持**：`upload`、`update`、`playlist create`、`playlist update`、`playlist add`、`playlist remove`、`playlist move`、`auth init`、`auth logout`、`auth remove`、`defaults set` 和 `defaults clear`。
+- **不支持**：只读命令（`auth status`、`auth list`、`defaults show`、`playlist list`、`playlist show`、`validate`、`schema`），以及 `auth login`（交互式 OAuth 流程）和 `auth switch`（仅切换当前配置文件指针）。
 
 试运行的网络与写入保证：
 
-- `upload --dry-run` 以及本地 `auth`/`defaults --dry-run` 命令**无需登录**，不访问任何外部服务，也不向 `~/.ytup` 写入任何内容。
-- `update --dry-run` 使用只读权限登录（`youtube.readonly`；若涉及字幕检查则额外需要 `youtube.force-ssl`），用于获取 YouTube 当前值并计算变更前后差异，不执行任何写入。
+- `upload --dry-run`、`playlist create --dry-run` 以及本地 `auth`/`defaults --dry-run` 命令**无需登录**，不访问任何外部服务，也不向 `~/.ytup` 写入任何内容。
+- `update --dry-run` 以及 `playlist update`/`add`/`remove`/`move --dry-run` 使用只读权限（`youtube.readonly`；`update` 检查视频字幕时额外需要 `youtube.force-ssl`）获取 YouTube 当前值并计算变更前后差异，不执行任何写入。
 
 ## 机器可读的 `--json`
 
