@@ -14,6 +14,7 @@ Documentation for `ytup`, organized by the Diátaxis framework: start with setup
 
 - [Uploading videos](guides/uploading.md) — interactive prompts, CLI options, JSON metadata, resuming, and `--restart`
 - [Updating uploaded videos](guides/updating.md) — edit metadata, localizations, thumbnails, captions, playlists, and visibility with before/after diffs
+- [Managing playlists](guides/playlists.md) — list, inspect, create, and update playlists, and add, remove, or reorder playlist videos
 - [Profiles and upload defaults](guides/profiles-and-defaults.md) — manage multiple Google accounts and YouTube channels with reusable per-profile defaults
 - [Localized titles and descriptions](guides/localizations.md) — author, merge, update, and remove multilingual metadata
 - [Scripts and automation](guides/automation.md) — `--no-input`, `--yes`, scoped `--dry-run`, machine-readable `--json` output, and exit codes
@@ -21,7 +22,7 @@ Documentation for `ytup`, organized by the Diátaxis framework: start with setup
 
 ## Reference
 
-- [Commands and options](reference/commands.md) — per-command option tables (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), common options, environment variables, option ordering, and exit codes
+- [Commands and options](reference/commands.md) — per-command option tables (`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), common options, environment variables, option ordering, and exit codes
 - [JSON metadata and schema](reference/metadata-schema.md) — metadata file structure, field merge precedence, path resolution, and VS Code schema completion
 - [YouTube API limits and quota](reference/limits-and-quota.md) — validation rules, tag and description quirks, caption limits, daily quota and OAuth scope table, and API limitations
 

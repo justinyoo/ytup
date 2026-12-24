@@ -20,6 +20,13 @@ Select any command for its dedicated options and behavior. Shared flags (`--json
 | [`ytup defaults clear`](#ytup-defaults-clear) | Clear all or selected upload defaults for a profile. |
 | [`ytup upload`](#upload-command) | Validate, upload as private with auto-resume, attach assets, and publish or schedule. |
 | [`ytup update`](#update-command) | Read current YouTube values, preview a before/after diff, and edit an uploaded video. |
+| [`ytup playlist list`](#ytup-playlist-list) | List playlists owned by the signed-in channel. |
+| [`ytup playlist show`](#ytup-playlist-show) | Show metadata, localizations, and optionally video items for a playlist. |
+| [`ytup playlist create`](#ytup-playlist-create) | Create a new playlist with title, description, privacy, language, and localizations. |
+| [`ytup playlist update`](#ytup-playlist-update) | Read current playlist values, preview a diff, and edit playlist metadata or localizations. |
+| [`ytup playlist add`](#ytup-playlist-add) | Add one or more videos to a playlist (with optional 1-based position). |
+| [`ytup playlist remove`](#ytup-playlist-remove) | Remove one or more videos from a playlist by video ID or playlist item ID. |
+| [`ytup playlist move`](#ytup-playlist-move) | Move a video to a new 1-based position in a manually ordered playlist. |
 | [`ytup validate`](#validate-command) | Validate a JSON metadata file locally against the schema and YouTube limits. |
 | [`ytup schema`](#schema-command) | Print or write the JSON Schema for metadata files. |
 
@@ -31,10 +38,10 @@ Select any command for its dedicated options and behavior. Shared flags (`--json
 | `--verbose` | All commands | Print detailed diagnostic logs (tokens and secrets are still redacted). |
 | `--version` | Root (`ytup`) | Print the installed CLI version (`ytup --version`). |
 | `--json` | All except `schema` | Write machine-readable JSON output to stdout. See [Scripts and automation](../guides/automation.md#machine-readable---json). |
-| `--dry-run` | Mutating commands | Preview changes without writing on `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, and `update`. |
-| `--no-input` | `auth init`, `auth remove`, `upload`, `update` | Never prompt or open a browser; missing required values or confirmation flags exit with code `2` or `3`. |
-| `--profile <name>` | Profile-aware commands | Target profile (kebab-case) for `auth` (except `list`), `defaults`, `upload`, and `update`; required on `auth switch` and `auth remove`. Overrides [`YTUP_PROFILE`](#environment-variables). |
-| `--client-secret <path>` | OAuth & `validate` | Path to Desktop app `client_secret.json` for `auth login`/`status`/`logout`/`remove`, `upload`, `update`, and `validate`. Overrides [`YTUP_CLIENT_SECRET`](#environment-variables) (`auth init` uses a positional argument). |
+| `--dry-run` | Mutating commands | Preview changes without writing on `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, `update`, and `playlist create`/`update`/`add`/`remove`/`move`. |
+| `--no-input` | `auth init`, `auth remove`, `upload`, `update`, `playlist *` | Never prompt or open a browser; missing required values or confirmation flags exit with code `2` or `3`. |
+| `--profile <name>` | Profile-aware commands | Target profile (kebab-case) for `auth` (except `list`), `defaults`, `upload`, `update`, and `playlist`; required on `auth switch` and `auth remove`. Overrides [`YTUP_PROFILE`](#environment-variables). |
+| `--client-secret <path>` | OAuth & `validate` | Path to Desktop app `client_secret.json` for `auth login`/`status`/`logout`/`remove`, `upload`, `update`, `playlist`, and `validate`. Overrides [`YTUP_CLIENT_SECRET`](#environment-variables) (`auth init` uses a positional argument). |
 
 ## `auth` commands
 
@@ -229,6 +236,128 @@ Reads current values from YouTube, shows a before/after diff and quota estimate,
 
 **Common options**: `--no-input`, `--dry-run` (signs in with read permission to print the diff without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
 
+## `playlist` commands
+
+List, inspect, create, and update YouTube playlists and manage their video items. Playlist deletion (`playlists.delete`) is intentionally excluded.
+
+### `ytup playlist list`
+
+Usage: `ytup playlist list [options]`
+
+Lists playlists owned by the signed-in channel (`playlists.list`, `youtube.readonly`, 1 quota unit per page of 50).
+
+| Option | Notes |
+| --- | --- |
+| `--privacy` | Filter playlists by privacy: `private`, `unlisted`, or `public`. |
+| `--limit` `<count>` | Maximum number of playlists to return (`1` or greater). |
+
+**Common options**: `--no-input`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist show`
+
+Usage: `ytup playlist show [options]`
+
+Shows metadata, localizations, and optionally video items for a playlist (`youtube.readonly`).
+
+| Option | Notes |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | Playlist ID, `youtube.com/playlist?list=<id>`, or `studio.youtube.com/playlist/<id>/videos`. Prompted interactively when omitted. |
+| `--items` | Include video items in the playlist (`playlistItems.list`, 1 unit per page of 50) with 1-based positions and item IDs. |
+| `--limit` `<count>` | Maximum number of items to fetch when `--items` is set (`1` or greater). |
+
+**Common options**: `--no-input`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist create`
+
+Usage: `ytup playlist create [options]`
+
+Creates a new playlist (`playlists.insert`, 50 quota units, `youtube.force-ssl`).
+
+| Option | Notes |
+| --- | --- |
+| `--title`, `-t` | Required (or prompted). 1 to 150 characters, without `<`, `>`, or `U+2028`. |
+| `--description`, `-d` | At most 5,000 characters, without `<` or `>`. |
+| `--description-file` `<file>` | Read the description from a `.txt` or `.md` file (at most 64 KB). |
+| `--privacy` | `private` (default), `unlisted`, or `public`. |
+| `--language` | Default BCP-47 language code (`snippet.defaultLanguage`). Required when localizations are set. |
+| `--localized-title` `<lang>=<title>` | Localized title (1 to 150 characters); repeatable. |
+| `--localized-description` `<lang>=<text>` | Optional localized description (at most 5,000 characters); repeatable. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
+| `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live creation). |
+
+**Common options**: `--no-input`, `--dry-run` (validates locally and prints the plan without signing in or writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist update`
+
+Usage: `ytup playlist update [options]`
+
+Reads current values from YouTube (`playlists.list`, 1 unit, `youtube.readonly`), previews a before/after diff, preserves untouched `description`, `defaultLanguage`, and `localizations`, and updates the playlist (`playlists.update`, 50 units, `youtube.force-ssl`).
+
+| Option | Notes |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | Playlist ID or URL. Prompted interactively when omitted. |
+| `--title`, `-t` | New title: 1 to 150 characters, without `<`, `>`, or `U+2028`. |
+| `--description`, `-d` | New description: at most 5,000 characters, without `<` or `>`. |
+| `--description-file` `<file>` | Read the new description from a `.txt` or `.md` file. |
+| `--clear-description` | Clear the existing description. |
+| `--privacy` | `private`, `unlisted`, or `public`. |
+| `--language` | Default BCP-47 language code (`snippet.defaultLanguage`). |
+| `--clear-language` | Clear the default language (allowed only when no localizations remain). |
+| `--localized-title` `<lang>=<title>` | Merge a localized title by language; repeatable. |
+| `--localized-description` `<lang>=<text>` | Merge a localized description by language; repeatable. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
+| `--remove-localization` `<lang>` | Remove a localization by BCP-47 language code; repeatable. |
+| `--yes`, `-y` | Skip the confirmation prompt. |
+
+**Common options**: `--no-input`, `--dry-run` (reads with `youtube.readonly` and prints the diff without writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist add`
+
+Usage: `ytup playlist add [options]`
+
+Adds one or more videos to a playlist (`playlistItems.insert`, 50 units per added video, `youtube.force-ssl`).
+
+| Option | Notes |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
+| `--video-id` `<id-or-url>` | One or more YouTube video IDs or URLs; repeatable. Skips videos already in the playlist unless `--allow-duplicates` is set. |
+| `--position` `<number>` | Optional 1-based target position (`1` = first video). Requires Manual ordering in YouTube Studio. Multiple videos insert sequentially starting at `<number>`. |
+| `--allow-duplicates` | Insert videos even if they are already in the playlist. |
+| `--yes`, `-y` | Skip the confirmation prompt. |
+
+**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist remove`
+
+Usage: `ytup playlist remove [options]`
+
+Detaches one or more videos from a playlist (`playlistItems.delete`, 50 units per item, `youtube.force-ssl`). Does not delete the video or the playlist.
+
+| Option | Notes |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
+| `--video-id` `<id-or-url>` | One or more video IDs or URLs to remove from the playlist; repeatable. |
+| `--item-id` `<item-id>` | Specific playlist item ID(s) (from `playlist show --items`) to remove; repeatable. |
+| `--yes`, `-y` | Skip the confirmation prompt. |
+
+**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
+### `ytup playlist move`
+
+Usage: `ytup playlist move [options]`
+
+Moves a video to a new 1-based position in a manually ordered playlist (`playlistItems.update`, `part=snippet`, 50 units, `youtube.force-ssl`).
+
+| Option | Notes |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | Target playlist ID or URL. |
+| `--video-id` `<id-or-url>` | Video ID or URL to move. Don't combine with `--item-id`. |
+| `--item-id` `<item-id>` | Specific playlist item ID (from `playlist show --items`) to move. Required when the same video appears multiple times in the playlist. |
+| `--position` `<number>` | Target 1-based position (`1` = first video). Requires Manual ordering in YouTube Studio. |
+| `--yes`, `-y` | Skip the confirmation prompt. |
+
+**Common options**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
+
 ## `validate` command
 
 Usage: `ytup validate <meta.json>`
@@ -282,4 +411,4 @@ Prints the JSON Schema for metadata files to stdout, or writes it to a file.
 5. Setup overrides (`--profile`, `--client-secret`).
 6. Common options added automatically (`--help`, `-h`, `-?`, `--version` on root, `--verbose`).
 
-Top-level commands are listed in usage order: `auth`, `defaults`, `upload`, `update`, then the `validate` and `schema` helpers.
+Top-level commands are listed in usage order: `auth`, `defaults`, `upload`, `update`, `playlist`, then the `validate` and `schema` helpers.

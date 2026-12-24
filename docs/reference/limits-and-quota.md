@@ -17,7 +17,10 @@ Single reference for all local validation rules enforced by `ytup`, YouTube Data
 | `category` | Numeric ID (such as `"28"`) or well-known category name (such as `"Science & Technology"`). | Optional; YouTube default applies if unset. |
 | `language` | BCP-47 pattern (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`), such as `ko` or `en-US`. Required when `localizations` is non-empty. | Error on `upload`, warning on `validate` (since `--language` or `ytup defaults` can supply it). |
 | `localizations` | Unique BCP-47 keys (compared case-insensitively), each differing from `language`. Every entry requires `title` (1–100 chars, no `<>`) and either `description` or `descriptionFile` (not both; 1–5,000 chars, not whitespace-only, no `<>`). | Each localized description also warns above 5,000 UTF-8 bytes. Sent in the same `videos.insert` call (0 extra quota). |
-| `playlist` | Valid playlist ID shape, or a URL with a `list` query parameter. | |
+| `playlist` | Valid playlist ID shape, a URL with a `list` query parameter, or a Studio playlist URL (`studio.youtube.com/playlist/<id>/...`). | |
+| Playlist `title` (`ytup playlist`) | Required on `playlist create`. **1 to 150 characters**, no `<`, `>`, or Unicode line separator (`U+2028`). | Applies to both default and localized playlist titles. |
+| Playlist `localizations` (`ytup playlist`) | Unique BCP-47 keys differing from `--language`. Every entry requires `title` (1–150 chars); `description` / `descriptionFile` is optional (0–5,000 chars, no `<>`). | Requires `--language` (`snippet.defaultLanguage`) whenever non-empty. |
+| Playlist `--position` (`add` / `move`) | **1-based** integer (`1` or greater; `1` = first video). On `move`, must not exceed current item count. | Requires Manual ordering in YouTube Studio. |
 | `publish.at` | Must be in the future (ISO 8601; local time if no offset). `publish.privacy` must be `public` or unset. | YouTube schedules only public releases; sent as UTC RFC 3339 (`Z`). |
 | Metadata file (`--meta`) | Valid JSON/JSONC, at most **1 MB**, no unknown properties. | Opened through `InputFileGuard`. |
 
@@ -40,8 +43,12 @@ YouTube Data API quota is tracked **per Google Cloud project**:
 | `captions.list` | `youtube.force-ssl` | 50 units |
 | `captions.insert` | `youtube.force-ssl` | 400 units |
 | `captions.update` | `youtube.force-ssl` | 450 units |
-| `playlistItems.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit |
+| `playlists.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit (per page of up to 50) |
+| `playlists.insert` | `youtube.force-ssl` | 50 units |
+| `playlists.update` | `youtube.force-ssl` | 50 units |
+| `playlistItems.list` | `youtube.readonly` or `youtube.force-ssl` | 1 unit (per page of up to 50) |
 | `playlistItems.insert` | `youtube.force-ssl` | 50 units |
+| `playlistItems.update` | `youtube.force-ssl` | 50 units |
 | `playlistItems.delete` | `youtube.force-ssl` | 50 units |
 
 ## YouTube API quirks
@@ -52,6 +59,10 @@ YouTube Data API quota is tracked **per Google Cloud project**:
 - **Caption replacement limits**: `captions.update` enforces a **20 MiB** media limit (larger files up to 100 MiB fail with HTTP 503) and rejects automatic speech recognition (`ASR`) tracks with HTTP 403. `ytup update` enforces 20 MiB locally and skips ASR tracks.
 - **Title Test & Compare lock**: Updating `snippet.title` fails with `UPDATE_TITLE_NOT_ALLOWED_DURING_TEST_AND_COMPARE` while a Title Test & Compare experiment is active in YouTube Studio; `ytup` translates this error with an actionable hint.
 - **Scheduled visibility**: `status.publishAt` is valid only with `privacyStatus: private` and a future UTC timestamp.
+- **Playlist update field clearing**: `playlists.update` always requires `snippet.title` and **clears** `snippet.description`, `snippet.defaultLanguage`, and `localizations` whenever they are omitted (even when `localizations` is omitted from `part`). `ytup playlist update` therefore always reads the live playlist first and re-sends untouched fields.
+- **Playlist keyword tags deprecated**: `playlists.snippet.tags` is deprecated and ignored by YouTube, so `ytup playlist` does not accept `--tags`.
+- **Playlist item ordering (`--position` / `move`)**: Setting or changing `snippet.position` on `playlistItems.insert`/`update` only works when the playlist's **Ordering** is set to **Manual** in YouTube Studio. `ytup playlist move` sends `part=snippet` only so existing `contentDetails.note` values are preserved.
+- **Editable playlists**: Only standard user playlists (`PL` prefix) and legacy favorites (`FL` prefix) can be updated; system playlists return `playlistOperationUnsupported`. `playlists.delete` is intentionally excluded from `ytup`.
 - **7-day Testing token expiry**: While your Google OAuth consent screen stays in **Testing**, Google expires refresh tokens after 7 days (`invalid_grant`). `ytup` detects this and prompts you to run `ytup auth login` again.
 
 ## Unsupported by the public YouTube Data API v3

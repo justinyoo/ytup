@@ -83,6 +83,14 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 `ytup` merges edits onto the video's current YouTube localizations returned by `videos.list`. When removing the last non-default localization, `ytup` sends a map containing only the default language entry so YouTube clears the removed language rather than ignoring an empty `{}` map.
 
+## Playlist localizations
+
+`ytup playlist create` and `ytup playlist update` support the same `--language`, `--localized-title`, `--localized-description`, `--localized-description-file`, and `--remove-localization` options:
+
+- Playlist titles (default and localized) allow **1 to 150 characters** (without `<`, `>`, or `U+2028`).
+- Localized playlist descriptions are **optional** (omitting one stores an empty description).
+- `ytup playlist update` always reads the live playlist first and preserves untouched localizations so editing another field never clears existing translations. See [Managing playlists](playlists.md).
+
 ## Validation rules and YouTube API limitations
 
 - **Multibyte descriptions**: YouTube's current documentation specifies a 5,000-character limit, while older API documentation stated 5,000 UTF-8 bytes (~1,666 Korean/Japanese/Chinese characters). `ytup` errors above 5,000 characters and warns above 5,000 UTF-8 bytes on both default and localized descriptions.
