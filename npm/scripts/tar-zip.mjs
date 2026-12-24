@@ -158,32 +158,58 @@ function parsePaxPath(paxText) {
   return null;
 }
 
-function quoteCmdArg(arg) {
-  return /[\s"&|<>^]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg;
+function resolveWindowsNpmCli() {
+  const candidates = [
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+  ];
+
+  if (process.env.npm_execpath && path.basename(process.env.npm_execpath).toLowerCase() === "npm-cli.js") {
+    candidates.push(process.env.npm_execpath);
+  }
+
+  if (process.env.APPDATA) {
+    candidates.push(path.join(process.env.APPDATA, "npm", "node_modules", "npm", "bin", "npm-cli.js"));
+  }
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (!dir) continue;
+    const candidate = path.join(dir, "node_modules", "npm", "bin", "npm-cli.js");
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(
+    "Unable to locate npm-cli.js on Windows. Ensure Node.js and npm are installed and on PATH.",
+  );
+}
+
+function resolveNpmInvocation(args) {
+  if (process.platform === "win32") {
+    return {
+      command: process.execPath,
+      spawnArgs: [resolveWindowsNpmCli(), ...args],
+    };
+  }
+
+  return {
+    command: "npm",
+    spawnArgs: args,
+  };
 }
 
 /**
- * Runs the npm CLI cross-platform without shell-quoting bugs on Windows paths with spaces.
+ * Runs the npm CLI cross-platform without invoking a shell or cmd.exe quoting.
  */
 export function runNpm(args, options = {}) {
-  if (process.platform === "win32") {
-    const npmCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
-    if (existsSync(npmCli)) {
-      return spawnSync(process.execPath, [npmCli, ...args], {
-        encoding: "utf8",
-        ...options,
-      });
-    }
-
-    const commandLine = `"${["npm.cmd", ...args].map(quoteCmdArg).join(" ")}"`;
-    return spawnSync("cmd.exe", ["/d", "/s", "/c", commandLine], {
-      encoding: "utf8",
-      windowsVerbatimArguments: true,
-      ...options,
-    });
-  }
-
-  return spawnSync("npm", args, {
+  const { command, spawnArgs } = resolveNpmInvocation(args);
+  return spawnSync(command, spawnArgs, {
     encoding: "utf8",
     ...options,
   });
@@ -193,30 +219,10 @@ export function runNpm(args, options = {}) {
  * Asynchronous version of runNpm so an in-process HTTP server (e.g. smoke-registry) can serve requests while npm runs.
  */
 export function runNpmAsync(args, options = {}) {
-  let command;
-  let spawnArgs;
-  let extra = {};
-
-  if (process.platform === "win32") {
-    const npmCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
-    if (existsSync(npmCli)) {
-      command = process.execPath;
-      spawnArgs = [npmCli, ...args];
-    } else {
-      command = "cmd.exe";
-      spawnArgs = ["/d", "/s", "/c", `"${["npm.cmd", ...args].map(quoteCmdArg).join(" ")}"`];
-      extra = { windowsVerbatimArguments: true };
-    }
-  } else {
-    command = "npm";
-    spawnArgs = args;
-  }
+  const { command, spawnArgs } = resolveNpmInvocation(args);
 
   return new Promise((resolve, reject) => {
-    const child = spawn(command, spawnArgs, {
-      ...extra,
-      ...options,
-    });
+    const child = spawn(command, spawnArgs, options);
     let stdout = "";
     let stderr = "";
     if (child.stdout) {
