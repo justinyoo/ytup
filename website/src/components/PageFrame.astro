@@ -1,0 +1,148 @@
+---
+import DefaultPageFrame from '@astrojs/starlight/components/PageFrame.astro';
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import MobileMenuToggle from '@astrojs/starlight/components/MobileMenuToggle.astro';
+import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
+
+const { hasSidebar, sidebar } = Astro.locals.starlightRoute;
+const showMobileDrawer = !hasSidebar && sidebar.length > 0;
+
+const collapseSidebarGroups = (entries: typeof sidebar): typeof sidebar =>
+  entries.map((entry) =>
+    entry.type === 'group'
+      ? { ...entry, collapsed: true, entries: collapseSidebarGroups(entry.entries) }
+      : entry,
+  );
+
+const mobileDrawerSidebar = showMobileDrawer ? collapseSidebarGroups(sidebar) : [];
+---
+
+{hasSidebar ? (
+  <DefaultPageFrame>
+    <slot name="header" slot="header" />
+    <slot name="sidebar" slot="sidebar" />
+    <slot />
+  </DefaultPageFrame>
+) : (
+  <div class="page sl-flex">
+    <header class:list={['header', { 'header--mobile-menu': showMobileDrawer }]}>
+      <slot name="header" />
+    </header>
+    {showMobileDrawer && (
+      <nav
+        class="sidebar ytup-mobile-only-sidebar md:sl-hidden print:hidden"
+        aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}
+      >
+        <MobileMenuToggle />
+        <script>
+          if (!customElements.get('ytup-mobile-sidebar-pane')) {
+            class YtupMobileSidebarPane extends HTMLElement {
+              constructor() {
+                super();
+
+                const desktopMediaQuery = matchMedia('(min-width: 50rem)');
+
+                const syncViewport = () => {
+                  if (desktopMediaQuery.matches) {
+                    try {
+                      if (this.matches(':popover-open')) this.hidePopover();
+                    } catch {}
+                    this.trapFocus(false);
+                  } else {
+                    this.popover = 'auto';
+                  }
+                };
+                syncViewport();
+                desktopMediaQuery.addEventListener('change', syncViewport);
+
+                this.addEventListener('toggle', (event) => {
+                  const toggleEvent = event as ToggleEvent;
+                  this.trapFocus(toggleEvent.newState === 'open');
+                });
+              }
+
+              trapFocus(shouldTrap: boolean) {
+                document
+                  .querySelectorAll<HTMLElement>('.main-frame, .sl-skip-link')
+                  .forEach((el) => {
+                    el.toggleAttribute('inert', shouldTrap);
+                  });
+              }
+            }
+            customElements.define('ytup-mobile-sidebar-pane', YtupMobileSidebarPane);
+          }
+        </script>
+        <ytup-mobile-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
+          <div class="sidebar-content sl-flex">
+            <SidebarSublist sublist={mobileDrawerSidebar} />
+            <div class="md:sl-hidden"><MobileMenuFooter /></div>
+          </div>
+        </ytup-mobile-sidebar-pane>
+      </nav>
+    )}
+    <div class="main-frame"><slot /></div>
+  </div>
+)}
+
+<style>
+  @layer starlight.core {
+    .page {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .header {
+      z-index: var(--sl-z-index-navbar);
+      position: fixed;
+      inset-inline-start: 0;
+      inset-block-start: 0;
+      width: 100%;
+      height: var(--sl-nav-height);
+      border-bottom: 1px solid var(--sl-color-hairline-shade);
+      padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+      padding-inline-end: var(--sl-nav-pad-x);
+      background-color: var(--sl-color-bg-nav);
+    }
+
+    .header--mobile-menu {
+      padding-inline-end: calc(
+        var(--sl-nav-gap) + var(--sl-nav-pad-x) + var(--sl-menu-button-size)
+      );
+    }
+
+    .sidebar-pane {
+      border: unset;
+      padding: unset;
+      height: unset;
+      color: unset;
+
+      position: fixed;
+      z-index: var(--sl-z-index-menu);
+      inset-block: var(--sl-nav-height) 0;
+      inset-inline-start: 0;
+      width: 100%;
+      background-color: var(--sl-color-black);
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+
+    .sidebar-content {
+      height: 100%;
+      min-height: max-content;
+      padding: 1rem var(--sl-sidebar-pad-x) 0;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .main-frame {
+      padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+      padding-inline-start: var(--sl-content-inline-start);
+    }
+
+    @media (min-width: 50rem) {
+      .header--mobile-menu {
+        padding-inline-end: var(--sl-nav-pad-x);
+      }
+    }
+  }
+</style>

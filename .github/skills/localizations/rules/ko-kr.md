@@ -62,7 +62,7 @@ Evaluate your developer documentation by looking for specific markers across str
 #### Tone and Politeness Level (합니다체)
 
 - **The "합니다체" (Hamnida-che) Standard:** Developer docs should use the standard formal-polite register, **합니다체** (the 하십시오체 family, with endings like *~합니다 / ~습니다*). This is the conventional register for Korean technical documentation and is what the Microsoft Korean Localization Style Guide prescribes. Do **not** drop into the more casual **해요체** (endings like *~해요 / ~예요*), which reads too informal for documentation. Keep the register uniform throughout a file.
-- **Direct Imperatives:** English documentation loves direct commands like *"Click here"* or *"Run the following script."* Render these as polite guiding instructions—use either the 합니다체 declarative (**"~를 실행합니다"**) or the polite imperative (**"~를 실행하십시오"**) consistently, rather than blunt commands. Avoid casual forms like "~하세요" when the rest of the document is in 합니다체.
+- **Direct Imperatives:** English documentation loves direct commands like *"Click here"* or *"Run the following script."* Render these as polite guiding instructions—use either the 합니다체 declarative (**"~를 실행합니다"**) or the polite imperative (**"~를 실행하십시오"**) consistently, rather than blunt commands. Avoid casual forms like "~하세요" when the rest of the document is in 합니다체. **Exception — Landing-page hero headlines (`heroTitle`):** Display headlines on marketing/landing pages may use natural polite "~하세요" (e.g., **"터미널에서 YouTube 동영상을 업로드, 수정, 게시하세요."**) instead of stiff "~하십시오", while keeping body copy and technical documentation in 합니다체.
 
 #### Syntactic Readability for Code Logic
 

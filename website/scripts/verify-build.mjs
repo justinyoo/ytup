@@ -58,6 +58,68 @@ function extractIds(html) {
   return ids;
 }
 
+function findHtmlAttributeUrlIndex(
+  html,
+  attrName,
+  { protocol = 'https:', host, pathname, search = null },
+) {
+  let pattern;
+  if (attrName === 'src') {
+    pattern = /\bsrc="([^"]+)"/g;
+  } else if (attrName === 'href') {
+    pattern = /\bhref="([^"]+)"/g;
+  } else {
+    throw new Error(`Unsupported HTML attribute name: ${attrName}`);
+  }
+
+  for (const match of html.matchAll(pattern)) {
+    const rawValue = match[1].replace(/&amp;/g, '&');
+    let parsed;
+    try {
+      parsed = new URL(rawValue);
+    } catch {
+      continue;
+    }
+    if (
+      parsed.protocol === protocol &&
+      parsed.host === host &&
+      parsed.pathname === pathname &&
+      (search === null || parsed.search === search) &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return match.index ?? -1;
+    }
+  }
+  return -1;
+}
+
+function hasHtmlAttributeUrl(html, attrName, matcher) {
+  return findHtmlAttributeUrlIndex(html, attrName, matcher) >= 0;
+}
+
+function hasQuotedUrl(html, { protocol = 'https:', host, pathname }) {
+  for (const match of html.matchAll(/["'](https?:\/\/[^"'\\\s<>]+)["']/g)) {
+    const rawValue = match[1].replace(/&amp;/g, '&');
+    let parsed;
+    try {
+      parsed = new URL(rawValue);
+    } catch {
+      continue;
+    }
+    if (
+      parsed.protocol === protocol &&
+      parsed.host === host &&
+      parsed.pathname === pathname &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const errors = [];
 const cleanBase = SITE_BASE.replace(/\/+$/, '');
 
@@ -193,10 +255,13 @@ for (const file of htmlFiles) {
     const consentDefaultToken =
       "gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })";
     const configToken = `gtag('config', "${gaMeasurementId}")`;
-    const gtagSrcToken = `https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`;
     const consentDefaultIdx = html.indexOf(consentDefaultToken);
     const configIdx = html.indexOf(configToken);
-    const gtagSrcIdx = html.indexOf(gtagSrcToken);
+    const gtagSrcIdx = findHtmlAttributeUrlIndex(html, 'src', {
+      host: 'www.googletagmanager.com',
+      pathname: '/gtag/js',
+      search: `?id=${encodeURIComponent(gaMeasurementId)}`,
+    });
 
     if (consentDefaultIdx < 0 || configIdx < 0 || gtagSrcIdx < 0) {
       errors.push(`${rel}: missing expected GA4 Consent Mode v2 snippet for '${gaMeasurementId}'`);
@@ -208,22 +273,27 @@ for (const file of htmlFiles) {
         errors.push(`${rel}: GA4 Consent Mode v2 default-denied must appear before gtag/js script tag`);
       }
     }
-  } else if (html.includes('googletagmanager.com/gtag/js')) {
+  } else if (
+    hasHtmlAttributeUrl(html, 'src', {
+      host: 'www.googletagmanager.com',
+      pathname: '/gtag/js',
+    })
+  ) {
     errors.push(`${rel}: unexpectedly emitted GA4 script without PUBLIC_GA_MEASUREMENT_ID`);
   }
 
   if (clarityProjectId) {
     if (
-      !html.includes('https://www.clarity.ms/tag/') ||
+      !hasQuotedUrl(html, { host: 'www.clarity.ms', pathname: '/tag/' }) ||
       !html.includes(`"${clarityProjectId}"`) ||
       !html.includes("window.clarity('consentv2'")
     ) {
       errors.push(`${rel}: missing expected deferred Microsoft Clarity Consent API v2 snippet for '${clarityProjectId}'`);
     }
-    if (html.includes('rel="preconnect" href="https://www.clarity.ms"')) {
+    if (hasHtmlAttributeUrl(html, 'href', { host: 'www.clarity.ms', pathname: '/' })) {
       errors.push(`${rel}: must not emit unconditional preconnect to clarity.ms before opt-in consent`);
     }
-  } else if (html.includes('clarity.ms/tag/')) {
+  } else if (hasQuotedUrl(html, { host: 'www.clarity.ms', pathname: '/tag/' })) {
     errors.push(`${rel}: unexpectedly emitted Microsoft Clarity script without PUBLIC_CLARITY_PROJECT_ID`);
   }
 
@@ -388,10 +458,41 @@ for (const locale of ENABLED_LOCALES) {
     errors.push(`${homeRel}: detected SmartyPants en-dash inside <code> CLI flag`);
   }
   if (
-    !homeHtml.includes('https://img.shields.io/npm/v/%40ytup%2Fcli') ||
-    !homeHtml.includes('https://img.shields.io/nuget/v/ytup')
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/npm/v/%40ytup%2Fcli',
+    }) ||
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/nuget/v/ytup',
+    })
   ) {
     errors.push(`${homeRel}: missing expected npm / NuGet shields.io package badges`);
+  }
+  if (
+    !hasHtmlAttributeUrl(homeHtml, 'src', {
+      host: 'img.shields.io',
+      pathname: '/github/stars/justinyoo/ytup',
+    }) ||
+    !hasHtmlAttributeUrl(homeHtml, 'href', {
+      host: 'github.com',
+      pathname: '/sponsors/justinyoo',
+    })
+  ) {
+    errors.push(`${homeRel}: missing expected GitHub stars / Sponsors badges`);
+  }
+  if (
+    !homeHtml.includes('popovertarget="starlight__sidebar"') ||
+    !homeHtml.includes('id="starlight__sidebar"')
+  ) {
+    errors.push(`${homeRel}: missing mobile hamburger menu toggle / sidebar drawer on splash home page`);
+  } else {
+    const mobileDrawerMatch = homeHtml.match(
+      /<ytup-mobile-sidebar-pane\b[^>]*id="starlight__sidebar"[^>]*>([\s\S]*?)<\/ytup-mobile-sidebar-pane>/,
+    );
+    if (!mobileDrawerMatch || /<details\b[^>]*\bopen\b/.test(mobileDrawerMatch[1])) {
+      errors.push(`${homeRel}: splash mobile drawer sidebar sections should start collapsed by default`);
+    }
   }
 }
 

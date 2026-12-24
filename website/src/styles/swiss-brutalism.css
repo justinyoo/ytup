@@ -29,6 +29,7 @@
   --ytup-crimson: #dc2626;
   --ytup-crimson-dark: #b91c1c;
   --ytup-crimson-soft: #fef2f2;
+  --ytup-sponsor: #bf3989;
   --ytup-aside-note: #fffbeb;
   --ytup-aside-tip: #f0fdf4;
   --ytup-aside-caution: #fef2f2;
@@ -760,11 +761,11 @@ starlight-toc a[aria-current='true'] {
   white-space: nowrap;
 }
 
-.ytup-badge-link--version .ytup-badge-label {
+.ytup-badge-col--compact .ytup-badge-label {
   width: 4.5rem;
 }
 
-.ytup-badge-link--downloads .ytup-badge-label {
+.ytup-badge-col--wide .ytup-badge-label {
   width: 8.5rem;
 }
 
@@ -782,13 +783,32 @@ starlight-toc a[aria-current='true'] {
   background: var(--ytup-crimson);
 }
 
-.ytup-badge-link--downloads .ytup-badge-value {
+.ytup-badge-link--downloads .ytup-badge-value,
+.ytup-badge-link--stars .ytup-badge-value {
   background: var(--sl-color-gray-2);
+}
+
+.ytup-badge-link--sponsor .ytup-badge-value {
+  background: var(--ytup-sponsor);
+  color: var(--ytup-surface);
+  padding: 0 0.5rem;
+}
+
+.ytup-badge-value-text {
+  font-family: var(--sl-font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .ytup-badge-link:hover {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ytup-crimson);
+}
+
+.ytup-badge-link--sponsor:hover {
+  box-shadow: 3px 3px 0 var(--ytup-sponsor);
 }
 
 .ytup-badge-link:active {

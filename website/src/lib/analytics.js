@@ -62,6 +62,20 @@ export function hasActiveAnalytics(config) {
 }
 
 /**
+ * Serializes a string as an inline JS literal safe for embedding inside HTML `<script>` blocks.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function serializeInlineJsString(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/**
  * Builds the inline GA4 `gtag` initialization script with Google Consent Mode v2
  * default-denied signals declared before `gtag('config', ...)`.
  *
@@ -79,7 +93,7 @@ export function buildGaBootstrapScript(measurementId) {
     'window.gtag = gtag;',
     "gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });",
     "gtag('js', new Date());",
-    `gtag('config', ${JSON.stringify(safeId)});`,
+    `gtag('config', ${serializeInlineJsString(safeId)});`,
   ].join('\n');
 }
 
@@ -94,7 +108,7 @@ export function buildClarityBootstrapScript(projectId) {
   if (!safeId) {
     throw new Error(`Invalid Microsoft Clarity Project ID: ${projectId}`);
   }
-  return `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(safeId)});`;
+  return `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${serializeInlineJsString(safeId)});`;
 }
 
 /**
@@ -127,7 +141,7 @@ export function buildConsentBootstrapScript({ gaMeasurementId = null, clarityPro
 
   const lines = [
     '(function(){',
-    `var KEY = ${JSON.stringify(CONSENT_STORAGE_KEY)};`,
+    `var KEY = ${serializeInlineJsString(CONSENT_STORAGE_KEY)};`,
     "var GRANTED = 'granted';",
     "var DENIED = 'denied';",
     'var memoryState = null;',
@@ -153,7 +167,7 @@ export function buildConsentBootstrapScript({ gaMeasurementId = null, clarityPro
       "gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });",
       "if (initial === GRANTED) { gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }); }",
       "gtag('js', new Date());",
-      `gtag('config', ${JSON.stringify(safeGaId)});`,
+      `gtag('config', ${serializeInlineJsString(safeGaId)});`,
     );
   }
 

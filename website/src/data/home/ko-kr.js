@@ -11,7 +11,7 @@
 export const homeCopy = {
   ariaIntro: '소개',
   eyebrow: 'YouTube 게시용 CLI',
-  heroTitle: '터미널에서 YouTube 동영상을 업로드, 수정, 게시하십시오.',
+  heroTitle: '터미널에서 YouTube 동영상을 업로드, 수정, 게시하세요.',
   heroLead:
     '먼저 YouTube 제한 사항에 맞춰 유효성을 검사한 뒤 자동 재개 기능으로 비공개 업로드하고, 썸네일·자막·재생목록·다국어 현지화를 관리합니다. `--dry-run`과 `--json`으로 안전하게 자동화할 수 있습니다.',
   primaryCta: '시작하기 →',

@@ -14,15 +14,20 @@ import {
  * @returns {string}
  */
 export function stripInlineMarkdown(text) {
-  return text
+  let plain = text
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/(\*\*|__)(.*?)\1/g, '$2')
-    .replace(/(\*|_)(.*?)\1/g, '$2')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/(\*|_)(.*?)\1/g, '$2');
+
+  let previous;
+  do {
+    previous = plain;
+    plain = plain.replace(/<[^<>]+>/g, '');
+  } while (plain !== previous);
+
+  return plain.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /**

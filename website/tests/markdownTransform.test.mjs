@@ -23,9 +23,15 @@ import {
   renderStarlightTabsHtml,
   rewriteBodyLinksAndCallouts,
   rewriteLinkTarget,
+  stripInlineMarkdown,
   transformPortableDoc,
   wrapTablesHtml,
 } from '../src/lib/markdownTransform.js';
+
+test('stripInlineMarkdown removes nested and unclosed HTML tags completely', () => {
+  assert.equal(stripInlineMarkdown('Hello <<script>script>world</script> <img'), 'Hello world img');
+  assert.equal(stripInlineMarkdown('Safe <a href="x">**link**</a> and <script'), 'Safe link and script');
+});
 
 test('transformPortableDoc extracts H1 title, strips duplicate H1, and derives plain-text description', () => {
   const raw = [
