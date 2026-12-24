@@ -6,6 +6,8 @@
 [![Downloads no npm](https://img.shields.io/npm/d18m/%40ytup%2Fcli?logo=npm&label=npm%20downloads)](https://www.npmjs.com/package/@ytup/cli)
 [![Versão no NuGet](https://img.shields.io/nuget/v/ytup?logo=nuget&label=NuGet)](https://www.nuget.org/packages/ytup)
 [![Downloads no NuGet](https://img.shields.io/nuget/dt/ytup?logo=nuget&label=NuGet%20downloads)](https://www.nuget.org/packages/ytup)
+[![Estrelas no GitHub](https://img.shields.io/github/stars/justinyoo/ytup?style=flat&logo=github&label=GitHub%20stars)](https://github.com/justinyoo/ytup)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/justinyoo)
 
 O `ytup` é uma ferramenta de linha de comando em .NET 11 que envia, atualiza e publica vídeos no YouTube diretamente do terminal, sem precisar navegar pelo YouTube Studio. Você pode usá-lo de três maneiras:
 

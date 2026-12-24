@@ -6,6 +6,8 @@
 [![npm ダウンロード数](https://img.shields.io/npm/d18m/%40ytup%2Fcli?logo=npm&label=npm%20downloads)](https://www.npmjs.com/package/@ytup/cli)
 [![NuGet バージョン](https://img.shields.io/nuget/v/ytup?logo=nuget&label=NuGet)](https://www.nuget.org/packages/ytup)
 [![NuGet ダウンロード数](https://img.shields.io/nuget/dt/ytup?logo=nuget&label=NuGet%20downloads)](https://www.nuget.org/packages/ytup)
+[![GitHub スター](https://img.shields.io/github/stars/justinyoo/ytup?style=flat&logo=github&label=GitHub%20stars)](https://github.com/justinyoo/ytup)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/justinyoo)
 
 `ytup` は、YouTube Studio で画面を操作することなく、ターミナルから YouTube 動画のアップロード、更新、公開を行える .NET 11 コマンドラインツールです。次の 3 つの方法で操作できます。
 
