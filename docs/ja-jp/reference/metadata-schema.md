@@ -92,14 +92,57 @@ ytup upload --video demo.mp4 --meta video.json --dry-run
 - プロファイルのアップロード既定値 (`ytup defaults`) は `ytup update` では**一切**適用されません。
 - `--meta` で `"description": ""` または `"tags": []` を指定すると、YouTube 上の該当フィールドがクリアされます。
 
+### `ytup playlist create` および `ytup playlist update` 実行時
+
+- **`playlist create`**: **CLI オプション > JSON メタデータ (`--meta`) > 対話プロンプト > 組み込み既定値 (`privacy: private`)**。
+- **`playlist update`**: **CLI オプション > JSON メタデータ (`--meta`) > YouTube の現在値**。`--meta` で `"description": ""` または `"language": ""` を指定すると、YouTube 上の該当フィールドがクリアされます (`"language": ""` はローカライズが 1 件も残っていない場合のみ指定可能)。
+
+## 再生リストメタデータ JSON (`--meta`)
+
+再生リストコマンド (`ytup playlist create` および `ytup playlist update`) は、YouTube の再生リストのルール (最大 150 文字のタイトル、任意のローカライズ説明文、非推奨の `tags` はなし) に合わせた専用の JSON Schema ([`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)) を使用します。
+
+```json
+{
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json",
+  "title": "Sample Playlist",
+  "descriptionFile": "description.md",
+  "privacy": "private",
+  "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "샘플 재생목록",
+      "descriptionFile": "description-ko.md"
+    }
+  }
+}
+```
+
+動作するサンプルフィクスチャが [`samples/playlist.json`](../../../samples/playlist.json) にコミットされています。YouTube に接続せずにローカルで検証・プレビューできます。
+
+```bash
+ytup validate --playlist samples/playlist.json
+ytup playlist create --meta samples/playlist.json --dry-run
+```
+
+| フィールド | 型 | 説明 |
+| --- | --- | --- |
+| `$schema` | `string` | エディターの補完・検証に使う JSON Schema の URL または相対パス (任意)。 |
+| `title` | `string` | 再生リストのタイトル (1–150 文字、`<`、`>`、`U+2028` は不可)。`playlist create` では必須です。 |
+| `description` | `string` | インラインの説明文 (最大 5,000 文字、`<` と `>` は不可)。`descriptionFile` と併用不可。`playlist update` で `""` を指定するとクリアされます。 |
+| `descriptionFile` | `string` | `.txt` または `.md` 形式の説明文ファイルのパス (最大 64 KB)。JSON ファイルからの相対パスとして解決されます。`description` と併用不可。 |
+| `privacy` | `string` | `"private"` (作成時の既定値)、`"unlisted"`、または `"public"`。 |
+| `language` | `string` | BCP-47 言語コード (`snippet.defaultLanguage`)。`localizations` 指定時は必須です。ローカライズが 1 件も残っていない場合、`playlist update` で `""` を指定するとクリアされます。 |
+| `localizations` | `object` | 一意の BCP-47 言語コードをキーとし、`{ "title": string, "description"?: string, "descriptionFile"?: string }` を値とするマップ。各エントリに `title` が必須で、`description` と `descriptionFile` は任意かつ併用不可です。 |
+
 ## JSON Schema の利用と生成
 
-スキーマは C# の `VideoMetadata` レコードから `System.Text.Json.Schema.JsonSchemaExporter` で直接生成され、[`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) としてコミットされています (コミット済みファイルがモデルと乖離するとテストが失敗します)。
+各スキーマは C# の `VideoMetadata` および `PlaylistMetadata` レコードから `System.Text.Json.Schema.JsonSchemaExporter` で直接生成され、[`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json) および [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json) としてコミットされています (いずれかのコミット済みファイルがモデルと乖離するとテストが失敗します)。
 
-ローカルファイルを生成せずにエディター補完を使うには、`"$schema"` にホスト版ドキュメント URL (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`) または GitHub の Raw URL (`https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json`) を指定してください。
+ローカルファイルを生成せずにエディター補完を使うには、`"$schema"` にホスト版ドキュメント URL (`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` または `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`) または GitHub の Raw URL を指定してください。
 
-オフライン編集を行う場合やインストール済み `ytup` のバージョンに厳密に合わせたい場合は、ローカルコピーを生成して `"$schema"` に `"./ytup.schema.json"` を指定します。
+オフライン編集を行う場合やインストール済み `ytup` のバージョンに厳密に合わせたい場合は、ローカルコピーを生成します。
 
 ```bash
 ytup schema --output ytup.schema.json
+ytup schema --playlist --output ytup-playlist.schema.json
 ```

@@ -14,6 +14,7 @@ Diátaxis 프레임워크에 따라 정리된 `ytup` 문서입니다. 초기 설
 
 - [동영상 업로드](guides/uploading.md) — 대화형 프롬프트, CLI 옵션, JSON 메타데이터, 업로드 재개, `--restart`
 - [업로드된 동영상 수정](guides/updating.md) — 변경 전후 비교(Diff)를 통해 메타데이터, 다국어 현지화, 썸네일, 자막, 재생목록, 공개 상태 수정
+- [플레이리스트 관리](guides/playlists.md) — 재생목록 조회, 확인, 생성, 수정 및 재생목록 동영상 추가, 제거, 순서 변경
 - [프로필과 업로드 기본값](guides/profiles-and-defaults.md) — 프로필별 재사용 가능한 기본값으로 여러 Google 계정과 YouTube 채널 관리
 - [다국어 제목·설명 관리](guides/localizations.md) — 다국어 메타데이터 작성, 병합, 수정, 제거
 - [스크립트와 자동화](guides/automation.md) — `--no-input`, `--yes`, 범위 지정 `--dry-run`, 기계 판독 가능한 `--json` 출력, 종료 코드
@@ -21,7 +22,7 @@ Diátaxis 프레임워크에 따라 정리된 `ytup` 문서입니다. 초기 설
 
 ## 레퍼런스
 
-- [명령어 및 옵션](reference/commands.md) — 명령어별 옵션 표(`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), 공통 옵션, 환경 변수, 옵션 정렬 순서, 종료 코드
+- [명령어 및 옵션](reference/commands.md) — 명령어별 옵션 표(`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), 공통 옵션, 환경 변수, 옵션 정렬 순서, 종료 코드
 - [JSON 메타데이터와 스키마](reference/metadata-schema.md) — 메타데이터 파일 구조, 필드 병합 우선순위, 경로 해석, VS Code 스키마 자동 완성
 - [YouTube API 제한과 할당량](reference/limits-and-quota.md) — 유효성 검사 규칙, 태그 및 설명 특이 사항, 자막 제한, 일일 할당량 및 OAuth 권한 범위 표, API 제약 사항
 

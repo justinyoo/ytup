@@ -38,20 +38,20 @@ ytup update \
 ```
 
 - `--no-input` はすべてのプロンプトを無効にし、ブラウザーも一切開きません。必須値が不足している場合や未サインインの場合は、終了コード `2` または `3` で終了します。
-- 対話ターミナルがない場合や `--json` を指定した場合は、`--yes` (`upload`、`update`) または `--force` (別のクライアント ID を置き換える場合の `auth init`、`auth remove`) を明示的に指定しない限り、破壊的操作や YouTube への実際の書き込みを実行しません。
-- **`--no-input` に対応するコマンド**: `auth init`、`auth remove`、`upload`、`update`。その他のコマンドは、`--json` 指定時または TTY なしでの実行時に自動的に非対話で動作します (ただし、`auth login` はサインインが必要な場合にユーザーの OAuth 同意のためにブラウザーを開きます)。
+- 対話ターミナルがない場合や `--json` を指定した場合は、`--yes` (`upload`、`update`、`playlist create`/`update`/`add`/`remove`/`move`) または `--force` (別のクライアント ID を置き換える場合の `auth init`、`auth remove`) を明示的に指定しない限り、破壊的操作や YouTube への実際の書き込みを実行しません。
+- **`--no-input` に対応するコマンド**: `auth init`、`auth remove`、`upload`、`update`、およびすべての `playlist` サブコマンド (`list`、`show`、`create`、`update`、`add`、`remove`、`move`)。その他のコマンドは、`--json` 指定時または TTY なしでの実行時に自動的に非対話で動作します (ただし、`auth login` はサインインが必要な場合にユーザーの OAuth 同意のためにブラウザーを開きます)。
 
 ## 対象コマンド限定の `--dry-run`
 
 `--dry-run` は、ファイル、状態、または YouTube への変更をプレビューする変更系コマンドでのみサポートされています。
 
-- **対応コマンド**: `upload`、`update`、`auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`。
-- **非対応コマンド**: 読み取り専用コマンド (`auth status`、`auth list`、`defaults show`、`validate`、`schema`)、および `auth login` (対話的な OAuth フロー)、`auth switch` (アクティブプロファイル参照の単一切り替え)。
+- **対応コマンド**: `upload`、`update`、`playlist create`、`playlist update`、`playlist add`、`playlist remove`、`playlist move`、`auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`。
+- **非対応コマンド**: 読み取り専用コマンド (`auth status`、`auth list`、`defaults show`、`playlist list`、`playlist show`、`validate`、`schema`)、および `auth login` (対話的な OAuth フロー)、`auth switch` (アクティブプロファイル参照の単一切り替え)。
 
 ドライラン時のネットワーク通信と書き込みの保証:
 
-- `upload --dry-run` およびローカルの `auth`/`defaults --dry-run` コマンドは**サインイン不要**で、外部サービスへ接続せず、`~/.ytup` にも一切書き込みません。
-- `update --dry-run` は読み取り権限 (`youtube.readonly`、字幕検査が必要な場合は `youtube.force-ssl` も追加) でサインインし、YouTube の現在値を取得して変更前後の差分を計算しますが、書き込みは一切行いません。
+- `upload --dry-run`、`playlist create --dry-run`、およびローカルの `auth`/`defaults --dry-run` コマンドは**サインイン不要**で、外部サービスへ接続せず、`~/.ytup` にも一切書き込みません。
+- `update --dry-run` および `playlist update`/`add`/`remove`/`move --dry-run` は読み取り権限 (`youtube.readonly`、動画の字幕検査が必要な場合は `youtube.force-ssl` も追加) でサインインし、YouTube の現在値を取得して変更前後の差分を計算しますが、書き込みは一切行いません。
 
 ## 機械可読な `--json`
 

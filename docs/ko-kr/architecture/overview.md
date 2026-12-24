@@ -63,8 +63,8 @@ flowchart TB
     Api --> Up
 ```
 
-- **`src/YouTubeUpload.Core`**: 메타데이터 모델(`VideoMetadata`), System.Text.Json 소스 생성 컨텍스트 및 JSON Schema 내보내기, 동영상/재생목록 참조 파싱, 병합과 유효성 검사, 프로필 이름/구성/기본값 저장소, 업로드·수정 플래너 및 오케스트레이터, `IYouTubeClient`와 `GoogleYouTubeClient`, OAuth, 보안 기본 요소를 포함합니다.
-- **`src/YouTubeUpload.Cli`**: System.CommandLine 명령어(`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), Spectre.Console 프롬프트 및 렌더러, 소스 생성 `--json` 출력 모델(`CliJsonModels.cs` / `CliJsonContext.cs`), `.NET tool` 패키징을 담당합니다.
+- **`src/YouTubeUpload.Core`**: 메타데이터 모델(`VideoMetadata`), System.Text.Json 소스 생성 컨텍스트 및 JSON Schema 내보내기, 동영상/재생목록 참조 파싱, 병합과 유효성 검사, 프로필 이름/구성/기본값 저장소, 업로드·수정·재생목록(`Playlists/`) 플래너 및 오케스트레이터, `IYouTubeClient`와 `GoogleYouTubeClient`, OAuth, 보안 기본 요소를 포함합니다.
+- **`src/YouTubeUpload.Cli`**: System.CommandLine 명령어(`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), Spectre.Console 프롬프트 및 렌더러, 소스 생성 `--json` 출력 모델(`CliJsonModels.cs` / `CliJsonContext.cs`), `.NET tool` 패키징을 담당합니다.
 - **`npm/`**: `YouTubeUpload.Cli`가 생성한 여섯 개의 자체 포함 RID 바이너리를 재사용하는 무종속성 Node.js 런처(`@ytup/cli`)와 패키징·스모크 테스트 스크립트를 제공합니다([배포 및 릴리스](distribution-and-release.md) 참고).
 - **`skills/`** 및 루트 플러그인 매니페스트: 네 개의 독립형 에이전트 스킬(`ytup-setup`, `ytup-prepare`, `ytup-upload`, `ytup-update`), 레퍼런스 문서, Vally 역량 평가(Eval), 크로스 에이전트 마켓플레이스·플러그인 매니페스트를 포함합니다.
 - **`website/`**: GitHub Pages에 배포되는 Astro + Starlight 정적 문서 웹사이트입니다. 사용자 지정 Content Layer 로더(`website/src/loaders/ytupDocsLoader.ts`)가 `docs/`를 단일 진실 공급원(SSOT)으로 직접 읽어 상대 링크, 콜아웃, 동기화 설치/셸 탭, Mermaid 다이어그램, 표 스크롤 래퍼를 변환하며, `sync-assets.mjs`가 `/schemas/ytup.schema.json`을 게시하고 `starlight-llms-txt`가 `/llms*.txt`를 생성합니다.
@@ -83,8 +83,8 @@ flowchart TB
 
 ### 메타데이터 모델, 스키마 및 샘플 픽스처
 
-- `VideoMetadata`는 System.Text.Json 소스 생성으로 역직렬화되는 C# 레코드입니다. JSON Schema는 `System.Text.Json.Schema.JsonSchemaExporter`로 같은 레코드에서 생성하고 설명과 YouTube 제한을 주석으로 달아 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)에 커밋합니다. 커밋된 파일이 모델과 어긋나면 `SchemaTests`가 실패합니다.
-- [`samples/video.json`](../../../samples/video.json)은 완전한 로컬 드라이 런 픽스처(10초 테스트 동영상, `description.md`, `description-ko.md`, 한국어 현지화, 1280×720 썸네일, 영어·한국어 자막, 만료되는 예약 없음)를 제공합니다. 샘플 동영상은 ffmpeg의 `testsrc2` 패턴과 440 Hz 톤으로 생성했습니다.
+- `VideoMetadata`와 `PlaylistMetadata`는 System.Text.Json 소스 생성으로 역직렬화되는 C# 레코드입니다. 각 JSON Schema는 `System.Text.Json.Schema.JsonSchemaExporter`로 같은 레코드에서 생성하고 설명과 YouTube 제한을 주석으로 달아 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)과 [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)에 커밋합니다. 커밋된 파일 중 하나라도 모델과 어긋나면 `SchemaTests`가 실패합니다.
+- [`samples/video.json`](../../../samples/video.json)과 [`samples/playlist.json`](../../../samples/playlist.json)은 완전한 로컬 드라이 런 픽스처(10초 테스트 동영상, `description.md`, `description-ko.md`, 한국어 현지화, 1280×720 썸네일, 영어·한국어 자막, 만료되는 예약 없음)를 제공합니다. 샘플 동영상은 ffmpeg의 `testsrc2` 패턴과 440 Hz 톤으로 생성했습니다.
 
   ```bash
   ffmpeg \

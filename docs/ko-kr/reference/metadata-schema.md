@@ -92,14 +92,57 @@ ytup upload --video demo.mp4 --meta video.json --dry-run
 - `ytup update`에서는 프로필 업로드 기본값(`ytup defaults`)을 **절대** 적용하지 않습니다.
 - `--meta`에 `"description": ""` 또는 `"tags": []`를 설정하면 YouTube의 해당 필드를 비웁니다.
 
+### `ytup playlist create` 및 `ytup playlist update` 실행 시
+
+- **`playlist create`**: **CLI 옵션 > JSON 메타데이터(`--meta`) > 대화형 프롬프트 > 내장 기본값(`privacy: private`)**.
+- **`playlist update`**: **CLI 옵션 > JSON 메타데이터(`--meta`) > 현재 YouTube 값**. `--meta`에 `"description": ""` 또는 `"language": ""`를 설정하면 YouTube의 해당 필드를 비웁니다(`"language": ""`는 남은 다국어 현지화가 없을 때만 허용).
+
+## 재생목록 메타데이터 JSON(`--meta`)
+
+재생목록 명령어(`ytup playlist create`, `ytup playlist update`)는 YouTube의 재생목록 규칙(150자 제목, 선택적 다국어 설명, 사용 중단된 `tags` 제외)에 맞춘 전용 JSON Schema([`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json))를 사용합니다.
+
+```json
+{
+  "$schema": "https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json",
+  "title": "Sample Playlist",
+  "descriptionFile": "description.md",
+  "privacy": "private",
+  "language": "en",
+  "localizations": {
+    "ko": {
+      "title": "샘플 재생목록",
+      "descriptionFile": "description-ko.md"
+    }
+  }
+}
+```
+
+동작하는 샘플 픽스처가 [`samples/playlist.json`](../../../samples/playlist.json)에 커밋되어 있습니다. YouTube에 연결하지 않고 로컬에서 유효성을 검사하고 미리 볼 수 있습니다.
+
+```bash
+ytup validate --playlist samples/playlist.json
+ytup playlist create --meta samples/playlist.json --dry-run
+```
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `$schema` | `string` | 편집기 자동 완성과 유효성 검사를 위한 선택적 JSON Schema URL 또는 상대 경로. |
+| `title` | `string` | 재생목록 제목(1~150자, `<`, `>`, `U+2028` 사용 불가). `playlist create` 시 필수. |
+| `description` | `string` | 인라인 설명(최대 5,000자, `<` 및 `>` 사용 불가). `descriptionFile`과 함께 지정할 수 없습니다. `playlist update`에서 `""`로 설정하면 필드를 비웁니다. |
+| `descriptionFile` | `string` | `.txt` 또는 `.md` 설명 파일 경로(최대 64 KB, 해당 JSON 파일을 기준으로 상대 경로 해석). `description`과 함께 지정할 수 없습니다. |
+| `privacy` | `string` | `"private"`(생성 시 기본값), `"unlisted"` 또는 `"public"`. |
+| `language` | `string` | BCP-47 언어 코드(`snippet.defaultLanguage`). `localizations`를 지정하면 필수입니다. 남은 다국어 현지화가 없을 때 `playlist update`에서 `""`로 설정하면 필드를 비웁니다. |
+| `localizations` | `object` | 고유한 BCP-47 언어 코드를 `{ "title": string, "description"?: string, "descriptionFile"?: string }`에 매핑하는 객체. 모든 항목에 `title`이 필수이며, `description`과 `descriptionFile`은 선택 사항이고 함께 지정할 수 없습니다. |
+
 ## JSON Schema 사용 및 생성
 
-스키마는 `System.Text.Json.Schema.JsonSchemaExporter`를 통해 C# `VideoMetadata` 레코드에서 직접 생성되어 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)에 커밋됩니다(커밋된 파일이 모델과 어긋나면 테스트가 실패합니다).
+각 스키마는 `System.Text.Json.Schema.JsonSchemaExporter`를 통해 C# `VideoMetadata`와 `PlaylistMetadata` 레코드에서 직접 생성되어 [`schemas/ytup.schema.json`](../../../schemas/ytup.schema.json)과 [`schemas/ytup-playlist.schema.json`](../../../schemas/ytup-playlist.schema.json)에 커밋됩니다(커밋된 파일 중 하나라도 모델과 어긋나면 테스트가 실패합니다).
 
-로컬 파일을 생성하지 않고 바로 편집기 자동 완성을 사용하려면 `"$schema"`에 호스팅 문서 URL(`https://justinyoo.github.io/ytup/schemas/ytup.schema.json`) 또는 GitHub 원본 URL(`https://raw.githubusercontent.com/justinyoo/ytup/main/schemas/ytup.schema.json`)을 지정하십시오.
+로컬 파일을 먼저 생성하지 않고 편집기 자동 완성을 사용하려면 `"$schema"`에 호스팅 문서 URL(`https://justinyoo.github.io/ytup/schemas/ytup.schema.json` 또는 `https://justinyoo.github.io/ytup/schemas/ytup-playlist.schema.json`)이나 GitHub 원본 URL을 지정하십시오.
 
-오프라인에서 편집하거나 현재 설치된 `ytup` 버전에 정확히 맞추려면 로컬 사본을 생성하고 `"$schema"`를 `"./ytup.schema.json"`으로 지정합니다.
+오프라인에서 편집하거나 현재 설치된 `ytup` 버전에 정확히 맞추려면 로컬 사본을 생성합니다.
 
 ```bash
 ytup schema --output ytup.schema.json
+ytup schema --playlist --output ytup-playlist.schema.json
 ```

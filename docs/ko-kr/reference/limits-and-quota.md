@@ -17,9 +17,12 @@
 | `category` | 숫자 ID(예: `"28"`) 또는 잘 알려진 카테고리 이름(예: `"Science & Technology"`). | 선택 사항. 미지정 시 YouTube 기본값이 적용됩니다. |
 | `language` | BCP-47 패턴(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$`, 예: `ko`, `en-US`). `localizations`가 비어 있지 않으면 필수. | `upload`에서는 오류, `validate`에서는 경고(`--language`나 `ytup defaults`로 공급 가능). |
 | `localizations` | 대소문자를 구분하지 않고 고유한 BCP-47 키, 각 키는 `language`와 달라야 함. 모든 항목에 `title`(1~100자, `<>` 불가)과 `description` 또는 `descriptionFile` 중 하나(동시 지정 불가, 1~5,000자, 공백 전용 불가, `<>` 불가) 필수. | 각 다국어 설명도 5,000 UTF-8 바이트 초과 시 경고. 동일한 `videos.insert` 호출로 전송됨(추가 할당량 0단위). |
-| `playlist` | 유효한 재생목록 ID 형식 또는 `list` 쿼리 매개변수가 있는 URL. | |
+| `playlist` | 유효한 재생목록 ID 형식, `list` 쿼리 매개변수가 있는 URL 또는 Studio 재생목록 URL(`studio.youtube.com/playlist/<id>/...`). | |
+| 재생목록 `title`(`ytup playlist`) | `playlist create` 시 필수. **1~150자**, `<`, `>`, 유니코드 줄 구분자(`U+2028`) 사용 불가. | 기본 및 다국어 재생목록 제목 모두에 적용됩니다. |
+| 재생목록 `localizations`(`ytup playlist`) | `--language`와 다른 고유한 BCP-47 키. 모든 항목에 `title`(1~150자) 필수, `description`/`descriptionFile`은 선택 사항(0~5,000자, `<>` 불가). | 비어 있지 않으면 `--language`(`snippet.defaultLanguage`)가 필수입니다. |
+| 재생목록 `--position`(`add`/`move`) | **1부터 시작하는** 정수(`1` 이상, `1` = 첫 번째 동영상). `move`에서는 현재 항목 수를 초과할 수 없음. | YouTube Studio에서 수동(Manual) 정렬이 필요합니다. |
 | `publish.at` | 미래 시점이어야 함(ISO 8601, 오프셋 생략 시 로컬 시간). `publish.privacy`는 `public`이거나 미지정이어야 함. | YouTube 예약 공개는 공개(public) 게시에만 지원되며 UTC RFC 3339(`Z`) 형식으로 전송됩니다. |
-| 메타데이터 파일(`--meta`) | 유효한 JSON/JSONC, 최대 **1 MB**, 알 수 없는 속성 금지. | `InputFileGuard`를 통해 열립니다. |
+| 메타데이터 파일(`--meta`) | 유효한 JSON/JSONC, 최대 **1 MB**, 알 수 없는 속성 금지(동영상: `ytup.schema.json`, 재생목록: `ytup-playlist.schema.json`). | `InputFileGuard`를 통해 열립니다. `ytup validate [--playlist]`로 로컬에서 검사할 수 있습니다. |
 
 오류가 발생하면 명령어가 종료 코드 `2`로 중단됩니다. 경고는 요약 이전에 표시되며 업로드나 수정을 중단하지 않습니다.
 
@@ -40,8 +43,12 @@ YouTube Data API 할당량은 **Google Cloud 프로젝트 단위**로 집계됩�
 | `captions.list` | `youtube.force-ssl` | 50단위 |
 | `captions.insert` | `youtube.force-ssl` | 400단위 |
 | `captions.update` | `youtube.force-ssl` | 450단위 |
-| `playlistItems.list` | `youtube.readonly` 또는 `youtube.force-ssl` | 1단위 |
+| `playlists.list` | `youtube.readonly` 또는 `youtube.force-ssl` | 페이지당 1단위(최대 50개) |
+| `playlists.insert` | `youtube.force-ssl` | 50단위 |
+| `playlists.update` | `youtube.force-ssl` | 50단위 |
+| `playlistItems.list` | `youtube.readonly` 또는 `youtube.force-ssl` | 페이지당 1단위(최대 50개) |
 | `playlistItems.insert` | `youtube.force-ssl` | 50단위 |
+| `playlistItems.update` | `youtube.force-ssl` | 50단위 |
 | `playlistItems.delete` | `youtube.force-ssl` | 50단위 |
 
 ## YouTube API 특이 사항
@@ -52,6 +59,10 @@ YouTube Data API 할당량은 **Google Cloud 프로젝트 단위**로 집계됩�
 - **자막 교체 제한**: `captions.update`는 **20 MiB** 미디어 제한을 적용하며(20 MiB 초과~100 MiB 파일은 HTTP 503으로 실패) 자동 음성 인식(`ASR`) 트랙 교체 시 HTTP 403으로 거부합니다. `ytup update`는 로컬에서 20 MiB 제한을 검사하고 ASR 트랙은 건너뜁니다.
 - **제목 테스트 및 비교(Title Test & Compare) 잠금**: YouTube Studio에서 제목 테스트 및 비교 실험이 진행 중일 때는 `snippet.title` 수정이 `UPDATE_TITLE_NOT_ALLOWED_DURING_TEST_AND_COMPARE` 오류로 실패합니다. `ytup`은 이 오류를 실행 가능한 안내 문구로 변환해 표시합니다.
 - **예약 공개 상태**: `status.publishAt`은 `privacyStatus: private` 및 미래 UTC 타임스탬프와 함께 지정할 때만 유효합니다.
+- **재생목록 수정 시 필드 초기화**: `playlists.update`는 항상 `snippet.title`을 요구하며, 생략된 `snippet.description`, `snippet.defaultLanguage`, `localizations`를 모두 **초기화**합니다(`part`에서 `localizations`를 생략한 경우에도 마찬가지). 따라서 `ytup playlist update`는 항상 실시간 재생목록을 먼저 읽고 변경하지 않은 필드를 다시 전송합니다.
+- **재생목록 키워드 태그 사용 중단**: `playlists.snippet.tags`는 사용 중단(Deprecated)되어 YouTube에서 무시하므로 `ytup playlist`는 `--tags`를 지원하지 않습니다.
+- **재생목록 항목 정렬(`--position` / `move`)**: `playlistItems.insert`/`update`에서 `snippet.position`을 설정하거나 변경하는 기능은 YouTube Studio에서 재생목록의 **정렬 순서**(Ordering)가 **수동**(Manual)으로 설정되어 있을 때만 동작합니다. `ytup playlist move`는 기존 `contentDetails.note` 값을 보존하기 위해 `part=snippet`만 전송합니다.
+- **수정 가능한 재생목록**: 표준 사용자 재생목록(`PL` 접두사)과 레거시 즐겨찾기(`FL` 접두사)만 수정할 수 있으며, 시스템 재생목록은 `playlistOperationUnsupported`를 반환합니다. `playlists.delete`는 `ytup`에서 의도적으로 제외했습니다.
 - **테스트 상태 7일 토큰 만료**: Google OAuth 동의 화면이 **테스트**(Testing) 상태인 동안 Google은 7일 후 리프레시 토큰을 만료시킵니다(`invalid_grant`). `ytup`은 이를 감지해 `ytup auth login`을 다시 실행하도록 안내합니다.
 
 ## 공개 YouTube Data API v3에서 지원하지 않는 기능

@@ -14,6 +14,7 @@ Documentación de `ytup` organizada según el marco Diátaxis: comienza por la c
 
 - [Subir vídeos](guides/uploading.md) — preguntas interactivas, opciones de CLI, metadatos JSON, reanudación y `--restart`
 - [Actualizar vídeos ya subidos](guides/updating.md) — edita metadatos, localizaciones, miniaturas, subtítulos, listas de reproducción y visibilidad con diffs antes/después
+- [Gestionar listas de reproducción](guides/playlists.md) — enumera, inspecciona, crea y actualiza listas de reproducción, y añade, retira o reordena sus vídeos
 - [Perfiles y valores predeterminados de subida](guides/profiles-and-defaults.md) — gestiona varias cuentas de Google y canales de YouTube con valores predeterminados reutilizables por perfil
 - [Títulos y descripciones localizados](guides/localizations.md) — redacta, combina, actualiza y elimina metadatos multilingües
 - [Scripts y automatización](guides/automation.md) — `--no-input`, `--yes`, `--dry-run` acotado, salida `--json` legible por máquina y códigos de salida
@@ -21,7 +22,7 @@ Documentación de `ytup` organizada según el marco Diátaxis: comienza por la c
 
 ## Referencia
 
-- [Comandos y opciones](reference/commands.md) — tablas de opciones por comando (`auth`, `defaults`, `upload`, `update`, `validate`, `schema`), opciones comunes, variables de entorno, orden de opciones y códigos de salida
+- [Comandos y opciones](reference/commands.md) — tablas de opciones por comando (`auth`, `defaults`, `upload`, `update`, `playlist`, `validate`, `schema`), opciones comunes, variables de entorno, orden de opciones y códigos de salida
 - [Metadatos JSON y esquema](reference/metadata-schema.md) — estructura del archivo de metadatos, precedencia de combinación de campos, resolución de rutas y autocompletado del esquema en VS Code
 - [Límites y cuota de la API de YouTube](reference/limits-and-quota.md) — reglas de validación, particularidades de etiquetas y descripciones, límites de subtítulos, tabla de cuota diaria y ámbitos OAuth, y limitaciones de la API
 

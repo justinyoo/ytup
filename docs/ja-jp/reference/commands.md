@@ -20,6 +20,13 @@
 | [`ytup defaults clear`](#ytup-defaults-clear) | プロファイルのアップロード既定値をすべて、または項目指定でクリアします。 |
 | [`ytup upload`](#upload-コマンド) | ローカル検証、自動再開対応の非公開アップロード、各種アセットの添付、公開または予約公開を実行します。 |
 | [`ytup update`](#update-コマンド) | YouTube の現在値を読み取り、変更前後の差分をプレビューしたうえでアップロード済み動画を編集します。 |
+| [`ytup playlist list`](#ytup-playlist-list) | サインイン中のチャンネルが所有する再生リストを一覧表示します。 |
+| [`ytup playlist show`](#ytup-playlist-show) | 再生リストのメタデータ、ローカライズ、および任意で動画アイテムを表示します。 |
+| [`ytup playlist create`](#ytup-playlist-create) | タイトル、説明文、公開設定、言語、ローカライズを指定して新しい再生リストを作成します。 |
+| [`ytup playlist update`](#ytup-playlist-update) | 再生リストの現在値を読み取り、差分をプレビューしたうえでメタデータやローカライズを編集します。 |
+| [`ytup playlist add`](#ytup-playlist-add) | 1 本以上の動画を再生リストに追加します (任意で 1 始まりの位置を指定可能)。 |
+| [`ytup playlist remove`](#ytup-playlist-remove) | 動画 ID または再生リストのアイテム ID を指定して再生リストから 1 本以上の動画を削除します。 |
+| [`ytup playlist move`](#ytup-playlist-move) | 手動並べ替えの再生リスト内で動画を新しい 1 始まりの位置に移動します。 |
 | [`ytup validate`](#validate-コマンド) | JSON メタデータファイルをスキーマと YouTube の制限に対してローカルで検証します。 |
 | [`ytup schema`](#schema-コマンド) | メタデータファイル用の JSON Schema を標準出力に表示するかファイルに書き出します。 |
 
@@ -31,10 +38,10 @@
 | `--verbose` | 全コマンド | 詳細な診断ログを出力します (トークンやシークレットは引き続きマスクされます)。 |
 | `--version` | ルート (`ytup`) | インストールされている CLI のバージョンを表示します (`ytup --version`)。 |
 | `--json` | `schema` 以外すべて | 機械可読な JSON を標準出力に書き出します ([スクリプトと自動化](../guides/automation.md#機械可読な---json)を参照)。 |
-| `--dry-run` | 変更系コマンド | `auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`、`upload`、`update` で書き込みを行わずに変更をプレビューします。 |
-| `--no-input` | `auth init`、`auth remove`、`upload`、`update` | プロンプト表示やブラウザー起動を一切行いません。必須値や確認フラグが不足している場合は終了コード `2` または `3` で終了します。 |
-| `--profile <name>` | プロファイル対応コマンド | `auth` (`list` を除く)、`defaults`、`upload`、`update` の対象プロファイル (ケバブケース)。`auth switch` と `auth remove` では必須です。[`YTUP_PROFILE`](#環境変数) を上書きします。 |
-| `--client-secret <path>` | OAuth 系コマンドおよび `validate` | `auth login`/`status`/`logout`/`remove`、`upload`、`update`、`validate` で使用するデスクトップ アプリ用 `client_secret.json` のパス。[`YTUP_CLIENT_SECRET`](#環境変数) を上書きします (`auth init` は位置引数を使用)。 |
+| `--dry-run` | 変更系コマンド | `auth init`、`auth logout`、`auth remove`、`defaults set`、`defaults clear`、`upload`、`update`、および `playlist create`/`update`/`add`/`remove`/`move` で書き込みを行わずに変更をプレビューします。 |
+| `--no-input` | `auth init`、`auth remove`、`upload`、`update`、`playlist *` | プロンプト表示やブラウザー起動を一切行いません。必須値や確認フラグが不足している場合は終了コード `2` または `3` で終了します。 |
+| `--profile <name>` | プロファイル対応コマンド | `auth` (`list` を除く)、`defaults`、`upload`、`update`、`playlist` の対象プロファイル (ケバブケース)。`auth switch` と `auth remove` では必須です。[`YTUP_PROFILE`](#環境変数) を上書きします。 |
+| `--client-secret <path>` | OAuth 系コマンドおよび `validate` | `auth login`/`status`/`logout`/`remove`、`upload`、`update`、`playlist`、`validate` で使用するデスクトップ アプリ用 `client_secret.json` のパス。[`YTUP_CLIENT_SECRET`](#環境変数) を上書きします (`auth init` は位置引数を使用)。 |
 
 ## `auth` コマンド
 
@@ -229,26 +236,152 @@ YouTube から現在値を読み取り、変更前後の差分とクォータ見
 
 **共通オプション**: `--no-input`、`--dry-run` (読み取り権限でサインインし、書き込まずに差分を表示)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
+## `playlist` コマンド
+
+YouTube 再生リストを一覧表示、確認、作成、更新し、動画アイテムを管理します。再生リストの削除 (`playlists.delete`) は意図的に除外しています。
+
+### `ytup playlist list`
+
+使用法: `ytup playlist list [options]`
+
+サインイン中のチャンネルが所有する再生リストを一覧表示します (`playlists.list`、`youtube.readonly`、50 件ごとの 1 ページあたり 1 クォータユニット)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--privacy` | 公開設定で再生リストを絞り込みます (`private`、`unlisted`、または `public`)。 |
+| `--limit` `<count>` | 取得する再生リストの最大件数 (`1` 以上)。 |
+
+**共通オプション**: `--no-input`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist show`
+
+使用法: `ytup playlist show [options]`
+
+再生リストのメタデータ、ローカライズ、および任意で動画アイテムを表示します (`youtube.readonly`)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 再生リスト ID、`youtube.com/playlist?list=<id>`、または `studio.youtube.com/playlist/<id>/videos`。省略した場合は対話プロンプトで入力を求めます。 |
+| `--items` | 再生リスト内の動画アイテム (`playlistItems.list`、50 件ごとの 1 ページあたり 1 ユニット) を 1 始まりの位置とアイテム ID 付きで表示します。 |
+| `--limit` `<count>` | `--items` 指定時に取得するアイテムの最大件数 (`1` 以上)。 |
+
+**共通オプション**: `--no-input`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist create`
+
+使用法: `ytup playlist create [options]`
+
+新しい再生リストを作成します (`playlists.insert`、50 クォータユニット、`youtube.force-ssl`)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--meta`、`-m` `<file>` | 再生リスト用の JSON メタデータファイル (`ytup-playlist.schema.json`)。ファイル内の相対パスはそのフォルダー基準で解決されます。CLI オプションが値を上書きします。 |
+| `--title`、`-t` | 必須 (または `--meta`/プロンプトから指定)。1～150 文字 (`<`、`>`、`U+2028` は使用不可)。 |
+| `--description`、`-d` | 最大 5,000 文字 (`<` と `>` は使用不可)。 |
+| `--description-file` `<file>` | 説明文を `.txt` または `.md` ファイル (最大 64 KB) から読み込みます。 |
+| `--privacy` | `private` (既定値)、`unlisted`、または `public`。 |
+| `--language` | 既定の BCP-47 言語コード (`snippet.defaultLanguage`)。ローカライズを設定する場合は必須です。 |
+| `--localized-title` `<lang>=<title>` | ローカライズタイトル (1～150 文字、繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
+| `--localized-description` `<lang>=<text>` | 任意のローカライズ説明文 (最大 5,000 文字、繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
+| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます (繰り返し指定可能)。`--meta` と言語単位でマージされます。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします (`--no-input` または `--json` で実際に作成する際に必須)。 |
+
+**共通オプション**: `--no-input`、`--dry-run` (サインインも書き込みも行わずにローカル検証と計画表示を実施)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist update`
+
+使用法: `ytup playlist update [options]`
+
+YouTube から現在値を読み取り (`playlists.list`、1 ユニット、`youtube.readonly`)、変更前後の差分をプレビューし、未変更の `description`、`defaultLanguage`、`localizations` を保持したうえで再生リストを更新します (`playlists.update`、50 ユニット、`youtube.force-ssl`)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 再生リスト ID または URL。省略した場合は対話プロンプトで入力を求めます。 |
+| `--meta`、`-m` `<file>` | 再生リスト用の JSON メタデータファイル (`ytup-playlist.schema.json`)。相対パスはそのフォルダー基準で解決されます。CLI オプションが値を上書きし、`"description": ""` または `"language": ""` を指定すると該当フィールドがクリアされます。 |
+| `--title`、`-t` | 新しいタイトル: 1～150 文字 (`<`、`>`、`U+2028` は使用不可)。 |
+| `--description`、`-d` | 新しい説明文: 最大 5,000 文字 (`<` と `>` は使用不可)。 |
+| `--description-file` `<file>` | 新しい説明文を `.txt` または `.md` ファイルから読み込みます。 |
+| `--clear-description` | 既存の説明文をクリアします。 |
+| `--privacy` | `private`、`unlisted`、または `public`。 |
+| `--language` | 既定の BCP-47 言語コード (`snippet.defaultLanguage`)。 |
+| `--clear-language` | 既定言語をクリアします (ローカライズが 1 件も残っていない場合のみ許可)。 |
+| `--localized-title` `<lang>=<title>` | 言語単位でローカライズタイトルをマージします (繰り返し指定可能)。 |
+| `--localized-description` `<lang>=<text>` | 言語単位でローカライズ説明文をマージします (繰り返し指定可能)。 |
+| `--localized-description-file` `<lang>=<file>` | ローカライズ説明文を `.txt` または `.md` ファイルから読み込みます (繰り返し指定可能)。 |
+| `--remove-localization` `<lang>` | BCP-47 言語コードを指定してローカライズを削除します (繰り返し指定可能)。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+
+**共通オプション**: `--no-input`、`--dry-run` (`youtube.readonly` で読み取り、書き込まずに差分を表示)、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist add`
+
+使用法: `ytup playlist add [options]`
+
+1 本以上の動画を再生リストに追加します (`playlistItems.insert`、追加する動画 1 本あたり 50 ユニット、`youtube.force-ssl`)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
+| `--video-id` `<id-or-url>` | 1 本以上の YouTube 動画 ID または URL (繰り返し指定可能)。`--allow-duplicates` を指定しない限り、再生リストに既に含まれている動画はスキップされます。 |
+| `--position` `<number>` | 任意の 1 始まりの挿入位置 (`1` = 先頭の動画)。YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。複数の動画は `<number>` から順に挿入されます。 |
+| `--allow-duplicates` | 再生リストに既に含まれている動画でも重複して追加します。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+
+**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist remove`
+
+使用法: `ytup playlist remove [options]`
+
+1 本以上の動画を再生リストから切り離します (`playlistItems.delete`、1 アイテムあたり 50 ユニット、`youtube.force-ssl`)。動画本体や再生リスト自体は削除しません。
+
+| オプション | 備考 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
+| `--video-id` `<id-or-url>` | 再生リストから削除する 1 本以上の動画 ID または URL (繰り返し指定可能)。 |
+| `--item-id` `<item-id>` | 削除する特定の再生リストアイテム ID (`playlist show --items` で取得、繰り返し指定可能)。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+
+**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
+### `ytup playlist move`
+
+使用法: `ytup playlist move [options]`
+
+手動並べ替えの再生リスト内で動画を新しい 1 始まりの位置に移動します (`playlistItems.update`、`part=snippet`、50 ユニット、`youtube.force-ssl`)。
+
+| オプション | 備考 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 対象の再生リスト ID または URL。 |
+| `--video-id` `<id-or-url>` | 移動する動画の ID または URL。`--item-id` とは併用できません。 |
+| `--item-id` `<item-id>` | 移動する特定の再生リストアイテム ID (`playlist show --items` で取得)。同じ動画が再生リスト内に複数回含まれている場合は必須です。 |
+| `--position` `<number>` | 移動先の 1 始まりの位置 (`1` = 先頭の動画)。YouTube Studio で手動 (Manual) 並べ替えの設定が必要です。 |
+| `--yes`、`-y` | 確認プロンプトをスキップします。 |
+
+**共通オプション**: `--no-input`、`--dry-run`、`--json`、`--profile`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
+
 ## `validate` コマンド
 
-使用法: `ytup validate <meta.json>`
+使用法: `ytup validate [--playlist] <meta.json>`
 
-サインインもアップロードも行わずに、メタデータファイルをスキーマと YouTube の制限に対してローカルで検証します。
+サインインも YouTube への通信も行わずに、動画または再生リストのメタデータファイルをそれぞれのスキーマと YouTube の制限に対してローカルで検証します。
 
-| 引数 | 備考 |
+| 引数 / オプション | 備考 |
 | --- | --- |
 | `<meta.json>` | 必須。検証する JSON メタデータファイルのパス。 |
+| `--playlist` | 動画メタデータではなく、再生リスト用スキーマ (`ytup-playlist.schema.json`) と再生リストの制限に対して検証します。 |
 
 **共通オプション**: `--json`、`--client-secret` ([共通オプション](#共通オプション)を参照)。
 
 ## `schema` コマンド
 
-使用法: `ytup schema [--output <file>]`
+使用法: `ytup schema [--playlist] [--output <file>]`
 
-メタデータファイル用の JSON Schema を標準出力に表示するか、ファイルに書き出します。
+動画または再生リストのメタデータファイル用の JSON Schema を標準出力に表示するか、ファイルに書き出します。
 
 | オプション | 備考 |
 | --- | --- |
+| `--playlist` | 動画メタデータ用スキーマではなく、再生リストメタデータ用スキーマ (`ytup-playlist.schema.json`) を出力します。 |
 | `--output`、`-o` `<file>` | 生成したスキーマを標準出力ではなく `<file>` に書き出します。 |
 
 **共通オプション**: `--help`、`--verbose` (`--json` と `--dry-run` は非対応。[共通オプション](#共通オプション)を参照)。
@@ -282,4 +415,4 @@ YouTube から現在値を読み取り、変更前後の差分とクォータ見
 5. セットアップ上書き (`--profile`、`--client-secret`)。
 6. 自動追加される共通オプション (`--help`、`-h`、`-?`、ルートの `--version`、`--verbose`)。
 
-トップレベルコマンドは利用順に並んでいます (`auth`、`defaults`、`upload`、`update`、その後にヘルパーの `validate` と `schema`)。
+トップレベルコマンドは利用順に並んでいます (`auth`、`defaults`、`upload`、`update`、`playlist`、その後にヘルパーの `validate` と `schema`)。

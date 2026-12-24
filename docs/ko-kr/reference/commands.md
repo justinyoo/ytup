@@ -20,6 +20,13 @@
 | [`ytup defaults clear`](#ytup-defaults-clear) | 프로필의 전체 또는 선택한 업로드 기본값을 초기화합니다. |
 | [`ytup upload`](#upload-명령어) | 유효성을 검사하고 자동 재개 기능으로 비공개 업로드한 뒤 썸네일·자막·재생목록을 첨부하여 게시하거나 예약 공개합니다. |
 | [`ytup update`](#update-명령어) | 현재 YouTube 값을 읽어 변경 전후 비교(Diff)를 미리 본 뒤 업로드된 동영상을 수정합니다. |
+| [`ytup playlist list`](#ytup-playlist-list) | 로그인된 채널이 소유한 재생목록을 조회합니다. |
+| [`ytup playlist show`](#ytup-playlist-show) | 재생목록의 메타데이터, 다국어 현지화 및 선택적으로 동영상 항목을 표시합니다. |
+| [`ytup playlist create`](#ytup-playlist-create) | 제목, 설명, 공개 상태, 언어, 다국어 현지화를 지정해 새 재생목록을 생성합니다. |
+| [`ytup playlist update`](#ytup-playlist-update) | 현재 재생목록 값을 읽어 변경 전후 비교를 미리 본 뒤 재생목록 메타데이터나 다국어 현지화를 수정합니다. |
+| [`ytup playlist add`](#ytup-playlist-add) | 하나 이상의 동영상을 재생목록에 추가합니다(선택적 1부터 시작하는 위치 지정 가능). |
+| [`ytup playlist remove`](#ytup-playlist-remove) | 동영상 ID 또는 재생목록 항목 ID로 재생목록에서 하나 이상의 동영상을 제거합니다. |
+| [`ytup playlist move`](#ytup-playlist-move) | 수동 정렬된 재생목록에서 동영상을 새로운 1부터 시작하는 위치로 이동합니다. |
 | [`ytup validate`](#validate-명령어) | JSON 메타데이터 파일을 스키마와 YouTube 제한 사항에 맞춰 로컬에서 검사합니다. |
 | [`ytup schema`](#schema-명령어) | 메타데이터 파일용 JSON Schema를 출력하거나 파일로 저장합니다. |
 
@@ -31,10 +38,10 @@
 | `--verbose` | 모든 명령어 | 상세 진단 로그를 출력합니다(토큰과 보안 비밀번호는 계속 마스킹됨). |
 | `--version` | 루트(`ytup`) | 설치된 CLI 버전을 출력합니다(`ytup --version`). |
 | `--json` | `schema` 제외 전체 | 기계 판독 가능한 JSON 출력을 stdout으로 기록합니다. [스크립트와 자동화](../guides/automation.md#기계-판독-가능한---json)를 참고하십시오. |
-| `--dry-run` | 상태 변경 명령어 | `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, `update`에서 실제로 기록하지 않고 변경 사항을 미리 봅니다. |
-| `--no-input` | `auth init`, `auth remove`, `upload`, `update` | 프롬프트를 표시하거나 브라우저를 열지 않습니다. 필수 값이나 확인 플래그가 누락되면 종료 코드 `2` 또는 `3`으로 종료합니다. |
-| `--profile <name>` | 프로필 지원 명령어 | `auth`(`list` 제외), `defaults`, `upload`, `update`의 대상 프로필(kebab-case)을 지정합니다. `auth switch`와 `auth remove`에서는 필수입니다. [`YTUP_PROFILE`](#환경-변수)보다 우선합니다. |
-| `--client-secret <path>` | OAuth 및 `validate` | `auth login`/`status`/`logout`/`remove`, `upload`, `update`, `validate`에서 사용할 데스크톱 앱 `client_secret.json` 경로입니다. [`YTUP_CLIENT_SECRET`](#환경-변수)보다 우선합니다(`auth init`은 위치 인수를 사용함). |
+| `--dry-run` | 상태 변경 명령어 | `auth init`, `auth logout`, `auth remove`, `defaults set`, `defaults clear`, `upload`, `update` 및 `playlist create`/`update`/`add`/`remove`/`move`에서 실제로 기록하지 않고 변경 사항을 미리 봅니다. |
+| `--no-input` | `auth init`, `auth remove`, `upload`, `update`, `playlist *` | 프롬프트를 표시하거나 브라우저를 열지 않습니다. 필수 값이나 확인 플래그가 누락되면 종료 코드 `2` 또는 `3`으로 종료합니다. |
+| `--profile <name>` | 프로필 지원 명령어 | `auth`(`list` 제외), `defaults`, `upload`, `update`, `playlist`의 대상 프로필(kebab-case)을 지정합니다. `auth switch`와 `auth remove`에서는 필수입니다. [`YTUP_PROFILE`](#환경-변수)보다 우선합니다. |
+| `--client-secret <path>` | OAuth 및 `validate` | `auth login`/`status`/`logout`/`remove`, `upload`, `update`, `playlist`, `validate`에서 사용할 데스크톱 앱 `client_secret.json` 경로입니다. [`YTUP_CLIENT_SECRET`](#환경-변수)보다 우선합니다(`auth init`은 위치 인수를 사용함). |
 
 ## `auth` 명령어
 
@@ -229,26 +236,152 @@ YouTube에서 현재 값을 읽어 변경 전후 비교(Diff)와 예상 할당�
 
 **공통 옵션**: `--no-input`, `--dry-run`(읽기 권한으로 로그인해 쓰기 없이 변경 전후 비교만 출력), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
+## `playlist` 명령어
+
+YouTube 재생목록을 조회, 확인, 생성, 수정하고 동영상 항목을 관리합니다. 재생목록 삭제(`playlists.delete`)는 의도적으로 제외되어 있습니다.
+
+### `ytup playlist list`
+
+사용법: `ytup playlist list [options]`
+
+로그인된 채널이 소유한 재생목록을 조회합니다(`playlists.list`, `youtube.readonly`, 50개 페이지당 할당량 1단위).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--privacy` | 공개 상태로 재생목록 필터링: `private`, `unlisted` 또는 `public`. |
+| `--limit` `<count>` | 반환할 최대 재생목록 수(`1` 이상). |
+
+**공통 옵션**: `--no-input`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist show`
+
+사용법: `ytup playlist show [options]`
+
+재생목록의 메타데이터, 다국어 현지화 및 선택적으로 동영상 항목을 표시합니다(`youtube.readonly`).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 재생목록 ID, `youtube.com/playlist?list=<id>` 또는 `studio.youtube.com/playlist/<id>/videos`. 생략하면 대화형으로 입력받습니다. |
+| `--items` | 재생목록의 동영상 항목을 포함합니다(`playlistItems.list`, 50개 페이지당 1단위, 1부터 시작하는 위치와 항목 ID 포함). |
+| `--limit` `<count>` | `--items` 지정 시 가져올 최대 항목 수(`1` 이상). |
+
+**공통 옵션**: `--no-input`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist create`
+
+사용법: `ytup playlist create [options]`
+
+새 재생목록을 생성합니다(`playlists.insert`, 할당량 50단위, `youtube.force-ssl`).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--meta`, `-m` `<file>` | JSON 재생목록 메타데이터 파일(`ytup-playlist.schema.json`). 파일 안의 상대 경로는 해당 JSON 파일의 폴더를 기준으로 해석되며, CLI 옵션이 파일 값보다 우선합니다. |
+| `--title`, `-t` | 필수(또는 `--meta`/프롬프트로 제공). 1~150자, `<`, `>`, `U+2028` 사용 불가. |
+| `--description`, `-d` | 최대 5,000자, `<` 및 `>` 사용 불가. |
+| `--description-file` `<file>` | `.txt` 또는 `.md` 파일에서 설명을 읽어 옵니다(최대 64 KB). |
+| `--privacy` | `private`(기본값), `unlisted` 또는 `public`. |
+| `--language` | 기본 BCP-47 언어 코드(`snippet.defaultLanguage`). 다국어 현지화를 지정하면 필수입니다. |
+| `--localized-title` `<lang>=<title>` | 다국어 제목(1~150자, 반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
+| `--localized-description` `<lang>=<text>` | 선택적 다국어 설명(최대 5,000자, 반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
+| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다(반복 지정 가능). `--meta`와 언어별로 병합됩니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다(`--no-input`이나 `--json`으로 실제 생성할 때 필수). |
+
+**공통 옵션**: `--no-input`, `--dry-run`(로그인이나 쓰기 없이 로컬에서 유효성을 검사하고 계획을 출력), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist update`
+
+사용법: `ytup playlist update [options]`
+
+YouTube에서 현재 값을 읽어(`playlists.list`, 1단위, `youtube.readonly`) 변경 전후 비교를 미리 보고, 변경하지 않은 `description`, `defaultLanguage`, `localizations`를 보존한 채 재생목록을 수정합니다(`playlists.update`, 50단위, `youtube.force-ssl`).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 재생목록 ID 또는 URL. 생략하면 대화형으로 입력받습니다. |
+| `--meta`, `-m` `<file>` | JSON 재생목록 메타데이터 파일(`ytup-playlist.schema.json`). 상대 경로는 해당 JSON 파일의 폴더를 기준으로 해석됩니다. CLI 옵션이 파일 값보다 우선하며, `"description": ""` 또는 `"language": ""`로 해당 필드를 비울 수 있습니다. |
+| `--title`, `-t` | 새 제목: 1~150자, `<`, `>`, `U+2028` 사용 불가. |
+| `--description`, `-d` | 새 설명: 최대 5,000자, `<` 및 `>` 사용 불가. |
+| `--description-file` `<file>` | `.txt` 또는 `.md` 파일에서 새 설명을 읽어 옵니다. |
+| `--clear-description` | 기존 설명을 비웁니다. |
+| `--privacy` | `private`, `unlisted` 또는 `public`. |
+| `--language` | 기본 BCP-47 언어 코드(`snippet.defaultLanguage`). |
+| `--clear-language` | 기본 언어를 비웁니다(남은 다국어 현지화가 없을 때만 허용). |
+| `--localized-title` `<lang>=<title>` | 언어별 다국어 제목을 병합합니다(반복 지정 가능). |
+| `--localized-description` `<lang>=<text>` | 언어별 다국어 설명을 병합합니다(반복 지정 가능). |
+| `--localized-description-file` `<lang>=<file>` | `.txt` 또는 `.md` 파일에서 다국어 설명을 읽어 옵니다(반복 지정 가능). |
+| `--remove-localization` `<lang>` | BCP-47 언어 코드로 다국어 현지화 항목을 제거합니다(반복 지정 가능). |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+
+**공통 옵션**: `--no-input`, `--dry-run`(`youtube.readonly`로 조회해 쓰기 없이 변경 전후 비교만 출력), `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist add`
+
+사용법: `ytup playlist add [options]`
+
+재생목록에 하나 이상의 동영상을 추가합니다(`playlistItems.insert`, 추가된 동영상당 50단위, `youtube.force-ssl`).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
+| `--video-id` `<id-or-url>` | 하나 이상의 YouTube 동영상 ID 또는 URL(반복 지정 가능). `--allow-duplicates`를 지정하지 않으면 이미 재생목록에 있는 동영상은 건너뜁니다. |
+| `--position` `<number>` | 1부터 시작하는 선택적 대상 위치(`1` = 첫 번째 동영상). YouTube Studio에서 수동(Manual) 정렬이 설정되어 있어야 합니다. 여러 동영상은 `<number>`부터 순차적으로 삽입됩니다. |
+| `--allow-duplicates` | 이미 재생목록에 있는 동영상도 중복 삽입합니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+
+**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist remove`
+
+사용법: `ytup playlist remove [options]`
+
+재생목록에서 하나 이상의 동영상을 분리합니다(`playlistItems.delete`, 항목당 50단위, `youtube.force-ssl`). 동영상이나 재생목록 자체는 삭제하지 않습니다.
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
+| `--video-id` `<id-or-url>` | 재생목록에서 제거할 하나 이상의 동영상 ID 또는 URL(반복 지정 가능). |
+| `--item-id` `<item-id>` | 제거할 특정 재생목록 항목 ID(`playlist show --items`에서 확인, 반복 지정 가능). |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+
+**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
+### `ytup playlist move`
+
+사용법: `ytup playlist move [options]`
+
+수동 정렬된 재생목록에서 동영상을 새로운 1부터 시작하는 위치로 이동합니다(`playlistItems.update`, `part=snippet`, 50단위, `youtube.force-ssl`).
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--playlist-id` `<id-or-url>` | 대상 재생목록 ID 또는 URL. |
+| `--video-id` `<id-or-url>` | 이동할 동영상 ID 또는 URL. `--item-id`와 함께 지정할 수 없습니다. |
+| `--item-id` `<item-id>` | 이동할 특정 재생목록 항목 ID(`playlist show --items`에서 확인). 같은 동영상이 재생목록에 여러 번 포함되어 있을 때 필수입니다. |
+| `--position` `<number>` | 1부터 시작하는 대상 위치(`1` = 첫 번째 동영상). YouTube Studio에서 수동 정렬이 설정되어 있어야 합니다. |
+| `--yes`, `-y` | 확인 프롬프트를 건너뜁니다. |
+
+**공통 옵션**: `--no-input`, `--dry-run`, `--json`, `--profile`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
+
 ## `validate` 명령어
 
-사용법: `ytup validate <meta.json>`
+사용법: `ytup validate [--playlist] <meta.json>`
 
-로그인이나 업로드 없이 로컬에서 메타데이터 파일을 스키마와 YouTube 제한 사항에 맞춰 검사합니다.
+로그인하거나 YouTube를 호출하지 않고 로컬에서 동영상 또는 재생목록 메타데이터 파일을 해당 스키마와 YouTube 제한 사항에 맞춰 검사합니다.
 
-| 인수 | 설명 |
+| 인수 / 옵션 | 설명 |
 | --- | --- |
 | `<meta.json>` | 유효성을 검사할 JSON 메타데이터 파일의 필수 경로입니다. |
+| `--playlist` | 동영상 메타데이터 대신 재생목록 스키마(`ytup-playlist.schema.json`)와 재생목록 제한 사항에 맞춰 유효성을 검사합니다. |
 
 **공통 옵션**: `--json`, `--client-secret`([공통 옵션](#공통-옵션) 참고).
 
 ## `schema` 명령어
 
-사용법: `ytup schema [--output <file>]`
+사용법: `ytup schema [--playlist] [--output <file>]`
 
-메타데이터 파일용 JSON Schema를 stdout으로 출력하거나 파일에 기록합니다.
+동영상 또는 재생목록 메타데이터 파일용 JSON Schema를 stdout으로 출력하거나 파일에 기록합니다.
 
 | 옵션 | 설명 |
 | --- | --- |
+| `--playlist` | 동영상 메타데이터 스키마 대신 재생목록 메타데이터 스키마(`ytup-playlist.schema.json`)를 출력합니다. |
 | `--output`, `-o` `<file>` | 생성된 스키마를 stdout 대신 `<file>`에 기록합니다. |
 
 **공통 옵션**: `--help`, `--verbose`(`--json`과 `--dry-run`은 지원하지 않음, [공통 옵션](#공통-옵션) 참고).
@@ -282,4 +415,4 @@ YouTube에서 현재 값을 읽어 변경 전후 비교(Diff)와 예상 할당�
 5. 설정 재정의(`--profile`, `--client-secret`).
 6. 자동 추가되는 공통 옵션(`--help`, `-h`, `-?`, 루트의 `--version`, `--verbose`).
 
-최상위 명령어는 사용 순서인 `auth`, `defaults`, `upload`, `update`, 그리고 보조 도구인 `validate`, `schema` 순으로 나열됩니다.
+최상위 명령어는 사용 순서인 `auth`, `defaults`, `upload`, `update`, `playlist`, 그리고 보조 도구인 `validate`, `schema` 순으로 나열됩니다.

@@ -83,6 +83,14 @@ ytup update --video-id dQw4w9WgXcQ --remove-localization ja
 
 `ytup` 会将修改合并到 `videos.list` 返回的视频当前 YouTube 本地化映射上。当移除最后一个非默认本地化语言时，`ytup` 会发送仅包含默认语言条目的映射，以确保 YouTube 真正清除该语言而不是忽略空映射 `{}`。
 
+## 播放列表本地化内容
+
+`ytup playlist create` 和 `ytup playlist update` 同样支持 `--language`、`--localized-title`、`--localized-description`、`--localized-description-file` 和 `--remove-localization` 选项：
+
+- 播放列表标题（默认标题及本地化标题）允许 **1 至 150 个字符**（不能包含 `<`、`>` 或 `U+2028`）。
+- 播放列表的本地化简介为**可选项**（省略时会保存为空简介）。
+- `ytup playlist update` 始终先读取线上播放列表并保留未修改的本地化内容，因此编辑其他字段绝不会清空现有译文。详见[管理播放列表](playlists.md)。
+
 ## 验证规则与 YouTube API 限制
 
 - **多字节简介**：YouTube 当前文档规定的上限为 5,000 个字符，而早期 API 文档曾写为 5,000 UTF-8 字节（约 1,666 个中文/日文/韩文字符）。因此，`ytup` 对默认简介和本地化简介都在超过 5,000 个字符时报错误，在超过 5,000 UTF-8 字节时发警告。
