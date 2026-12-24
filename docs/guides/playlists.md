@@ -51,6 +51,21 @@ ytup playlist create \
 
 Replace `--dry-run` with `--yes` (or confirm interactively) to create the playlist (`playlists.insert`, 50 units, `youtube.force-ssl`). Omitting `--privacy` defaults to `private`.
 
+You can also store playlist metadata in a schema-validated JSON file (see [`samples/playlist.json`](../../samples/playlist.json) and [JSON metadata and schema](../reference/metadata-schema.md#playlist-metadata-json---meta)) and pass `--meta` to `playlist create` or `playlist update` (CLI flags override JSON values):
+
+```bash
+ytup validate --playlist playlist.json
+
+ytup playlist create \
+  --meta playlist.json \
+  --dry-run
+
+ytup playlist update \
+  --playlist-id PL1234567890abcd \
+  --meta playlist.json \
+  --dry-run
+```
+
 ## Updating playlist metadata
 
 `ytup playlist update` reads the current playlist state (`playlists.list`, 1 unit, `youtube.readonly`), displays a before/after diff, and applies changes in a single `playlists.update` call (50 units, `youtube.force-ssl`):

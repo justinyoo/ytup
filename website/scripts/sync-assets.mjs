@@ -12,6 +12,10 @@ const copies = [
     to: resolve(websiteRoot, 'public/schemas/ytup.schema.json'),
   },
   {
+    from: resolve(repoRoot, 'schemas/ytup-playlist.schema.json'),
+    to: resolve(websiteRoot, 'public/schemas/ytup-playlist.schema.json'),
+  },
+  {
     from: resolve(repoRoot, 'assets/icon.svg'),
     to: resolve(websiteRoot, 'public/favicon.svg'),
   },

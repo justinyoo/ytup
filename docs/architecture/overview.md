@@ -83,8 +83,8 @@ The tool's name, `ytup`, is defined once as `AppName` in [`Directory.Build.props
 
 ### Metadata model, schema, and sample fixture
 
-- `VideoMetadata` is a C# record deserialized via System.Text.Json source generation. The JSON Schema is generated from the same record using `System.Text.Json.Schema.JsonSchemaExporter`, annotated with descriptions and YouTube limits, and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json). `SchemaTests` fails if the committed file drifts from the model.
-- [`samples/video.json`](../../samples/video.json) provides a complete local dry-run fixture (10-second test video, `description.md`, `description-ko.md`, Korean localization, 1280×720 thumbnail, English and Korean captions, no expiring schedule). The video was generated with ffmpeg's `testsrc2` pattern and a 440 Hz tone:
+- `VideoMetadata` and `PlaylistMetadata` are C# records deserialized via System.Text.Json source generation. Their JSON Schemas are generated from the same records using `System.Text.Json.Schema.JsonSchemaExporter`, annotated with descriptions and YouTube limits, and committed as [`schemas/ytup.schema.json`](../../schemas/ytup.schema.json) and [`schemas/ytup-playlist.schema.json`](../../schemas/ytup-playlist.schema.json). `SchemaTests` fails if either committed file drifts from its model.
+- [`samples/video.json`](../../samples/video.json) and [`samples/playlist.json`](../../samples/playlist.json) provide complete local dry-run fixtures (10-second test video, `description.md`, `description-ko.md`, Korean localization, 1280×720 thumbnail, English and Korean captions, no expiring schedule). The video was generated with ffmpeg's `testsrc2` pattern and a 440 Hz tone:
 
   ```bash
   ffmpeg \

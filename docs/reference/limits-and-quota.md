@@ -22,7 +22,7 @@ Single reference for all local validation rules enforced by `ytup`, YouTube Data
 | Playlist `localizations` (`ytup playlist`) | Unique BCP-47 keys differing from `--language`. Every entry requires `title` (1–150 chars); `description` / `descriptionFile` is optional (0–5,000 chars, no `<>`). | Requires `--language` (`snippet.defaultLanguage`) whenever non-empty. |
 | Playlist `--position` (`add` / `move`) | **1-based** integer (`1` or greater; `1` = first video). On `move`, must not exceed current item count. | Requires Manual ordering in YouTube Studio. |
 | `publish.at` | Must be in the future (ISO 8601; local time if no offset). `publish.privacy` must be `public` or unset. | YouTube schedules only public releases; sent as UTC RFC 3339 (`Z`). |
-| Metadata file (`--meta`) | Valid JSON/JSONC, at most **1 MB**, no unknown properties. | Opened through `InputFileGuard`. |
+| Metadata file (`--meta`) | Valid JSON/JSONC, at most **1 MB**, no unknown properties (video: `ytup.schema.json`, playlist: `ytup-playlist.schema.json`). | Opened through `InputFileGuard`. Validate locally with `ytup validate [--playlist]`. |
 
 Errors stop the command with exit code `2`. Warnings are displayed before the summary and do not stop an upload or update.
 

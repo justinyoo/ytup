@@ -275,14 +275,15 @@ Creates a new playlist (`playlists.insert`, 50 quota units, `youtube.force-ssl`)
 
 | Option | Notes |
 | --- | --- |
-| `--title`, `-t` | Required (or prompted). 1 to 150 characters, without `<`, `>`, or `U+2028`. |
+| `--meta`, `-m` `<file>` | JSON playlist metadata file (`ytup-playlist.schema.json`). Relative paths inside it resolve against its folder. CLI options override its values. |
+| `--title`, `-t` | Required (or from `--meta`/prompt). 1 to 150 characters, without `<`, `>`, or `U+2028`. |
 | `--description`, `-d` | At most 5,000 characters, without `<` or `>`. |
 | `--description-file` `<file>` | Read the description from a `.txt` or `.md` file (at most 64 KB). |
 | `--privacy` | `private` (default), `unlisted`, or `public`. |
 | `--language` | Default BCP-47 language code (`snippet.defaultLanguage`). Required when localizations are set. |
-| `--localized-title` `<lang>=<title>` | Localized title (1 to 150 characters); repeatable. |
-| `--localized-description` `<lang>=<text>` | Optional localized description (at most 5,000 characters); repeatable. |
-| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. |
+| `--localized-title` `<lang>=<title>` | Localized title (1 to 150 characters); repeatable. Merges with `--meta` by language. |
+| `--localized-description` `<lang>=<text>` | Optional localized description (at most 5,000 characters); repeatable. Merges with `--meta` by language. |
+| `--localized-description-file` `<lang>=<file>` | Read a localized description from a `.txt` or `.md` file; repeatable. Merges with `--meta` by language. |
 | `--yes`, `-y` | Skip the confirmation prompt (required with `--no-input` or `--json` for live creation). |
 
 **Common options**: `--no-input`, `--dry-run` (validates locally and prints the plan without signing in or writing), `--json`, `--profile`, `--client-secret` (see [Common options](#common-options)).
@@ -296,6 +297,7 @@ Reads current values from YouTube (`playlists.list`, 1 unit, `youtube.readonly`)
 | Option | Notes |
 | --- | --- |
 | `--playlist-id` `<id-or-url>` | Playlist ID or URL. Prompted interactively when omitted. |
+| `--meta`, `-m` `<file>` | JSON playlist metadata file (`ytup-playlist.schema.json`). Relative paths resolve against its folder. CLI options override its values; `"description": ""` or `"language": ""` clears those fields. |
 | `--title`, `-t` | New title: 1 to 150 characters, without `<`, `>`, or `U+2028`. |
 | `--description`, `-d` | New description: at most 5,000 characters, without `<` or `>`. |
 | `--description-file` `<file>` | Read the new description from a `.txt` or `.md` file. |
@@ -360,24 +362,26 @@ Moves a video to a new 1-based position in a manually ordered playlist (`playlis
 
 ## `validate` command
 
-Usage: `ytup validate <meta.json>`
+Usage: `ytup validate [--playlist] <meta.json>`
 
-Checks a metadata file against the schema and YouTube's limits locally without signing in or uploading.
+Checks a video or playlist metadata file against its schema and YouTube's limits locally without signing in or calling YouTube.
 
-| Argument | Notes |
+| Argument / Option | Notes |
 | --- | --- |
 | `<meta.json>` | Required path to the JSON metadata file to validate. |
+| `--playlist` | Validate against the playlist schema (`ytup-playlist.schema.json`) and playlist limits instead of video metadata. |
 
 **Common options**: `--json`, `--client-secret` (see [Common options](#common-options)).
 
 ## `schema` command
 
-Usage: `ytup schema [--output <file>]`
+Usage: `ytup schema [--playlist] [--output <file>]`
 
-Prints the JSON Schema for metadata files to stdout, or writes it to a file.
+Prints the JSON Schema for video or playlist metadata files to stdout, or writes it to a file.
 
 | Option | Notes |
 | --- | --- |
+| `--playlist` | Output the playlist metadata schema (`ytup-playlist.schema.json`) instead of the video metadata schema. |
 | `--output`, `-o` `<file>` | Write the generated schema to `<file>` instead of printing to stdout. |
 
 **Common options**: `--help`, `--verbose` (does not accept `--json` or `--dry-run`; see [Common options](#common-options)).
