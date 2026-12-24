@@ -20,4 +20,9 @@ namespace YouTubeUpload.Cli.Json;
 [JsonSerializable(typeof(ValidateJsonResponse))]
 [JsonSerializable(typeof(UploadJsonResponse))]
 [JsonSerializable(typeof(UpdateJsonResponse))]
+[JsonSerializable(typeof(PlaylistListJsonResponse))]
+[JsonSerializable(typeof(PlaylistShowJsonResponse))]
+[JsonSerializable(typeof(PlaylistCreateJsonResponse))]
+[JsonSerializable(typeof(PlaylistUpdateJsonResponse))]
+[JsonSerializable(typeof(PlaylistItemsMutationJsonResponse))]
 internal sealed partial class CliJsonContext : JsonSerializerContext;

@@ -29,6 +29,7 @@ internal static class CliJsonWriter
         string? hint = null,
         IReadOnlyList<ValidationIssue>? issues = null,
         string? videoId = null,
+        string? playlistId = null,
         string? step = null)
     {
         var payload = new CliJsonErrorResponse(
@@ -38,6 +39,7 @@ internal static class CliJsonWriter
             Error: SecretRedactor.Redact(error),
             Hint: hint is null ? null : SecretRedactor.Redact(hint),
             VideoId: videoId,
+            PlaylistId: playlistId,
             Step: step,
             Issues: issues is { Count: > 0 } ? CliJsonMapper.ToIssues(issues) : null);
 
