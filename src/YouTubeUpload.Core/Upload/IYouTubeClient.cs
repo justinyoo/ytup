@@ -1,4 +1,5 @@
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Playlists;
 
 namespace YouTubeUpload.Core.Upload;
 
@@ -60,6 +61,30 @@ public interface IYouTubeClient
 
     /// <summary>Removes a video from a playlist by its playlist item ID via <c>playlistItems.delete</c>.</summary>
     Task DeletePlaylistItemAsync(string playlistItemId, CancellationToken cancellationToken);
+
+    /// <summary>Lists playlists owned by the authenticated channel via <c>playlists.list</c> (<c>mine=true</c>).</summary>
+    Task<PlaylistListResult> ListMyPlaylistsAsync(int? maxItems, CancellationToken cancellationToken);
+
+    /// <summary>Reads a single playlist's <c>snippet</c>, <c>status</c>, <c>contentDetails</c>, and <c>localizations</c> via <c>playlists.list</c>.</summary>
+    Task<PlaylistDetails> GetPlaylistAsync(string playlistId, CancellationToken cancellationToken);
+
+    /// <summary>Creates a playlist via <c>playlists.insert</c>.</summary>
+    Task<PlaylistDetails> InsertPlaylistAsync(PlaylistInsertRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Updates a playlist via <c>playlists.update</c>, preserving untouched snippet/localization values.</summary>
+    Task<PlaylistDetails> UpdatePlaylistAsync(PlaylistUpdatePayload payload, CancellationToken cancellationToken);
+
+    /// <summary>Lists items inside <paramref name="playlistId"/> via <c>playlistItems.list</c>, paginated up to <paramref name="maxItems"/>.</summary>
+    Task<PlaylistItemListResult> ListAllPlaylistItemsAsync(string playlistId, int? maxItems, CancellationToken cancellationToken);
+
+    /// <summary>Reads specific playlist items by their playlist item IDs via <c>playlistItems.list</c> (<c>id=...</c>).</summary>
+    Task<PlaylistItemListResult> GetPlaylistItemsByIdAsync(IReadOnlyList<string> itemIds, CancellationToken cancellationToken);
+
+    /// <summary>Adds a video to a playlist at an optional 0-based position via <c>playlistItems.insert</c>.</summary>
+    Task<PlaylistItemDetails> InsertPlaylistItemAsync(string playlistId, string videoId, int? zeroBasedPosition, CancellationToken cancellationToken);
+
+    /// <summary>Updates an item's 0-based position in a manually ordered playlist via <c>playlistItems.update</c> (<c>part=snippet</c>).</summary>
+    Task<PlaylistItemDetails> UpdatePlaylistItemPositionAsync(string playlistItemId, string playlistId, string videoId, int zeroBasedPosition, CancellationToken cancellationToken);
 }
 
 public sealed record VideoSnippetSettings

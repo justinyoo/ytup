@@ -6,10 +6,10 @@ public static class YouTubeScopes
     /// <summary>videos.insert and thumbnails.set (private uploads and thumbnails only).</summary>
     public const string Upload = "https://www.googleapis.com/auth/youtube.upload";
 
-    /// <summary>channels.list (read-only channel title, handle, and ID; used with --upload-only).</summary>
+    /// <summary>Read-only access (<c>channels.list</c>, <c>videos.list</c>, <c>playlists.list</c>, and <c>playlistItems.list</c>; used with <c>--upload-only</c>).</summary>
     public const string ReadOnly = "https://www.googleapis.com/auth/youtube.readonly";
 
-    /// <summary>videos.insert, thumbnails.set, channels.list, captions.insert, playlistItems.insert, videos.list, and videos.update.</summary>
+    /// <summary>Full YouTube Data API v3 access needed by ytup (<c>videos.*</c>, <c>thumbnails.set</c>, <c>channels.list</c>, <c>captions.*</c>, <c>playlists.*</c>, and <c>playlistItems.*</c>).</summary>
     public const string ForceSsl = "https://www.googleapis.com/auth/youtube.force-ssl";
 
     /// <summary>OpenID Connect subject identifier in the ID token.</summary>

@@ -6,6 +6,7 @@ using Google.Apis.Upload;
 using Google.Apis.YouTube.v3;
 using Google.Apis.YouTube.v3.Data;
 using YouTubeUpload.Core.Metadata;
+using YouTubeUpload.Core.Playlists;
 using YouTubeUpload.Core.Security;
 using YouTubeUpload.Core.Upload;
 
@@ -293,6 +294,345 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
     public async Task DeletePlaylistItemAsync(string playlistItemId, CancellationToken cancellationToken) =>
         await ExecuteAsync(() => service.PlaylistItems.Delete(playlistItemId).ExecuteAsync(cancellationToken), "playlistItems.delete").ConfigureAwait(false);
 
+    public async Task<PlaylistListResult> ListMyPlaylistsAsync(int? maxItems, CancellationToken cancellationToken)
+    {
+        var items = new List<PlaylistDetails>();
+        var apiCalls = 0;
+        string? pageToken = null;
+
+        do
+        {
+            var remaining = maxItems is { } limit ? Math.Min(50, limit - items.Count) : 50;
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var list = service.Playlists.List("id,snippet,status,contentDetails,localizations");
+            list.Mine = true;
+            list.MaxResults = remaining;
+            list.PageToken = pageToken;
+
+            apiCalls++;
+            var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "playlists.list").ConfigureAwait(false);
+            foreach (var playlist in response.Items ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(playlist.Id))
+                {
+                    continue;
+                }
+
+                items.Add(MapPlaylistDetails(playlist, playlist.Id));
+                if (maxItems is { } cap && items.Count >= cap)
+                {
+                    break;
+                }
+            }
+
+            pageToken = response.NextPageToken;
+        }
+        while (!string.IsNullOrEmpty(pageToken) && (maxItems is null || items.Count < maxItems));
+
+        return new PlaylistListResult(items, apiCalls);
+    }
+
+    public async Task<PlaylistDetails> GetPlaylistAsync(string playlistId, CancellationToken cancellationToken)
+    {
+        var list = service.Playlists.List("id,snippet,status,contentDetails,localizations");
+        list.Id = playlistId;
+        var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "playlists.list").ConfigureAwait(false);
+        var playlist = response.Items?.FirstOrDefault()
+            ?? throw new YouTubeApiException(
+                $"YouTube didn't find the playlist {playlistId}. Check the playlist ID and that the playlist is accessible to the signed-in channel.",
+                "playlistNotFound",
+                404);
+
+        return MapPlaylistDetails(playlist, playlistId);
+    }
+
+    public async Task<PlaylistDetails> InsertPlaylistAsync(PlaylistInsertRequest request, CancellationToken cancellationToken)
+    {
+        var (playlist, part) = BuildPlaylistInsertPayload(request);
+        var created = await ExecuteAsync(() => service.Playlists.Insert(playlist, part).ExecuteAsync(cancellationToken), "playlists.insert").ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(created?.Id))
+        {
+            throw new YouTubeApiException("YouTube didn't return the new playlist's ID.", null, null);
+        }
+
+        return MapPlaylistDetails(created, created.Id);
+    }
+
+    public async Task<PlaylistDetails> UpdatePlaylistAsync(PlaylistUpdatePayload payload, CancellationToken cancellationToken)
+    {
+        var (playlist, part) = BuildPlaylistUpdatePayload(payload);
+        var updated = await ExecuteAsync(() => service.Playlists.Update(playlist, part).ExecuteAsync(cancellationToken), "playlists.update").ConfigureAwait(false);
+        return updated is null
+            ? new PlaylistDetails
+            {
+                PlaylistId = payload.PlaylistId,
+                Title = payload.Title,
+                Description = string.IsNullOrEmpty(payload.Description) ? null : payload.Description,
+                PrivacyStatus = payload.PrivacyStatus ?? "private",
+                DefaultLanguage = payload.DefaultLanguage,
+            }
+            : MapPlaylistDetails(updated, payload.PlaylistId);
+    }
+
+    public async Task<PlaylistItemListResult> ListAllPlaylistItemsAsync(string playlistId, int? maxItems, CancellationToken cancellationToken)
+    {
+        var items = new List<PlaylistItemDetails>();
+        var apiCalls = 0;
+        string? pageToken = null;
+
+        do
+        {
+            var remaining = maxItems is { } limit ? Math.Min(50, limit - items.Count) : 50;
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var list = service.PlaylistItems.List("id,snippet,contentDetails,status");
+            list.PlaylistId = playlistId;
+            list.MaxResults = remaining;
+            list.PageToken = pageToken;
+
+            apiCalls++;
+            var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "playlistItems.list").ConfigureAwait(false);
+            foreach (var item in response.Items ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(item.Id))
+                {
+                    continue;
+                }
+
+                items.Add(MapPlaylistItemDetails(item, playlistId));
+                if (maxItems is { } cap && items.Count >= cap)
+                {
+                    break;
+                }
+            }
+
+            pageToken = response.NextPageToken;
+        }
+        while (!string.IsNullOrEmpty(pageToken) && (maxItems is null || items.Count < maxItems));
+
+        return new PlaylistItemListResult(items, apiCalls);
+    }
+
+    public async Task<PlaylistItemListResult> GetPlaylistItemsByIdAsync(IReadOnlyList<string> itemIds, CancellationToken cancellationToken)
+    {
+        if (itemIds.Count == 0)
+        {
+            return new PlaylistItemListResult([], 0);
+        }
+
+        var items = new List<PlaylistItemDetails>();
+        var apiCalls = 0;
+        foreach (var batch in itemIds.Chunk(50))
+        {
+            var list = service.PlaylistItems.List("id,snippet,contentDetails,status");
+            list.Id = string.Join(',', batch);
+            list.MaxResults = batch.Length;
+
+            apiCalls++;
+            var response = await ExecuteAsync(() => list.ExecuteAsync(cancellationToken), "playlistItems.list").ConfigureAwait(false);
+            foreach (var item in response.Items ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(item.Id))
+                {
+                    continue;
+                }
+
+                items.Add(MapPlaylistItemDetails(item, item.Snippet?.PlaylistId ?? string.Empty));
+            }
+        }
+
+        return new PlaylistItemListResult(items, apiCalls);
+    }
+
+    public async Task<PlaylistItemDetails> InsertPlaylistItemAsync(
+        string playlistId,
+        string videoId,
+        int? zeroBasedPosition,
+        CancellationToken cancellationToken)
+    {
+        var (item, part) = BuildPlaylistItemInsertPayload(playlistId, videoId, zeroBasedPosition);
+        var created = await ExecuteAsync(() => service.PlaylistItems.Insert(item, part).ExecuteAsync(cancellationToken), "playlistItems.insert").ConfigureAwait(false);
+        return created is null
+            ? new PlaylistItemDetails
+            {
+                ItemId = string.Empty,
+                PlaylistId = playlistId,
+                VideoId = videoId,
+                ZeroBasedPosition = zeroBasedPosition ?? 0,
+            }
+            : MapPlaylistItemDetails(created, playlistId);
+    }
+
+    public async Task<PlaylistItemDetails> UpdatePlaylistItemPositionAsync(
+        string playlistItemId,
+        string playlistId,
+        string videoId,
+        int zeroBasedPosition,
+        CancellationToken cancellationToken)
+    {
+        var (item, part) = BuildPlaylistItemUpdatePayload(playlistItemId, playlistId, videoId, zeroBasedPosition);
+        var updated = await ExecuteAsync(() => service.PlaylistItems.Update(item, part).ExecuteAsync(cancellationToken), "playlistItems.update").ConfigureAwait(false);
+        return updated is null
+            ? new PlaylistItemDetails
+            {
+                ItemId = playlistItemId,
+                PlaylistId = playlistId,
+                VideoId = videoId,
+                ZeroBasedPosition = zeroBasedPosition,
+            }
+            : MapPlaylistItemDetails(updated, playlistId);
+    }
+
+    internal static (Playlist Playlist, string Part) BuildPlaylistInsertPayload(PlaylistInsertRequest request)
+    {
+        var hasLocalizations = request.Localizations is { Count: > 0 };
+        var playlist = new Playlist
+        {
+            Snippet = new PlaylistSnippet
+            {
+                Title = request.Title,
+                Description = request.Description,
+                DefaultLanguage = request.DefaultLanguage,
+            },
+            Status = new PlaylistStatus
+            {
+                PrivacyStatus = request.PrivacyStatus,
+            },
+            Localizations = hasLocalizations
+                ? request.Localizations!.ToDictionary(
+                    entry => entry.Language,
+                    entry => new PlaylistLocalization { Title = entry.Title, Description = entry.Description },
+                    StringComparer.Ordinal)
+                : null,
+        };
+
+        return (playlist, hasLocalizations ? "snippet,status,localizations" : "snippet,status");
+    }
+
+    internal static (Playlist Playlist, string Part) BuildPlaylistUpdatePayload(PlaylistUpdatePayload payload)
+    {
+        var parts = new List<string>(3) { "snippet" };
+        var playlist = new Playlist
+        {
+            Id = payload.PlaylistId,
+            Snippet = new PlaylistSnippet
+            {
+                Title = payload.Title,
+                Description = payload.Description ?? string.Empty,
+                DefaultLanguage = payload.DefaultLanguage,
+            },
+        };
+
+        if (!string.IsNullOrWhiteSpace(payload.PrivacyStatus))
+        {
+            parts.Add("status");
+            playlist.Status = new PlaylistStatus
+            {
+                PrivacyStatus = payload.PrivacyStatus,
+            };
+        }
+
+        if (payload.Localizations is { Count: > 0 } localizations)
+        {
+            parts.Add("localizations");
+            playlist.Localizations = localizations.ToDictionary(
+                entry => entry.Language,
+                entry => new PlaylistLocalization { Title = entry.Title, Description = entry.Description },
+                StringComparer.Ordinal);
+        }
+
+        return (playlist, string.Join(',', parts));
+    }
+
+    internal static (PlaylistItem Item, string Part) BuildPlaylistItemInsertPayload(string playlistId, string videoId, int? zeroBasedPosition) =>
+        (new PlaylistItem
+        {
+            Snippet = new PlaylistItemSnippet
+            {
+                PlaylistId = playlistId,
+                Position = zeroBasedPosition,
+                ResourceId = new ResourceId { Kind = "youtube#video", VideoId = videoId },
+            },
+        }, "snippet");
+
+    internal static (PlaylistItem Item, string Part) BuildPlaylistItemUpdatePayload(
+        string playlistItemId,
+        string playlistId,
+        string videoId,
+        int zeroBasedPosition) =>
+        (new PlaylistItem
+        {
+            Id = playlistItemId,
+            Snippet = new PlaylistItemSnippet
+            {
+                PlaylistId = playlistId,
+                Position = zeroBasedPosition,
+                ResourceId = new ResourceId { Kind = "youtube#video", VideoId = videoId },
+            },
+        }, "snippet");
+
+    private static PlaylistDetails MapPlaylistDetails(Playlist playlist, string fallbackPlaylistId)
+    {
+        var snippet = playlist.Snippet ?? new PlaylistSnippet();
+        var status = playlist.Status ?? new PlaylistStatus();
+        var localizations = new Dictionary<string, LocalizedMetadata>(StringComparer.Ordinal);
+        if (playlist.Localizations is not null)
+        {
+            foreach (var (lang, entry) in playlist.Localizations)
+            {
+                if (string.IsNullOrWhiteSpace(lang) || entry is null)
+                {
+                    continue;
+                }
+
+                localizations[lang] = new LocalizedMetadata(
+                    lang,
+                    entry.Title ?? string.Empty,
+                    MetadataValidator.NormalizeText(entry.Description ?? string.Empty));
+            }
+        }
+
+        return new PlaylistDetails
+        {
+            PlaylistId = string.IsNullOrWhiteSpace(playlist.Id) ? fallbackPlaylistId : playlist.Id,
+            ChannelId = string.IsNullOrWhiteSpace(snippet.ChannelId) ? null : snippet.ChannelId,
+            ChannelTitle = string.IsNullOrWhiteSpace(snippet.ChannelTitle) ? null : snippet.ChannelTitle,
+            Title = snippet.Title ?? string.Empty,
+            Description = string.IsNullOrEmpty(snippet.Description) ? null : MetadataValidator.NormalizeText(snippet.Description),
+            PrivacyStatus = string.IsNullOrWhiteSpace(status.PrivacyStatus) ? "private" : status.PrivacyStatus,
+            DefaultLanguage = string.IsNullOrWhiteSpace(snippet.DefaultLanguage) ? null : snippet.DefaultLanguage,
+            ItemCount = (int)Math.Clamp(playlist.ContentDetails?.ItemCount ?? 0L, 0L, int.MaxValue),
+            PublishedAt = snippet.PublishedAtDateTimeOffset,
+            Localizations = localizations,
+        };
+    }
+
+    private static PlaylistItemDetails MapPlaylistItemDetails(PlaylistItem item, string fallbackPlaylistId)
+    {
+        var snippet = item.Snippet ?? new PlaylistItemSnippet();
+        var videoId = snippet.ResourceId?.VideoId ?? item.ContentDetails?.VideoId ?? string.Empty;
+        return new PlaylistItemDetails
+        {
+            ItemId = item.Id ?? string.Empty,
+            PlaylistId = string.IsNullOrWhiteSpace(snippet.PlaylistId) ? fallbackPlaylistId : snippet.PlaylistId,
+            VideoId = videoId,
+            ZeroBasedPosition = (int)Math.Clamp(snippet.Position ?? 0L, 0L, int.MaxValue),
+            Title = string.IsNullOrWhiteSpace(snippet.Title) ? null : snippet.Title,
+            VideoOwnerChannelId = string.IsNullOrWhiteSpace(snippet.VideoOwnerChannelId) ? null : snippet.VideoOwnerChannelId,
+            VideoOwnerChannelTitle = string.IsNullOrWhiteSpace(snippet.VideoOwnerChannelTitle) ? null : snippet.VideoOwnerChannelTitle,
+            PrivacyStatus = string.IsNullOrWhiteSpace(item.Status?.PrivacyStatus) ? null : item.Status.PrivacyStatus,
+            AddedAt = snippet.PublishedAtDateTimeOffset,
+            VideoPublishedAt = item.ContentDetails?.VideoPublishedAtDateTimeOffset,
+        };
+    }
+
     internal static (Video Video, string Part) BuildUpdatePayload(VideoUpdatePayload payload)
     {
         var parts = new List<string>(3);
@@ -410,6 +750,14 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
             (_, "thumbnails.set") when status == 403 =>
                 " Custom thumbnails need a verified channel (https://www.youtube.com/verify). Verify the channel, or remove the thumbnail and run the command again.",
             ("playlistNotFound", _) => " Check the playlist ID and that the playlist belongs to the signed-in channel.",
+            ("playlistForbidden", _) => " Check that the playlist belongs to the signed-in channel and your sign-in has permission to edit it.",
+            ("playlistItemNotFound", _) => " Check the playlist item ID; it may have already been removed from the playlist.",
+            ("playlistContainsMaximumNumberOfVideos", _) => " The playlist has reached YouTube's maximum number of videos (5,000).",
+            ("manualSortRequired", _) => " Set the playlist's ordering to Manual in YouTube Studio before setting or changing video positions.",
+            ("playlistItemsNotAccessible", "playlistItems.update" or "playlistItems.insert") =>
+                " Check permissions, the target position, and that the playlist's ordering is set to Manual in YouTube Studio.",
+            ("playlistOperationUnsupported", "playlists.update") =>
+                " Only standard user playlists can be updated; system playlists (such as uploaded videos) can't be modified.",
             ("playlistOperationUnsupported", _) => " Items can't be removed from system playlists such as the channel's uploaded videos playlist.",
             ("captionExists", _) => " A caption track with this language and name already exists on the video.",
             (_, "captions.update") when status == 403 =>
@@ -432,6 +780,8 @@ public sealed class GoogleYouTubeClient(YouTubeService service) : IYouTubeClient
                 " Check the language code and each localization's language code, title, and description.",
             ("videoNotFound", "videos.list" or "videos.update" or "captions.list") =>
                 " Check the video ID and that the video belongs to the signed-in channel.",
+            ("videoNotFound", "playlistItems.insert" or "playlistItems.update") =>
+                " Check the video ID and that the video exists and is accessible.",
             ("videoNotFound", _) => " The video may have been deleted. Run the command again with --restart to upload it again.",
             _ => string.Empty,
         };

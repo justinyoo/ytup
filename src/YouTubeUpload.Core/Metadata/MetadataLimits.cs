@@ -5,6 +5,9 @@ public static class MetadataLimits
 {
     public const int TitleMaxCharacters = 100;
 
+    /// <summary>The title limit YouTube enforces for playlists, in characters (Unicode code points).</summary>
+    public const int PlaylistTitleMaxCharacters = 150;
+
     /// <summary>The description limit YouTube documents, in characters (Unicode code points).</summary>
     public const int DescriptionMaxCharacters = 5000;
 
