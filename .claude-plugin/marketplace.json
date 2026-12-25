@@ -10,7 +10,7 @@
       "name": "ytup",
       "source": "./",
       "description": "AI agent skills for uploading, preparing, updating, and managing YouTube videos with ytup.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     }
   ]
 }

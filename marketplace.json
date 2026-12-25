@@ -12,31 +12,31 @@
       "name": "ytup",
       "source": "./",
       "description": "Install the complete ytup AI agent skills collection.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     },
     {
       "name": "ytup-prepare",
       "source": "./skills/ytup-prepare",
       "description": "Draft and validate video.json, descriptions, chapters, tags, captions, and localizations locally with zero API quota.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     },
     {
       "name": "ytup-setup",
       "source": "./skills/ytup-setup",
       "description": "Detect or install ytup, guide Google Cloud Desktop OAuth setup, manage profiles and defaults, and troubleshoot auth issues.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     },
     {
       "name": "ytup-update",
       "source": "./skills/ytup-update",
       "description": "Preview before/after diff with update --dry-run --json, obtain approval, and update uploaded YouTube videos with ytup.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     },
     {
       "name": "ytup-upload",
       "source": "./skills/ytup-upload",
       "description": "Verify target profile/channel, preview upload --dry-run --json, obtain approval, and upload, schedule, or resume videos with ytup.",
-      "version": "0.8.0"
+      "version": "0.9.0"
     }
   ]
 }

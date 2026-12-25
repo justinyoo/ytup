@@ -9,7 +9,7 @@ description: >-
   profile/defaults management (use ytup-setup), uploading or scheduling a video to YouTube (use
   ytup-upload), editing an already-uploaded YouTube video (use ytup-update).
 metadata:
-  version: "0.8.0"
+  version: "0.9.0"
 ---
 
 > [!CAUTION]
