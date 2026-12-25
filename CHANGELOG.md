@@ -9,6 +9,22 @@ For full release notes, installation commands, build provenance attestations, an
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- Add GitHub badges, splash mobile menu, and Korean hero copy polish ([#32](https://github.com/justinyoo/ytup/pull/32))
+- Add ytup playlist management commands and JSON schema ([#34](https://github.com/justinyoo/ytup/pull/34))
+
+### Changed
+
+- Add repository health files, AGENTS.md, changelog automation, and social preview asset ([#29](https://github.com/justinyoo/ytup/pull/29))
+- chore(ci): add CodeQL code scanning workflow ([#31](https://github.com/justinyoo/ytup/pull/31))
+
+### Dependencies
+
+- fix(website): override css-what to ^8.1.0 to resolve Dependabot alerts ([#30](https://github.com/justinyoo/ytup/pull/30))
+
 ## [0.8.0] - 2026-12-21
 
 ### Added
@@ -87,7 +103,8 @@ For full release notes, installation commands, build provenance attestations, an
 - Bump the `nuget` group with 4 updates ([#2](https://github.com/justinyoo/ytup/pull/2))
 - Bump `dotnet-sdk` from `11.0.100` to `11.0.101` ([#11](https://github.com/justinyoo/ytup/pull/11))
 
-[Unreleased]: https://github.com/justinyoo/ytup/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/justinyoo/ytup/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/justinyoo/ytup/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/justinyoo/ytup/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/justinyoo/ytup/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/justinyoo/ytup/compare/v0.5.0...v0.6.0
